@@ -808,7 +808,7 @@
     </main>
 
     <aside class="sidebar">
-      <section class="panel-card" id="invitePanel" hidden><div class="section-title">Ссылки для друзей</div><p>Передай каждому его отдельную ссылку. Не отправляй свою.</p><div id="inviteLinks"></div></section>
+      <section class="panel-card" id="invitePanel" hidden style="display:none"><div class="section-title">Ссылки для друзей</div><p>Передай каждому его отдельную ссылку. Не отправляй свою.</p><div id="inviteLinks"></div></section>
       <section class="panel-card" id="turnPanel">
         <div class="section-head">
           <span class="section-title">Текущий ход</span>
@@ -974,16 +974,24 @@
     }
     function showInvites(tokens, players) {
       const panel=document.getElementById("invitePanel"), list=document.getElementById("inviteLinks");
-      list.replaceChildren();panel.hidden=false;
+      list.replaceChildren();panel.hidden=false;panel.style.display="";
       tokens.slice(1).forEach((token,i)=>{
+        const link=roomUrl(online.room,token);
+        const row=document.createElement("div");
+        row.style.marginBottom="10px";
+        const box=document.createElement("input");
+        box.type="text";box.readOnly=true;box.value=link;
+        box.setAttribute("aria-label","Приглашение для "+players[i+1].name);
+        box.style.cssText="width:100%;margin-bottom:4px;padding:6px;border:1px solid #ccc;border-radius:6px;font-size:12px";
+        box.onclick=()=>box.select();
         const btn=document.createElement("button");
-        btn.type="button";btn.textContent="Ссылка: "+players[i+1].name;
-        btn.style.margin="4px";btn.onclick=async()=>{
-          const link=roomUrl(online.room,token);
+        btn.type="button";btn.textContent="Копировать: "+players[i+1].name;
+        btn.onclick=async()=>{
+          box.select();
           try {await navigator.clipboard.writeText(link);showToast("Ссылка скопирована");}
-          catch {prompt("Скопируйте ссылку",link);}
+          catch {showToast("Ссылка выделена — скопируйте вручную");}
         };
-        list.append(btn);
+        row.append(box,btn);list.append(row);
       });
     }
     const TILE_PX = 104;
