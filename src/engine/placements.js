@@ -60,8 +60,10 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
 }
 
 /** @param {State} state @param {Placement & {tileId?: string}} placement */
-export function validatePlacement(state, { x, y, rotation, tileId = state.currentTileId }) {
+export function validatePlacement(state, placement) {
   if (state.phase !== "playing") throw new EngineError(ERROR_CODES.GAME_FINISHED);
+  if (placement == null) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
+  const { x, y, rotation, tileId = state.currentTileId } = placement;
   if (tileId !== state.currentTileId) throw new EngineError(ERROR_CODES.INVALID_TILE);
   const edges = edgesFor(tileId);
   if (!rotations.includes(rotation)) throw new EngineError(ERROR_CODES.INVALID_ROTATION);

@@ -236,6 +236,7 @@ assert.equal(getScores(farm).byPlayer.p1.pending.fields, 0);
 assert.equal(farm.board["0,1"].meeple.playerId, "p2");
 console.log("OK: majority, shields, farms and final scores");
 
+import * as engine from "../src/engine/index.js";
 import { createGame, applyMove } from "../src/engine/game.js";
 for (const players of [[], [{ name: "A" }], [{ name: "A" }, { name: " " }],
   [{ name: "A", id: "p2" }, { name: "B" }], [{ name: "A" }, { name: "B", color: "#2563EB" }],
@@ -249,6 +250,12 @@ const lastCity = { ...initial, deck: [], currentTileId: "E" };
 const cityMove = { x: 0, y: -1, rotation: 2, meeple: { type: "city", segmentId: "c1" } };
 const snapshotCity = structuredClone(lastCity);
 const finalCity = applyMove(lastCity, cityMove);
+for (const action of [engine.applyMove, engine.getValidMeepleSpots]) {
+  for (const missing of [null, undefined]) {
+    assert.throws(() => action(lastCity, missing), { name: "EngineError", code: "INVALID_ROTATION" });
+    assert.throws(() => action(finalCity, missing), { name: "EngineError", code: "GAME_FINISHED" });
+  }
+}
 assert.deepEqual(lastCity, snapshotCity);
 assert.deepEqual(finalCity.lastEvents.map(e => e.type),
   ["tile_placed", "meeple_placed", "feature_scored", "game_finished"]);
@@ -265,7 +272,6 @@ assert.deepEqual(blockedEnd.winnerIds, ["p1", "p2"]);
 assert.equal(blockedEnd.lastEvents.at(-2).type, "tile_returned_to_deck");
 console.log("OK: atomic turns, player validation, blocked end and ties");
 
-import * as engine from "../src/engine/index.js";
 const monastery = scoringBoard([["B", 0, 0, 0, "p1", "monastery", "monastery"]]);
 for (let x = -1; x <= 1; x++) {
   for (let y = -1; y <= 1; y++) {
