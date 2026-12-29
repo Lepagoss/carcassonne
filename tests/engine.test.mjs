@@ -197,3 +197,18 @@ assert.equal(town(-1, 0, "c1").segments.length, 2);
 assert.equal(town(-1, 0, "f1"), town(0, 0, "f1"));
 assert.equal(town(-1, 0, "f1").cities.size, 1);
 console.log("OK: feature connectivity");
+
+import { getValidMeepleSpots, validateMove } from "../src/engine/meeples.js";
+const roadSpot = { type: "road", segmentId: "r1" };
+const east = { x: 1, y: 0, rotation: 1 };
+const preview = { ...start, currentTileId: "A", currentPlayerIndex: 0,
+  players: [{ meeplesLeft: 7 }],
+  board: { "0,0": { ...start.board["0,0"], meeple: { ...roadSpot, playerId: "p2" } } } };
+const originalPreview = structuredClone(preview);
+assert.deepEqual(getValidMeepleSpots(preview, east), [
+  { type: "monastery", segmentId: "monastery" }, { type: "field", segmentId: "f1" },
+]);
+assert.throws(() => validateMove(preview, { ...east, meeple: roadSpot }), { code: "FEATURE_OCCUPIED" });
+assert.deepEqual(getValidMeepleSpots({ ...preview, players: [{ meeplesLeft: 0 }] }, east), []);
+assert.deepEqual(preview, originalPreview);
+console.log("OK: meeple preview");
