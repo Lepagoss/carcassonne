@@ -773,6 +773,20 @@
     #boardLayer .tile-cell { cursor: help; }
     #inspectionLayer { pointer-events: none; }
     #turnPanel .section-head { flex-wrap: wrap; gap: 4px; }
+    .latest-gain { color:#17663b;font-weight:700;font-size:0.75rem; }
+    .player-total-explained { font-size:0.75rem;color:var(--muted);font-weight:600; }
+    .modal-footer { flex-wrap:wrap; }
+    #logExpand { width:100%;margin-top:5px; }
+    @media (max-width: 860px) {
+      .app { grid-template-rows: minmax(0, 53dvh) minmax(0, 47dvh); }
+      .sidebar { min-height:0;gap:8px;overscroll-behavior:contain; }
+      #turnPanel { order:-1; }
+      .modal { max-height:90dvh;overflow-y:auto; }
+      .modal-footer button { flex:1 1 36%;min-height:44px; }
+      .top-cluster { flex-wrap:wrap; }
+      .chip { font-size:0.68rem; }
+      .spot-btn { min-height:40px; }
+    }
   </style>
 </head>
 <body>
@@ -844,7 +858,7 @@
       <section class="panel-card">
         <div class="section-head">
           <span class="section-title">Игроки</span>
-          <span class="turn-meta" title="Число внизу показывает точные очки, если бы партия закончилась прямо сейчас (не прогноз)">подтв. / сейчас</span>
+          <span class="turn-meta" title="Зачислено / итог при завершении сейчас">зачислено / итог</span>
         </div>
         <div class="players-list" id="playersList"></div>
       </section>
@@ -852,11 +866,12 @@
       <section class="panel-card">
         <div class="section-head">
           <span class="section-title">Журнал событий</span>
-          <span class="turn-meta">клик — подсветка</span>
+          <span class="turn-meta" id="logCount">клик — подсветка</span>
         </div>
         <div class="log-list" id="logList">
           <div class="log-empty">Ходов пока нет.</div>
         </div>
+        <button type="button" id="logExpand" hidden style="display:none">Показать весь журнал</button>
       </section>
     </aside>
   </div>
@@ -922,10 +937,13 @@
           <tbody></tbody>
         </table>
       </div>
-      <p>Миплы оставлены на доске — можно закрыть окно и разобрать поля.</p>
+      <p id="resultsSummary"></p>
+      <p id="rematchStatus" aria-live="polite"></p>
+      <p>Миплы оставлены на доске — можно закрыть окно и разобрать поля. Для реванша каждый из прежних игроков нажимает «Реванш»; ссылки заново отправлять не нужно.</p>
       <div class="modal-footer">
         <button type="button" id="btnInspectBoard">Посмотреть поле</button>
-        <button type="button" class="primary" id="btnNewGameFromResults">Новая партия</button>
+        <button type="button" id="btnNewGameFromResults">Другая компания</button>
+        <button type="button" class="primary" id="btnRematch">Реванш</button>
       </div>
     </div>
   </div>
@@ -978,7 +996,7 @@
       }
       if(!finished&&(elapsedBase!==null||deadlinePerf!==null))clockHandle=setTimeout(drawClock,1000);
     }
-    const canMove = () => online && !busy && ui.state?.phase === "playing" && ui.state.players[ui.state.currentPlayerIndex].id === online.actor;
+    const canMove = () => online && !busy && ui.state?.phase === "playing" && !(ui.state.waitingForPlayers?.length) && ui.state.players[ui.state.currentPlayerIndex].id === online.actor;
     const roomUrl = (room, token) => location.origin + "/online.html#" + room + "." + token;
     async function request(url, method="GET", data, token) {
       const headers = {"Content-Type":"application/json"};
@@ -991,7 +1009,9 @@
     }
     function applySnapshot(s, force=false) {
       if(online.revision!==undefined&&s.revision<online.revision)return;
-      const unchanged=online.revision===s.revision;
+      const previousRevision=online.revision;
+      const lobbyChanged=JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[]);
+      const unchanged=previousRevision===s.revision&&!lobbyChanged;
       online.revision=s.revision;
       online.actor=s.actor;
       receivedPerf=performance.now();
@@ -1002,13 +1022,14 @@
       const deck=Object.entries(s.remaining).flatMap(([id,n])=>Array(Math.max(0,n)).fill(id));
       ui.state={...s,deck};
       ui.draft=null; ui.validMeepleSpots=[]; ui.selectedRotation=0; ui.resultsDismissed=false;
-      if(s.lastMove) {
-        const p=s.players.find(p=>p.id===s.lastMove.playerId);
-        pushLog(p.name+": "+s.lastMove.tileId+" → ("+s.lastMove.x+", "+s.lastMove.y+")");
+      if(Array.isArray(s.historyDelta)){
+        if(s.historyFrom===0)ui.history=[];
+        for(const entry of s.historyDelta)ui.history[entry.revision]=entry;
+        rebuildJournal(s);
       }
       setupModal.classList.add("hidden");
       renderAll();
-      processStateEvents(ui.state);
+      if(previousRevision!==undefined&&s.revision>previousRevision)processStateEvents(ui.state);
       connectionStatus.textContent="Онлайн · "+s.players.find(p=>p.id===online.actor).name;
       drawClock();
       if(online.actor==="p1"&&!document.getElementById("inviteLinks").children.length){
@@ -1024,7 +1045,7 @@
       if(ui.state?.phase==="finished"&&!force){schedulePoll();return;}
       polling=true;
       try {
-        const since=!force&&!resyncClock&&Number.isInteger(online.revision)?"?since="+online.revision:"";
+        const since=!force&&!resyncClock&&!(ui.state?.waitingForPlayers?.length)&&Number.isInteger(online.revision)?"?since="+online.revision:"";
         const s=await request("/api/rooms/"+online.room+since,"GET",undefined,online.token);
         if(s)applySnapshot(s,force);
         failures=0;
@@ -1105,7 +1126,7 @@
       selectedRotation: 0,
       draft: null, // { x, y, rotation, meeple: { type, segmentId } | null }
       validMeepleSpots: [],
-      log: [],
+      log: [], history: [], logExpanded:false,
       resultsDismissed: false,
       setupDraftPlayers: [
         { name: "Игрок 1", color: DEFAULT_COLORS[0] },
@@ -1666,6 +1687,12 @@
       btnRotateCW.disabled = !canMove();
       btnRotateCCW.disabled = !canMove();
       if (!canMove()) {
+        if(s.waitingForPlayers?.length){
+          phaseLabel.textContent="Ожидаем игроков";
+          phaseLabel.style.color="";
+          phaseNote.textContent=s.players.filter(p=>s.waitingForPlayers.includes(p.id)).map(p=>p.name).join(", ")+" — нажмите «Реванш» в прошлой партии.";
+          draftControls.style.display="none";return;
+        }
         phaseLabel.textContent = "Ходит "+currentPlayer.name;
         phaseLabel.style.color = currentPlayer.color;
         phaseNote.textContent = busy ? "Отправляем ход…" : "Ждём хода другого игрока.";
@@ -1674,7 +1701,7 @@
       }
 
       if (!ui.draft) {
-        phaseLabel.textContent = `Ходит ${currentPlayer.name}`;
+        phaseLabel.textContent = "Ваш ход · "+currentPlayer.name;
         phaseLabel.style.color = currentPlayer.color;
         phaseNote.textContent = `Выберите синюю клетку на поле (или ↻ для автоповорота).`;
         draftControls.style.display = "none";
@@ -1742,7 +1769,7 @@
         swatch.style.background = p.color;
         const nameEl = document.createElement("span");
         nameEl.className = "player-name";
-        nameEl.textContent = p.name;
+        nameEl.textContent = p.name+(p.id===online?.actor?" (вы)":"");
         if (ui.state.winnerIds.includes(p.id)) {
           nameEl.textContent = `★ ${p.name}`;
         }
@@ -1751,6 +1778,8 @@
         const scoreEl = document.createElement("span");
         scoreEl.className = "player-score-confirmed";
         scoreEl.textContent = String(info.confirmed);
+        scoreEl.title="Окончательно начисленные очки";
+        scoreEl.setAttribute("aria-label","Зачислено "+info.confirmed);
         head.append(nameWrap, scoreEl);
 
         const sub = document.createElement("div");
@@ -1767,13 +1796,18 @@
         }
 
         const totalSpan = document.createElement("span");
+        totalSpan.className="player-total-explained";
         totalSpan.textContent = scoreReport.isFinal
-          ? "итог"
-          : `сейчас: ${info.total}`;
+          ? "Итог партии"
+          : `Если закончить: ${info.total}`;
+        totalSpan.title="Включает незавершённые объекты и поля; может измениться";
         sub.append(dots, totalSpan);
 
         card.append(head, sub);
-
+        const gain=(ui.state.lastEvents||[]).filter(e=>e.type==="feature_scored"&&e.playerIds.includes(p.id)).reduce((n,e)=>n+e.points,0);
+        if(gain){
+          const line=document.createElement("div");line.className="latest-gain";line.textContent="Последний ход: +"+gain;card.appendChild(line);
+        }
         if (!scoreReport.isFinal) {
           const pend = info.pending;
           const parts = [];
@@ -1795,23 +1829,46 @@
 
     function renderLog() {
       logList.innerHTML = "";
+      const btn=document.getElementById("logExpand");
+      const count=document.getElementById("logCount");
+      count.textContent="Ходов: "+ui.history.filter(Boolean).length;
       if (ui.log.length === 0) {
         const empty = document.createElement("div");
-        empty.className = "log-empty";
-        empty.textContent = "Ходов пока нет.";
-        logList.appendChild(empty);
-        return;
+        empty.className = "log-empty";empty.textContent = "Ходов пока нет.";logList.appendChild(empty);
       }
-
-      for (const entry of ui.log) {
+      const show=ui.logExpanded?ui.log:ui.log.slice(0,40);
+      for (const entry of show) {
         const item = document.createElement("div");
-        item.className = `log-item ${entry.segments ? "clickable" : ""}`;
+        item.className = "log-item"+(entry.segments?" clickable":"");
         item.textContent = entry.text;
         if (entry.segments) {
           item.title = "Нажмите, чтобы подсветить сегменты на поле";
+          item.tabIndex=0;
           item.addEventListener("click", () => flashSegments(entry.segments, entry.color));
+          item.addEventListener("keydown", e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();flashSegments(entry.segments,entry.color);}});
         }
         logList.appendChild(item);
+      }
+      btn.hidden=ui.log.length<=40;btn.style.display=btn.hidden?"none":"";
+      btn.textContent=ui.logExpanded?"Свернуть журнал":"Показать весь журнал";
+    }
+    function rebuildJournal(state) {
+      const byId=new Map(state.players.map(p=>[p.id,p]));
+      ui.log=[];
+      for(const row of ui.history.filter(Boolean)){
+        const placed=row.events.find(e=>e.type==="tile_placed");
+        const kind=row.move?.meeple?FEATURE_LABEL[row.move.meeple.type]:"";
+        ui.log.unshift({text:"Ход "+(row.revision+1)+" · "+(byId.get(row.playerId)?.name||row.playerId)+" · "+
+          (placed?.tileId||row.move.tileId||"тайл")+" ("+row.move.x+", "+row.move.y+")"+(kind?" · мипл: "+kind.toLowerCase():"")});
+        for(const ev of row.events) {
+          if(ev.type==="feature_scored"){
+            const names=ev.playerIds.map(id=>byId.get(id)?.name||id).join(", ");
+            ui.log.unshift({text:"+"+ev.points+" очк. · "+names+" · "+(FEATURE_LABEL[ev.featureType]||ev.featureType),
+              segments:ev.segments,color:"#f59e0b"});
+          }else if(ev.type==="game_finished"){
+            ui.log.unshift({text:"Партия завершена — итоговый подсчёт выполнен."});
+          }
+        }
       }
     }
 
@@ -1823,6 +1880,7 @@
       }
 
       const winners = s.players.filter((p) => s.winnerIds.includes(p.id));
+      document.getElementById("resultsSummary").textContent="Ходов: "+s.revision+(Number.isFinite(s.startedAt)&&Number.isFinite(s.finishedAt)?" · Время партии: "+formatDuration(Math.floor((s.finishedAt-s.startedAt)/1000)):"");
       winnerBanner.textContent =
         winners.length > 1
           ? `Ничья: ${winners.map((w) => w.name).join(", ")} (${winners[0].score} очк.)`
@@ -1874,31 +1932,14 @@
       renderResultsModal();
     }
 
-    function pushLog(text, segments = null, color = "#f59e0b") {
-      ui.log.unshift({ text, segments, color });
-      if (ui.log.length > 35) ui.log.pop();
-    }
-
     function processStateEvents(state) {
-      const playerById = new Map(state.players.map((p) => [p.id, p]));
-      for (const ev of state.lastEvents) {
-        if (ev.type === "tile_returned_to_deck") {
-          const msg = `Тайл ${ev.tileId} не подошёл — возвращён в колоду`;
-          pushLog(msg);
-          showToast(msg, "info");
-        } else if (ev.type === "feature_scored") {
-          const names = ev.playerIds.map((id) => playerById.get(id)?.name ?? id).join(", ");
-          const kind = FEATURE_LABEL[ev.featureType] ?? ev.featureType;
-          const msg = `+${ev.points} очк.: ${names} (${kind.toLowerCase()})`;
-          pushLog(msg, ev.segments, "#f59e0b");
-          showToast(msg, "score");
-          flashSegments(ev.segments, "#f59e0b");
-        } else if (ev.type === "game_finished") {
-          pushLog(
-            state.deck.length > 0
-              ? `Не осталось подходящих тайлов (${state.deck.length}) — партия завершена.`
-              : "Партия завершена — финальный подсчёт выполнен."
-          );
+      // Only animate newly observed events. A reconnect rebuilds the journal without replaying old toasts.
+      const byId=new Map(state.players.map(p=>[p.id,p]));
+      for(const ev of state.lastEvents||[]) {
+        if(ev.type==="feature_scored"){
+          const names=ev.playerIds.map(id=>byId.get(id)?.name||id).join(", ");
+          showToast("+"+ev.points+" очк.: "+names+" ("+FEATURE_LABEL[ev.featureType].toLowerCase()+")","score");
+          flashSegments(ev.segments,"#f59e0b");
         }
       }
     }
@@ -2191,8 +2232,23 @@
       location.href="/online.html";
     });
 
+    document.getElementById("logExpand").addEventListener("click",()=>{ui.logExpanded=!ui.logExpanded;renderLog();});
+    document.getElementById("btnRematch").addEventListener("click",async()=>{
+      if(!online||ui.state?.phase!=="finished"||busy)return;
+      const btn=document.getElementById("btnRematch");
+      busy=true;btn.disabled=true;
+      const status=document.getElementById("rematchStatus");status.textContent="Подключаем к реваншу…";
+      try{
+        const answer=await request("/api/rooms/"+online.room+"/rematch","POST",{},online.token);
+        history.replaceState(null,"",roomUrl(answer.room,answer.token));
+        // Clean initialization with the new seat credential.
+        location.reload();
+      }catch(e){status.textContent="Не удалось начать реванш: "+e.message;}
+      finally{busy=false;btn.disabled=false;}
+    });
+
     window.addEventListener("keydown", (e) => {
-      if (e.target.matches("input, textarea")) return;
+      if (e.target.matches("input, textarea, select") || (e.target.matches("button")&&e.key==="Enter")) return;
       if (!setupModal.classList.contains("hidden")) return;
 
       if (e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") {
