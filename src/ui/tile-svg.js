@@ -184,22 +184,21 @@ function renderMonastery(tile, totalRot, showSegments) {
   }
 
   const labelPos = rotatePoint([cx, cy - 17], totalRot);
-  return `
-    <g>
-      <g transform="translate(${cx} ${cy})">
-        <rect x="-18" y="-17" width="36" height="34" rx="5"
-              fill="#d8ccb1" stroke="#8d7e60" stroke-width="1.4"/>
-        <rect x="-13" y="-6" width="26" height="17" rx="1.5"
-              fill="#efe6d5" stroke="#5b4632" stroke-width="1.2"/>
-        <polygon points="-15,-5 0,-15 15,-5" fill="#b84a32" stroke="#5b281c" stroke-width="1.2"/>
-        <rect x="-4" y="-14" width="8" height="12" fill="#e5d8c2" stroke="#5b4632" stroke-width="1"/>
-        <polygon points="-5,-13 0,-21 5,-13" fill="#9c3824" stroke="#5b281c" stroke-width="1"/>
-        <path d="M 0 -24.5 L 0 -20.5 M -2 -22.5 L 2 -22.5" stroke="#3f2d1e" stroke-width="1.1"/>
-        <rect x="-3" y="4" width="6" height="7" rx="2.5" fill="#6b4e35"/>
-      </g>
-      ${showSegments ? renderLabelPill("M", labelPos, "#9c3824") : ""}
+  const art = `
+    <g transform="translate(${cx} ${cy})">
+      <rect x="-18" y="-17" width="36" height="34" rx="5"
+            fill="#d8ccb1" stroke="#8d7e60" stroke-width="1.4"/>
+      <rect x="-13" y="-6" width="26" height="17" rx="1.5"
+            fill="#efe6d5" stroke="#5b4632" stroke-width="1.2"/>
+      <polygon points="-15,-5 0,-15 15,-5" fill="#b84a32" stroke="#5b281c" stroke-width="1.2"/>
+      <rect x="-4" y="-14" width="8" height="12" fill="#e5d8c2" stroke="#5b4632" stroke-width="1"/>
+      <polygon points="-5,-13 0,-21 5,-13" fill="#9c3824" stroke="#5b281c" stroke-width="1"/>
+      <path d="M 0 -24.5 L 0 -20.5 M -2 -22.5 L 2 -22.5" stroke="#3f2d1e" stroke-width="1.1"/>
+      <rect x="-3" y="4" width="6" height="7" rx="2.5" fill="#6b4e35"/>
     </g>
   `;
+  const label = showSegments ? renderLabelPill("M", labelPos, "#9c3824") : "";
+  return { art, label };
 }
 
 function renderGate(dir) {
@@ -312,9 +311,9 @@ export function renderTileSvgMarkup(tile, options = {}) {
     )
     .join("");
 
-  // --- Слой 2: города ---
+// --- Слой 2: города ---
   const cityShapesSvg = [];
-  const cityOverlaysSvg = [];
+  const cityLabelsSvg = [];
 
   for (const city of tile.cities) {
     const shape = getCityShape(city.edges);
@@ -330,15 +329,13 @@ export function renderTileSvgMarkup(tile, options = {}) {
                <path d="${shape.wallPath}" fill="none" stroke="#9e7f56" stroke-width="1.8" stroke-linecap="round"/>`
             : ""
         }
+        ${city.shield ? renderShield(shape.shieldPos) : ""}
       </g>
     `);
 
-    if (city.shield) {
-      cityOverlaysSvg.push(renderShield(rotatePoint(shape.shieldPos, finalCityRot)));
-    }
     if (showSegments) {
       const lp = city.shield ? shape.labelPosWithShield : shape.labelPos;
-      cityOverlaysSvg.push(renderLabelPill(city.id, rotatePoint(lp, finalCityRot), "#6b4423"));
+      cityLabelsSvg.push(renderLabelPill(city.id, rotatePoint(lp, finalCityRot), "#6b4423"));
     }
   }
 
@@ -374,7 +371,9 @@ export function renderTileSvgMarkup(tile, options = {}) {
     ? roadLabels.map((r) => renderLabelPill(r.id, r.pos, "#57534e")).join("")
     : "";
 
-  const monasterySvg = tile.monastery ? renderMonastery(tile, totalRot, showSegments) : "";
+  const monastery = tile.monastery
+    ? renderMonastery(tile, totalRot, showSegments)
+    : { art: "", label: "" };
   const gatesSvg = gates.map((dir) => renderGate(dir)).join("");
   const junctionSvg = isJunction ? renderJunctionHub() : "";
 
@@ -404,10 +403,11 @@ export function renderTileSvgMarkup(tile, options = {}) {
     ${gatesSvg}
     ${junctionSvg}
     ${fieldStripsSvg.join("")}
+    ${monastery.art}
   </g>
 
-  ${monasterySvg}
-  ${cityOverlaysSvg.join("")}
+  ${monastery.label}
+  ${cityLabelsSvg.join("")}
   ${roadLabelsSvg}
   ${portBadgesSvg.join("")}
   <rect x="0.5" y="0.5" width="99" height="99" fill="none" stroke="#475534" stroke-opacity="0.35" stroke-width="1"/>
