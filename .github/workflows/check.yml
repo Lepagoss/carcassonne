@@ -2,6 +2,8 @@ name: Check
 
 on:
   push:
+    branches: [main, "engine/**"]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -17,3 +19,6 @@ jobs:
 
       - name: Run tile checks
         run: node tests/tiles-check.mjs
+
+      - name: Run engine tests
+        run: node tests/engine.test.mjs
