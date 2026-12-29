@@ -235,3 +235,32 @@ assert.deepEqual(farm.winnerIds, ["p2"]);
 assert.equal(getScores(farm).byPlayer.p1.pending.fields, 0);
 assert.equal(farm.board["0,1"].meeple.playerId, "p2");
 console.log("OK: majority, shields, farms and final scores");
+
+import { createGame, applyMove } from "../src/engine/game.js";
+for (const players of [[], [{ name: "A" }], [{ name: "A" }, { name: " " }],
+  [{ name: "A", id: "p2" }, { name: "B" }], [{ name: "A" }, { name: "B", color: "#2563EB" }],
+  Array(6).fill({ name: "A" })]) {
+  assert.throws(() => createGame({ players }), { name: "EngineError", code: "INVALID_PLAYERS" });
+}
+const initial = createGame({ seed: "game" });
+assert.equal(initial.deck.length, 70);
+assert.deepEqual(initial, createGame({ seed: "game" }));
+const lastCity = { ...initial, deck: [], currentTileId: "E" };
+const cityMove = { x: 0, y: -1, rotation: 2, meeple: { type: "city", segmentId: "c1" } };
+const snapshotCity = structuredClone(lastCity);
+const finalCity = applyMove(lastCity, cityMove);
+assert.deepEqual(lastCity, snapshotCity);
+assert.deepEqual(finalCity.lastEvents.map(e => e.type),
+  ["tile_placed", "meeple_placed", "feature_scored", "game_finished"]);
+assert.equal(finalCity.finalBreakdown.p1.completed, 4);
+assert.equal(finalCity.players[0].meeplesLeft, 7);
+assert.equal(finalCity.board["0,-1"].meeple, null);
+assert.throws(() => applyMove(finalCity, cityMove), { code: "GAME_FINISHED" });
+assert.throws(() => applyMove(lastCity, { ...cityMove, meeple: roadSpot }), { code: "INVALID_MEEPLE_SEGMENT" });
+assert.throws(() => applyMove({ ...lastCity, players: [{ meeplesLeft: 0 }] }, cityMove),
+  { code: "NO_MEEPLES_LEFT" });
+const blockedEnd = applyMove({ ...lastCity, deck: ["C"] }, { ...cityMove, meeple: null });
+assert.deepEqual(blockedEnd.deck, ["C"]);
+assert.deepEqual(blockedEnd.winnerIds, ["p1", "p2"]);
+assert.equal(blockedEnd.lastEvents.at(-2).type, "tile_returned_to_deck");
+console.log("OK: atomic turns, player validation, blocked end and ties");
