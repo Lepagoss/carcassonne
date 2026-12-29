@@ -22,6 +22,8 @@ try{
   const players=[{name:'Дима'},{name:'Паша'}];
   const a=await req('/api/rooms','POST',{players,timerSeconds:90});assert.equal(a.status,201);
   const {room,tokens,snapshot:s}=a.value,endpoint='/api/rooms/'+room;
+  assert.equal(Object.values(s.remaining).reduce((a,b)=>a+b,0),70);
+  assert.ok(!('deck' in s)&&!('matchStats' in s));
   assert.equal((await req(endpoint+'/rematch','POST',{},tokens[0])).value.error,'MATCH_NOT_FINISHED');
   let state=s;
   while(state.phase==='playing'){
@@ -32,6 +34,9 @@ try{
   }
   const whole=(await req(endpoint,'GET',undefined,tokens[1])).value;
   assert.equal(whole.historyDelta.length,state.revision);
+  assert.ok(whole.matchStats);
+  assert.equal(Object.values(whole.matchStats).reduce((n,p)=>n+p.turns,0),state.revision);
+  for(const p of whole.players){const stats=whole.matchStats[p.id];assert.equal(Object.values(stats.byType).reduce((x,y)=>x+y,0),p.score);}
   assert.equal(whole.historyFrom,0);
   assert.equal(whole.historyDelta.at(-1).events.at(-1).type,'game_finished');
   const late=(await req(endpoint+'?since='+String(state.revision-2),'GET',undefined,tokens[1])).value;

@@ -1,7 +1,7 @@
 name: Online security
 on:
   push:
-    branches: [engine/online-security-v1, engine/online-economy-v1, engine/online-ux-v1]
+    branches: [engine/online-security-v1, engine/online-economy-v1, engine/online-ux-v1, engine/online-strategy-v1]
   pull_request:
     paths: ['online/**', 'online.html', 'src/engine/**', 'data/**']
   workflow_dispatch:

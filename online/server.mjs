@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { createSession, submitCommand, getPublicState } from '../src/engine/index.js';
+import { createSession, submitCommand, getPublicState, getPlayerStats } from '../src/engine/index.js';
 import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer } from './security.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -80,6 +80,7 @@ function snapshot(r, actor, from=0) {
     events:events.filter(e=>e.type!=='tile_returned_to_deck')}));
   return {...getPublicState(r.session),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
     waitingForPlayers,historyFrom:start,historyDelta,
+    ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
     startedAt:Number.isFinite(r.createdAt)?r.createdAt:null,
     finishedAt:r.session.state.phase==='finished'?r.updated:null,
     turnDeadlineAt:timerSeconds&&!waitingForPlayers.length&&r.session.state.phase==='playing'?r.updated+1000*timerSeconds:null};

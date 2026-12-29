@@ -773,6 +773,13 @@
     #boardLayer .tile-cell { cursor: help; }
     #inspectionLayer { pointer-events: none; }
     #turnPanel .section-head { flex-wrap: wrap; gap: 4px; }
+    #remainingPanel summary, #matchStatsDetails summary { cursor:pointer;font-weight:700; }
+    #remainingGrid { display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px;margin-top:8px; }
+    .remaining-tile { display:grid;grid-template-columns:1fr;gap:3px;text-align:center;padding:5px;border:1px solid var(--border);border-radius:8px;min-width:0; }
+    .remaining-tile svg { display:block;width:100%;max-width:48px;height:auto;margin:auto; }
+    .remaining-tile.is-empty { opacity:.42; }
+    .remaining-tile span { font-size:.72rem;font-variant-numeric:tabular-nums; }
+    #resultCopyText { width:100%;min-height:74px; }
     .latest-gain { color:#17663b;font-weight:700;font-size:0.75rem; }
     .player-total-explained { font-size:0.75rem;color:var(--muted);font-weight:600; }
     .modal-footer { flex-wrap:wrap; }
@@ -817,6 +824,7 @@
         <button type="button" class="icon-btn" id="btnZoomIn" title="Приблизить">+</button>
         <button type="button" class="icon-btn" id="btnZoomOut" title="Отдалить">−</button>
         <button type="button" class="icon-btn" id="btnCenter" title="Вписать поле в экран">⌖</button>
+        <button type="button" class="icon-btn" id="btnLastMove" title="К последнему ходу" aria-label="К последнему ходу">↪</button>
       </div>
 
       <div class="toast-stack" id="toastStack"></div>
@@ -863,6 +871,13 @@
         <div class="players-list" id="playersList"></div>
       </section>
 
+      <section class="panel-card">
+        <details id="remainingPanel">
+          <summary>Остаток тайлов <span id="remainingTotal" class="turn-meta"></span></summary>
+          <p class="turn-meta">Текущий тайл исключён. Только состав колоды, порядок неизвестен.</p>
+          <div id="remainingGrid"></div>
+        </details>
+      </section>
       <section class="panel-card">
         <div class="section-head">
           <span class="section-title">Журнал событий</span>
@@ -938,6 +953,18 @@
         </table>
       </div>
       <p id="resultsSummary"></p>
+      <details id="matchStatsDetails">
+        <summary>Статистика матча</summary>
+        <div style="overflow-x:auto">
+          <table class="results-table" id="matchStatsTable">
+            <thead><tr><th>Игрок</th><th>Ходы</th><th>Миплы выставлены</th><th>Вернулись</th><th>Дороги</th><th>Города</th><th>Монастыри</th><th>Поля</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+      <button type="button" id="btnCopyResults">Копировать результат</button>
+      <textarea id="resultCopyText" hidden readonly aria-label="Результат партии для копирования" style="display:none"></textarea>
+      <p id="copyResultStatus" aria-live="polite"></p>
       <p id="rematchStatus" aria-live="polite"></p>
       <p>Миплы оставлены на доске — можно закрыть окно и разобрать поля. Для реванша каждый из прежних игроков нажимает «Реванш»; ссылки заново отправлять не нужно.</p>
       <div class="modal-footer">
@@ -1746,6 +1773,27 @@
       }
     }
 
+    function renderRemaining() {
+      const panel=document.getElementById("remainingPanel");
+      const total=document.getElementById("remainingTotal");
+      const grid=document.getElementById("remainingGrid");
+      if(!ui.state?.remaining){total.textContent="";grid.replaceChildren();return;}
+      const counts=ui.state.remaining;
+      const n=Object.values(counts).reduce((sum,v)=>sum+Math.max(0,v),0);
+      total.textContent="· "+n;
+      if(!panel.open){grid.replaceChildren();return;}
+      const children=BASE_TILES.map(tile=>{
+        const count=Math.max(0,counts[tile.id]||0);
+        const box=document.createElement("div");
+        box.className="remaining-tile"+(count?"":" is-empty");
+        box.title="Тип "+tile.id+": "+count;
+        box.appendChild(createTileSvg(tile,{rotation:0}));
+        const text=document.createElement("span");text.textContent=tile.id+" × "+count;box.append(text);
+        return box;
+      });
+      grid.replaceChildren(...children);
+    }
+
     function renderPlayers() {
       playersList.innerHTML = "";
       if (!ui.state) return;
@@ -1919,6 +1967,18 @@
         resultsTableBody.appendChild(tr);
       }
 
+      const statsTable=document.querySelector("#matchStatsTable tbody");
+      statsTable.replaceChildren();
+      for(const player of sorted){
+        const stats=s.matchStats?.[player.id];
+        if(!stats)continue;
+        const row=document.createElement("tr");
+        for(const value of [player.name,stats.turns,stats.placed,stats.returned,stats.byType.roads,stats.byType.cities,stats.byType.monasteries,stats.byType.fields]){
+          const td=document.createElement("td");td.textContent=String(value);row.append(td);
+        }
+        statsTable.append(row);
+      }
+      document.getElementById("matchStatsDetails").hidden=!s.matchStats;
       resultsModal.classList.remove("hidden");
     }
 
@@ -1928,6 +1988,7 @@
       renderDraftLayer();
       renderTurnPanel();
       renderPlayers();
+      renderRemaining();
       renderLog();
       renderResultsModal();
     }
@@ -2211,6 +2272,13 @@
       zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1 / 1.2);
     });
     document.getElementById("btnCenter").addEventListener("click", fitBoardToView);
+    document.getElementById("btnLastMove").addEventListener("click",()=>{
+      const lm=ui.state?.lastMove;if(!lm){showToast("Ходов пока нет");return;}
+      ui.cam.x=viewport.clientWidth/2-(lm.x+0.5)*TILE_PX*ui.cam.scale;
+      ui.cam.y=viewport.clientHeight/2-(lm.y+0.5)*TILE_PX*ui.cam.scale;
+      applyCamera();
+    });
+    document.getElementById("remainingPanel").addEventListener("toggle",renderRemaining);
 
     document.getElementById("btnOpenSetup").addEventListener("click", () => {
       renderSetupModal();
@@ -2233,6 +2301,16 @@
     });
 
     document.getElementById("logExpand").addEventListener("click",()=>{ui.logExpanded=!ui.logExpanded;renderLog();});
+    document.getElementById("btnCopyResults").addEventListener("click",async()=>{
+      const s=ui.state;if(!s||s.phase!=="finished")return;
+      const sorted=[...s.players].sort((a,b)=>b.score-a.score);
+      const lines=["Каркассон · итоги партии",...sorted.map(p=>(s.winnerIds.includes(p.id)?"★ ":"")+p.name+": "+p.score+" очк."),
+        document.getElementById("resultsSummary").textContent];
+      const text=lines.join("\n"),status=document.getElementById("copyResultStatus");
+      const area=document.getElementById("resultCopyText");area.value=text;
+      try{await navigator.clipboard.writeText(text);status.textContent="Результат скопирован";}
+      catch{area.hidden=false;area.style.display="";area.focus();area.select();status.textContent="Скопируйте выделенный текст";}
+    });
     document.getElementById("btnRematch").addEventListener("click",async()=>{
       if(!online||ui.state?.phase!=="finished"||busy)return;
       const btn=document.getElementById("btnRematch");
