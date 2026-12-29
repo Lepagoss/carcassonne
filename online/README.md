@@ -1,0 +1,8 @@
+# Alternative online MVP (independent fallback)
+Based on engine/session-v1-5, commit eacc6a9. Does not modify the original game.html or engine. Uses the same SVG UI with a separate online.html, authoritative server-side moves, per-seat private invitation links, HTTP polling and atomic JSON room saves. This is independent of the unreleased engine/online-v2 (WebSocket/PostgreSQL).
+- Local: node online/server.mjs, navigate to http://127.0.0.1:8080
+- Run checks: node tests/tiles-check.mjs; node tests/engine.test.mjs; node tests/session.test.mjs; node online/smoke.mjs
+- Deploy: export GAME_DOMAIN=<your DNS name>; docker compose -p carcassonne-game -f online/compose.yml up -d --build
+- Rollback: docker compose -p carcassonne-game -f online/compose.yml down (leave volumes intact).
+- Private invite tokens are in the URL fragment; only share a player's individual invitation link with that player.
+- Rooms are stored in the dedicated rooms volume. This fallback is intended for small private games, not a production-scale service.

@@ -1,0 +1,32 @@
+services:
+  game:
+    build:
+      context: ..
+      dockerfile: online/Dockerfile
+    restart: unless-stopped
+    mem_limit: 300m
+    pids_limit: 100
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    volumes: ["rooms:/rooms"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment: {GAME_DOMAIN: "${GAME_DOMAIN:?set hostname}"}
+    ports: ["80:80", "443:443"]
+    mem_limit: 128m
+    pids_limit: 100
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+    depends_on: ["game"]
+volumes:
+  rooms:
+  caddy_data:
+  caddy_config:
