@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { EngineError, ERROR_CODES } from "../src/engine/errors.js";
 import { getValidPlacements, validatePlacement } from "../src/engine/placements.js";
+import { createDeck, drawPlayableTile } from "../src/engine/deck.js";
 import { BASE_TILES } from "../data/tiles-base.js";
 import {
   coordKey, parseCoordKey, rotateDir, rotatePort, oppositeDir, oppositePort,
@@ -99,3 +100,36 @@ for (const { id } of BASE_TILES) {
 }
 assert.deepEqual(start, before);
 console.log("OK: placements");
+
+const seeded = createDeck({ seed: "repeat" });
+assert.equal(seeded.length, 71);
+assert.deepEqual(createDeck({ seed: "repeat" }), seeded);
+assert.deepEqual(createDeck({ seed: 0 }), createDeck({ seed: 0 }));
+assert.notDeepEqual(createDeck({ seed: 1 }), createDeck({ seed: 0 }));
+for (const tile of BASE_TILES) {
+  assert.equal(seeded.filter(id => id === tile.id).length, tile.count - Number(tile.id === "D"));
+}
+const ordered = createDeck({ seed: 42, shuffleFn: items => items });
+assert.deepEqual(ordered, [...seeded].sort());
+assert.throws(() => createDeck({ shuffleFn: items => items.slice(1) }), TypeError);
+assert.throws(() => createDeck({ shuffleFn: items => items.fill("D") }), TypeError);
+const first = drawPlayableTile({ ...start, currentTileId: null, deck: seeded });
+assert.equal(first.currentTileId, seeded.at(-1));
+assert.deepEqual(first.deck, seeded.slice(0, -1));
+assert.equal(first.deck.length, 70);
+
+// Closing the only exposed city leaves no city edge for C.
+const closed = {
+  ...start, currentTileId: null,
+  board: { ...start.board, "0,-1": { x: 0, y: -1, tileId: "D", rotation: 2 } },
+  deck: Object.freeze(["A", "B", "C"]),
+};
+const draw = drawPlayableTile(closed);
+assert.equal(draw.currentTileId, "B");
+assert.deepEqual([...draw.deck].sort(), ["A", "C"]);
+assert.deepEqual(drawPlayableTile(JSON.parse(JSON.stringify(closed))), draw);
+assert.equal(drawPlayableTile({ ...start, deck: ["C"] }).currentTileId, "C");
+for (const deck of [[], ["C"], ["C", "C"]]) {
+  assert.deepEqual(drawPlayableTile({ ...closed, deck }), { deck, currentTileId: null });
+}
+console.log("OK: deck and bounded redraws");
