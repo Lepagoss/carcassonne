@@ -6,6 +6,23 @@ const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const base='http://127.0.0.1:18084';
+async function clickPlacement(page){
+  await page.locator('#btnCenter').click();
+  const slot = await page.evaluate(()=>{
+    const list=[...document.querySelectorAll('.ghost-slot')];
+    const i=list.findIndex(e=>{
+      const r=e.getBoundingClientRect();
+      if(r.width<=0||r.height<=0)return false;
+      const x=r.left+r.width/2,y=r.top+r.height/2;
+      if(x<0||y<0||x>=innerWidth||y>=innerHeight)return false;
+      const hit=document.elementFromPoint(x,y);
+      return hit&&e.contains(hit);
+    });
+    return i;
+  });
+  assert.ok(slot>=0,'No unobstructed placement after centering field');
+  await page.locator('.ghost-slot').nth(slot).click();
+}
 (async()=>{
   const {getValidPlacements}=await import('../src/engine/index.js');
   const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'carc-ux-browser-'));
@@ -21,6 +38,8 @@ const base='http://127.0.0.1:18084';
     for(const page of [a,b])page.on('pageerror',e=>errors.push(e.message));
     await a.goto(base+'/online.html');
     await a.locator('#timerSelect').selectOption('90');
+    assert.equal(await a.locator('#showTileCounts').isChecked(),false);
+    await a.locator('#showTileCounts').check();
     await a.locator('#btnStartGame').click();
     await a.locator('#inviteLinks input').first().waitFor();
     const invite=await a.locator('#inviteLinks input').first().inputValue();
@@ -34,10 +53,10 @@ const base='http://127.0.0.1:18084';
     assert.equal(await a.locator('#remainingGrid .remaining-tile').count(),24);
     assert.match(await a.locator('#remainingTotal').innerText(),/70/);
     await a.locator('#remainingPanel summary').click();
-    await a.locator('.ghost-slot').first().click();
+    await clickPlacement(a);
     await a.locator('#btnConfirmMove').click();
     await b.locator('.ghost-slot').first().waitFor({timeout:8000});
-    await b.locator('.ghost-slot').first().click();
+    await clickPlacement(b);
     await b.locator('#btnConfirmMove').click();
     await a.locator('.ghost-slot').first().waitFor({timeout:8000});
     await b.reload();

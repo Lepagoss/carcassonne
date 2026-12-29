@@ -52,7 +52,7 @@ export function checkedMove(input) {
 }
 
 export function checkedPlayers(input,palette) {
-  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['players','timerSeconds'].includes(k))||
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['players','timerSeconds','showTileCounts'].includes(k))||
     !Array.isArray(input.players)||input.players.length<2||input.players.length>5)fail(400,'INVALID_PLAYERS');
   return input.players.map((v,i)=>{
     if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['name','color'].includes(k))||
@@ -65,5 +65,11 @@ export function checkedPlayers(input,palette) {
 export function checkedTimer(input) {
   const value=input?.timerSeconds===undefined?0:input.timerSeconds;
   if(![0,60,90,120,180].includes(value))fail(400,'INVALID_TIMER');
+  return value;
+}
+
+export function checkedTileCounts(input) {
+  const value=input?.showTileCounts===undefined?false:input.showTileCounts;
+  if(typeof value!=='boolean')fail(400,'INVALID_ROOM_OPTION');
   return value;
 }

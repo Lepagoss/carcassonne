@@ -773,6 +773,8 @@
     #boardLayer .tile-cell { cursor: help; }
     #inspectionLayer { pointer-events: none; }
     #turnPanel .section-head { flex-wrap: wrap; gap: 4px; }
+    .top-cluster { pointer-events:none; }
+    .top-cluster > * { pointer-events:auto; }
     #remainingPanel summary, #matchStatsDetails summary { cursor:pointer;font-weight:700; }
     #remainingGrid { display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:7px;margin-top:8px; }
     .remaining-tile { display:grid;grid-template-columns:1fr;gap:3px;text-align:center;padding:5px;border:1px solid var(--border);border-radius:8px;min-width:0; }
@@ -871,7 +873,7 @@
         <div class="players-list" id="playersList"></div>
       </section>
 
-      <section class="panel-card">
+      <section class="panel-card" id="remainingSection" hidden style="display:none">
         <details id="remainingPanel">
           <summary>Остаток тайлов <span id="remainingTotal" class="turn-meta"></span></summary>
           <p class="turn-meta">Текущий тайл исключён. Только состав колоды, порядок неизвестен.</p>
@@ -922,6 +924,10 @@
         </select>
         <p style="font-size:12px">Если время истекло, в дружеской партии можно продолжить ход.</p>
       </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px">
+        <input type="checkbox" id="showTileCounts" />
+        <span><strong>Показывать состав оставшихся тайлов</strong><br><span class="turn-meta">Стратегическая подсказка для всех участников; по умолчанию выключена.</span></span>
+      </label>
       <div class="form-error hidden" id="setupError"></div>
 
       <div class="modal-footer">
@@ -1374,13 +1380,19 @@
       const bh = (maxY - minY + 1) * TILE_PX;
       const vw = viewport.clientWidth || 800;
       const vh = viewport.clientHeight || 600;
-      const scale = Math.max(0.38, Math.min(1.18, Math.min(vw / bw, vh / bh)));
+      // Reserve the space used by the wrapped mobile toolbar and lower controls.
+      const narrow=vw<620;
+      const toolbar=viewport.querySelector(".board-topbar");
+      const top=narrow&&toolbar?toolbar.offsetTop+toolbar.offsetHeight+12:0;
+      const bottom=narrow?16:0;
+      const usableHeight=Math.max(80,vh-top-bottom);
+      const scale = Math.max(0.32, Math.min(1.18, Math.min(vw / bw, usableHeight / bh)));
       const cx = ((minX + maxX + 1) / 2) * TILE_PX;
       const cy = ((minY + maxY + 1) / 2) * TILE_PX;
 
       ui.cam.scale = scale;
       ui.cam.x = vw / 2 - cx * scale;
-      ui.cam.y = vh / 2 - cy * scale;
+      ui.cam.y = top+usableHeight / 2 - cy * scale;
       applyCamera();
     }
 
@@ -1774,10 +1786,13 @@
     }
 
     function renderRemaining() {
+      const section=document.getElementById("remainingSection");
       const panel=document.getElementById("remainingPanel");
+      const enabled=ui.state?.showTileCounts===true;
+      section.hidden=!enabled;section.style.display=enabled?"":"none";
       const total=document.getElementById("remainingTotal");
       const grid=document.getElementById("remainingGrid");
-      if(!ui.state?.remaining){total.textContent="";grid.replaceChildren();return;}
+      if(!enabled||!ui.state?.remaining){total.textContent="";grid.replaceChildren();return;}
       const counts=ui.state.remaining;
       const n=Object.values(counts).reduce((sum,v)=>sum+Math.max(0,v),0);
       total.textContent="· "+n;
@@ -2168,7 +2183,7 @@
       const players=ui.setupDraftPlayers.map(p=>({name:p.name,color:p.color}));
       busy=true;btnStartGame.disabled=true;
       try {
-        const answer=await request("/api/rooms","POST",{players,timerSeconds:Number(document.getElementById("timerSelect").value)});
+        const answer=await request("/api/rooms","POST",{players,timerSeconds:Number(document.getElementById("timerSelect").value),showTileCounts:document.getElementById("showTileCounts").checked});
         online={room:answer.room,token:answer.tokens[0]};
         history.replaceState(null,"",roomUrl(online.room,online.token));
         try { sessionStorage.setItem("carcassonne-invites-"+online.room,JSON.stringify(answer.tokens)); } catch { /* Show links even if storage is unavailable. */ }

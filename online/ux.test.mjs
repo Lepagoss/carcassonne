@@ -20,8 +20,11 @@ async function req(p,method='GET',data,token){
 try{
   await start();
   const players=[{name:'Дима'},{name:'Паша'}];
-  const a=await req('/api/rooms','POST',{players,timerSeconds:90});assert.equal(a.status,201);
+  const a=await req('/api/rooms','POST',{players,timerSeconds:90,showTileCounts:true});assert.equal(a.status,201);
   const {room,tokens,snapshot:s}=a.value,endpoint='/api/rooms/'+room;
+  assert.equal(s.showTileCounts,true);
+  const normal=await req('/api/rooms','POST',{players});assert.equal(normal.value.snapshot.showTileCounts,false);
+  assert.equal((await req('/api/rooms','POST',{players,showTileCounts:'true'})).status,400);
   assert.equal(Object.values(s.remaining).reduce((a,b)=>a+b,0),70);
   assert.ok(!('deck' in s)&&!('matchStats' in s));
   assert.equal((await req(endpoint+'/rematch','POST',{},tokens[0])).value.error,'MATCH_NOT_FINISHED');
@@ -44,7 +47,7 @@ try{
   assert.equal((await req(endpoint+'/rematch','POST',{})).status,401);
   const first=(await req(endpoint+'/rematch','POST',{},tokens[0])).value;
   assert.notEqual(first.room,room);assert.notEqual(first.token,tokens[0]);
-  assert.deepEqual(first.snapshot.waitingForPlayers,['p2']);
+  assert.deepEqual(first.snapshot.waitingForPlayers,['p2']);assert.equal(first.snapshot.showTileCounts,true);
   assert.equal(first.snapshot.startedAt,null);
   assert.equal(first.snapshot.turnDeadlineAt,null);
   const nextEndpoint='/api/rooms/'+first.room;

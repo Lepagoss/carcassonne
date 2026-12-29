@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createSession, submitCommand, getPublicState, getPlayerStats } from '../src/engine/index.js';
-import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer } from './security.mjs';
+import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts } from './security.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
@@ -79,7 +79,7 @@ function snapshot(r, actor, from=0) {
   const historyDelta=r.session.history.slice(start).map(({revision,playerId,move,events})=>({revision,playerId,move,
     events:events.filter(e=>e.type!=='tile_returned_to_deck')}));
   return {...getPublicState(r.session),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
-    waitingForPlayers,historyFrom:start,historyDelta,
+    waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
     startedAt:Number.isFinite(r.createdAt)?r.createdAt:null,
     finishedAt:r.session.state.phase==='finished'?r.updated:null,
@@ -109,7 +109,7 @@ function claimRematch(oldRoom,actor,oldToken,ip) {
     requireRoomCapacity();
     const players=oldRoom.session.state.players.map(({id,name,color})=>({id,name,color}));
     next={id,parentRoom:oldRoom.id,seats:players.map(()=>null),session:createSession({players,seed:code(32)}),
-      timerSeconds:oldRoom.timerSeconds||0,createdAt:null,updated:Date.now()};
+      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,createdAt:null,updated:Date.now()};
     store(next);rooms.set(id,next);
   }
   if(next.parentRoom!==oldRoom.id||Date.now()-next.updated>=ttl)fail(410,'REMATCH_UNAVAILABLE');
@@ -160,9 +160,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       requireRoomCapacity();
       const players=checkedPlayers(input,palette);
       const timerSeconds=checkedTimer(input);
+      const showTileCounts=checkedTileCounts(input);
       const tokens=players.map(()=>code(32));
       const createdAt=Date.now();
-      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,createdAt,updated:createdAt};
+      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,createdAt,updated:createdAt};
       store(r); rooms.set(r.id,r);
       return json(res,201,{room:r.id,tokens,snapshot:snapshot(r,'p1')});
     }
