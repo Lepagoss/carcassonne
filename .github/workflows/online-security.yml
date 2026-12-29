@@ -1,0 +1,37 @@
+name: Online security
+on:
+  push:
+    branches: [engine/online-security-v1, engine/online-economy-v1, engine/online-ux-v1, engine/online-strategy-v1]
+  pull_request:
+    paths: ['online/**', 'online.html', 'src/engine/**', 'data/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/tiles-check.mjs
+      - run: node tests/engine.test.mjs
+      - run: node tests/session.test.mjs
+      - run: node online/smoke.mjs
+      - run: node online/security.test.mjs
+      - run: node online/rating.test.mjs
+      - run: node online/economy.test.mjs
+      - run: node online/ux.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install --prefix "$RUNNER_TEMP/carc-pw" --no-audit --no-fund playwright@1.62.1
+      - run: node "$RUNNER_TEMP/carc-pw/node_modules/playwright/cli.js" install chromium --with-deps --only-shell
+      - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node online/browser.test.cjs

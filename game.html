@@ -757,6 +757,21 @@
       }
       .hint-bar { display: none; }
     }
+      #inspection, #forecast {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: #e9f4ed;
+      color: #174931;
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+    #inspection { margin-top: 8px; background: #fff3d8; color: #543611; }
+    #inspection > button { float: right; padding: 2px 8px; }
+    #inspection nav { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+    #boardLayer .tile-cell { cursor: help; }
+    #inspectionLayer { pointer-events: none; }
   </style>
 </head>
 <body>
@@ -765,7 +780,7 @@
       <div class="board-topbar">
         <div class="top-cluster">
           <a class="chip" href="./index.html">← Каталог тайлов</a>
-          <span class="chip chip-mock" title="После слияния PR друга будет заменён на ./src/engine/index.js">Mock v1.1</span>
+          <span class="chip" title="Используется игровой движок из src/engine/index.js">Движок v1.3</span>
         </div>
         <div class="top-cluster">
           <button type="button" class="chip" id="btnReopenResults" style="display:none; cursor:pointer; font-weight:600;">Итоги партии</button>
@@ -777,10 +792,11 @@
         <div class="layer" id="boardLayer"></div>
         <div class="layer" id="slotsLayer"></div>
         <div class="layer" id="draftLayer"></div>
+        <div class="layer" id="inspectionLayer"></div>
         <div class="layer" id="highlightLayer"></div>
       </div>
 
-      <div class="hint-bar">Перетаскивание: ЛКМ/палец · Зум: колесо · R: поворот · Enter: подтвердить · Esc: сброс черновика</div>
+      <div class="hint-bar">Клик по тайлу — осмотр · Перетаскивание: ЛКМ/палец · Зум: колесо · R: поворот · Enter: подтвердить · Esc: сброс черновика</div>
 
       <div class="zoom-controls">
         <button type="button" class="icon-btn" id="btnZoomIn" title="Приблизить">+</button>
@@ -812,11 +828,13 @@
         <div id="draftControls" style="display:none; flex-direction:column; gap:8px;">
           <div class="section-title">Мипл на этом тайле (необязательно)</div>
           <div class="meeple-choice-list" id="meepleChoiceList"></div>
+          <div id="forecast" aria-live="polite"></div>
           <div class="btn-row">
             <button type="button" class="primary" id="btnConfirmMove" style="flex:1;">Подтвердить ход</button>
             <button type="button" class="danger-ghost" id="btnCancelDraft">Отмена</button>
           </div>
         </div>
+        <div id="inspection" hidden><button type="button" aria-label="Закрыть осмотр">×</button><span aria-live="polite"></span><nav aria-label="Объекты тайла"></nav></div>
       </section>
 
       <section class="panel-card">
@@ -844,7 +862,7 @@
     <div class="modal">
       <div>
         <h2 id="setupTitle">Новая партия — Каркассон</h2>
-        <p>Выберите 2–5 игроков с уникальными цветами. Сейчас подключён временный <code>src/ui/mock-engine.js</code> (контракт v1.1).</p>
+        <p>Выберите 2–5 игроков с уникальными цветами. Подключён игровой движок <code>src/engine/index.js</code> (API v1.2 + предпросмотр).</p>
       </div>
 
       <div>
@@ -900,7 +918,6 @@
   <script type="module">
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
-    // TODO: После слияния PR с движком друга заменить импорт на "./src/engine/index.js"
     import {
       coordKey,
       ERROR_CODES,
@@ -909,8 +926,8 @@
       getValidPlacements,
       getValidMeepleSpots,
       applyMove,
-      getScores,
-    } from "./src/ui/mock-engine.js";
+      getScores, previewMove, getFeatureInfo, getFieldInfo,
+    } from "./src/engine/index.js";
 
     const TILE_PX = 104;
     const TILE_MAP = new Map(BASE_TILES.map((t) => [t.id, t]));
@@ -1208,8 +1225,13 @@
     function flashSegments(segments, color = "#f59e0b") {
       if (!ui.state || !segments?.length) return;
       highlightLayer.innerHTML = "";
+      drawSegments(highlightLayer, ui.state.board, segments, color, true);
+      setTimeout(() => highlightLayer.replaceChildren(), 2500);
+    }
+
+    function drawSegments(layer, board, segments, color, animated = false) {
       for (const seg of segments) {
-        const placed = ui.state.board[coordKey(seg.x, seg.y)];
+        const placed = board[coordKey(seg.x, seg.y)];
         if (!placed) continue;
         const tileDef = TILE_MAP.get(placed.tileId);
         if (!tileDef) continue;
@@ -1231,19 +1253,97 @@
         wrap.style.pointerEvents = "none";
 
         const overlay = createSvgEl(`
-          <rect class="score-highlight" x="3" y="3" width="94" height="94" rx="8"
+          <rect class="${animated ? "score-highlight" : ""}" x="3" y="3" width="94" height="94" rx="8"
                 fill="${color}" fill-opacity="0.18" stroke="${color}" stroke-width="3.5"/>
-          <circle class="score-highlight" cx="${ax}" cy="${ay}" r="14"
-                  fill="${color}" fill-opacity="0.45" stroke="#ffffff" stroke-width="2.5"/>
+          <circle class="${animated ? "score-highlight" : ""}" cx="${ax}" cy="${ay}" r="14"
+                  fill="${color}" fill-opacity="${animated ? 0.45 : 0.12}" stroke="${color}" stroke-width="3"/>
         `);
         overlay.classList.add("tile-overlay");
         wrap.appendChild(overlay);
-        highlightLayer.appendChild(wrap);
+        layer.appendChild(wrap);
       }
 
-      setTimeout(() => {
-        highlightLayer.innerHTML = "";
-      }, 2500);
+    }
+
+    const inspection = document.getElementById("inspection");
+    const inspectionLayer = document.getElementById("inspectionLayer");
+    const forecast = document.getElementById("forecast");
+    let preview = null;
+
+    function clearInspection() {
+      inspection.hidden = true;
+      inspection.querySelector("nav").replaceChildren();
+      inspectionLayer.replaceChildren();
+    }
+    inspection.querySelector("button").onclick = clearInspection;
+
+    function inspect(target, choices = []) {
+      clearInspection();
+      const state = preview ? { ...ui.state, board: preview.board } : ui.state;
+      const info = target.type === "field" ? getFieldInfo(state, target) : getFeatureInfo(state, target);
+      const lines = [FEATURE_LABEL[info.type] + " · " + info.points + " очк."];
+      drawSegments(inspectionLayer, state.board, info.segments, "#0369a1");
+      if (info.type === "field") {
+        const closed = info.cities.filter(c => c.complete);
+        lines.push("Завершённых городов " + closed.length + " из " + info.cities.length + (closed.length ? " · отмечены золотым" : ""));
+        drawSegments(inspectionLayer, state.board, closed.flatMap(c => c.segments), "#e99b0c");
+      } else if (info.type === "monastery") {
+        lines.push("Свободных клеток вокруг · " + info.missing.length);
+      } else {
+        lines.push("Тайлов " + info.tileCount + " · открытых сторон " + info.openEdges +
+          (info.type === "city" ? " · щитов " + info.shields : ""));
+      }
+      const owners = state.players.filter(p => info.counts[p.id]);
+      if (owners.length) {
+        lines.push("Миплы · " + owners.map(p => p.name + " × " + info.counts[p.id]).join(", "));
+        lines.push("Контроль · " + owners.filter(p => info.leaderIds.includes(p.id)).map(p => p.name).join(", "));
+      } else lines.push(info.complete ? "Объект завершён" : "Нет миплов");
+      inspection.querySelector("span").textContent = lines.join("\n");
+      for (const choice of choices) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "spot-btn" + (choice === target ? " selected" : "");
+        button.textContent = FEATURE_LABEL[choice.type] +
+          (choice.type === "monastery" ? "" : " " + choice.segmentId);
+        button.onclick = () => inspect(choice, choices);
+        inspection.querySelector("nav").appendChild(button);
+      }
+      inspection.hidden = false;
+    }
+
+    function inspectTile(event, placed, tile) {
+      if (didDrag) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const x = 100 * (event.clientX - rect.left) / rect.width;
+      const y = 100 * (event.clientY - rect.top) / rect.height;
+      const choices = [];
+      for (const [type, parts] of [["city", tile.cities], ["road", tile.roads],
+        ["field", tile.fields], ["monastery", tile.monastery ? [{ id: "monastery" }] : []]]) {
+        for (const { id } of parts) {
+          const [a, b] = rotatePoint(getSegmentAnchor(tile, type, id), placed.rotation);
+          choices.push({ x: placed.x, y: placed.y, type, segmentId: id, distance: Math.hypot(x-a, y-b) });
+        }
+      }
+      inspect(choices.reduce((a, b) => a.distance <= b.distance ? a : b), choices);
+    }
+
+    function renderForecast() {
+      clearInspection();
+      preview = null;
+      forecast.textContent = "";
+      if (!ui.draft || ui.state.phase !== "playing") return;
+      preview = previewMove(ui.state, ui.draft);
+      const gains = ui.state.players.filter(p => preview.scoreDelta[p.id])
+        .map(p => p.name + " +" + preview.scoreDelta[p.id]);
+      const lines = [preview.scores.isFinal ? "Итоговый ход" : "После подтверждения"];
+      lines.push(gains.join(", ") || "Без начисления очков");
+      for (const e of preview.events) {
+        if (e.type === "feature_scored") lines.push(FEATURE_LABEL[e.featureType] +
+          " · вернётся миплов — " + e.returnedMeeples.length);
+      }
+      forecast.textContent = lines.join("\n");
+      const {x, y, meeple} = ui.draft;
+      if (meeple) inspect({ x, y, ...meeple });
     }
 
     function renderBoardLayer() {
@@ -1259,6 +1359,7 @@
 
         const cell = document.createElement("div");
         cell.className = "tile-cell";
+        cell.addEventListener("click", e => inspectTile(e, placed, tileDef));
         if (lm && lm.x === placed.x && lm.y === placed.y) {
           cell.classList.add("last-placed");
         }
@@ -1395,11 +1496,13 @@
         overlay.appendChild(g);
       }
 
+      wrap.addEventListener("click", e => inspectTile(e, ui.draft, tileDef));
       wrap.appendChild(overlay);
       draftLayer.appendChild(wrap);
     }
 
     function renderTurnPanel() {
+      renderForecast();
       const s = ui.state;
       if (!s) return;
 
