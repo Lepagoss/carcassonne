@@ -1403,11 +1403,11 @@
       const s = ui.state;
       if (!s) return;
 
-      const disc = s.discardedTileIds.length ? ` · сброшено: ${s.discardedTileIds.length}` : "";
+      const left = s.deck.length + (s.currentTileId ? 1 : 0);
       deckMeta.textContent =
         s.phase === "playing"
-          ? `Ход ${s.turnNumber} · осталось: ${s.deck.length + (s.currentTileId ? 1 : 0)}${disc}`
-          : `Финал · ход ${s.turnNumber - 1}${disc}`;
+          ? `Ход ${s.turnNumber} · осталось: ${left}`
+          : `Финал · ход ${s.turnNumber - 1}${s.deck.length ? ` · не подошло: ${s.deck.length}` : ""}`;
 
       previewTileBox.innerHTML = "";
 
@@ -1644,8 +1644,8 @@
     function processStateEvents(state) {
       const playerById = new Map(state.players.map((p) => [p.id, p]));
       for (const ev of state.lastEvents) {
-        if (ev.type === "tile_discarded") {
-          const msg = `Сброшен невыкладываемый тайл ${ev.tileId}`;
+        if (ev.type === "tile_returned_to_deck") {
+          const msg = `Тайл ${ev.tileId} не подошёл — возвращён в колоду`;
           pushLog(msg);
           showToast(msg, "info");
         } else if (ev.type === "feature_scored") {
@@ -1656,7 +1656,11 @@
           showToast(msg, "score");
           flashSegments(ev.segments, "#f59e0b");
         } else if (ev.type === "game_finished") {
-          pushLog("Партия завершена — финальный подсчёт выполнен.");
+          pushLog(
+            state.deck.length > 0
+              ? `Не осталось подходящих тайлов (${state.deck.length}) — партия завершена.`
+              : "Партия завершена — финальный подсчёт выполнен."
+          );
         }
       }
     }
