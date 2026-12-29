@@ -8,3 +8,5 @@ Based on engine/session-v1-5, commit eacc6a9. Does not modify the original game.
 - Rooms are stored in the dedicated rooms volume. This fallback is intended for small private games, not a production-scale service.
 
 Hardening branch: run `node online/security.test.mjs` as well. See [security and accounts release plan](../docs/online-security.md). The optional environment variable `ALLOW_ROOM_CREATION=false` freezes creation while old rooms still work. Do not replace active deployment without staging/rollback.
+
+Economy/timer branch: `node online/economy.test.mjs`. Hidden/finished players stop polling; active players avoid returning an unchanged full snapshot. New rooms store start/turn timestamps, with an optional advisory turn clock. See [system-design review](../docs/system-design.md).

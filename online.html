@@ -772,6 +772,7 @@
     #inspection nav { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
     #boardLayer .tile-cell { cursor: help; }
     #inspectionLayer { pointer-events: none; }
+    #turnPanel .section-head { flex-wrap: wrap; gap: 4px; }
   </style>
 </head>
 <body>
@@ -813,6 +814,8 @@
         <div class="section-head">
           <span class="section-title">Текущий ход</span>
           <span class="turn-meta" id="deckMeta">—</span>
+          <span class="turn-meta" id="elapsedClock" hidden style="display:none;font-variant-numeric:tabular-nums" title="Время с начала партии"></span>
+          <span class="turn-meta" id="turnClock" hidden style="display:none;font-variant-numeric:tabular-nums;font-weight:700"></span>
         </div>
         <div class="current-tile-row">
           <div class="tile-preview-box" id="previewTileBox" title="Клик или R — повернуть тайл на 90°"></div>
@@ -878,6 +881,17 @@
         <input hidden class="seed-input" id="seedInput" type="text" placeholder="Например: test-42 (пусто — случайно)" />
       </div>
 
+      <div>
+        <label class="section-title" for="timerSelect">Время на ход (необязательно)</label>
+        <select id="timerSelect" style="width:100%;margin-top:5px;padding:8px;border:1px solid #ccc;border-radius:6px">
+          <option value="0">Без таймера</option>
+          <option value="60">1 минута</option>
+          <option value="90">1 минута 30 секунд</option>
+          <option value="120">2 минуты</option>
+          <option value="180">3 минуты</option>
+        </select>
+        <p style="font-size:12px">Если время истекло, в дружеской партии можно продолжить ход.</p>
+      </div>
       <div class="form-error hidden" id="setupError"></div>
 
       <div class="modal-footer">
@@ -917,6 +931,7 @@
   </div>
 
   <script type="module">
+    import { pollDelay, secondsRemaining, elapsedSeconds, formatDuration } from "./src/ui/poll-policy.js";
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
     import {
@@ -932,20 +947,57 @@
 
     const connectionStatus = document.getElementById("connectionStatus");
     let online = null, busy = false, polling = false, requestPending = null;
+    let pollHandle=null, clockHandle=null, failures=0, deadlinePerf=null, elapsedBase=null, receivedPerf=0;
+    const elapsedClock=document.getElementById("elapsedClock");
+    const turnClock=document.getElementById("turnClock");
+    function schedulePoll() {
+      if(pollHandle!==null)clearTimeout(pollHandle);
+      pollHandle=null;
+      const delay=pollDelay({hasRoom:Boolean(online),visible:!document.hidden,connected:navigator.onLine,
+        finished:ui.state?.phase==="finished",myTurn:canMove(),failures});
+      if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},delay);
+    }
+    function drawClock() {
+      if(clockHandle!==null)clearTimeout(clockHandle);
+      clockHandle=null;
+      if(document.hidden||!ui.state){
+        for(const node of [turnClock,elapsedClock]){node.hidden=true;node.style.display="none";}
+        return;
+      }
+      const now=performance.now(), finished=ui.state.phase==="finished";
+      elapsedClock.hidden=elapsedBase===null;
+      elapsedClock.style.display=elapsedBase===null?"none":"";
+      if(elapsedBase!==null)elapsedClock.textContent="Партия "+formatDuration(elapsedSeconds(elapsedBase,receivedPerf,now,finished));
+      turnClock.hidden=deadlinePerf===null||finished;
+      turnClock.style.display=turnClock.hidden?"none":"";
+      if(!turnClock.hidden) {
+        const seconds=secondsRemaining(deadlinePerf,now);
+        turnClock.textContent=seconds?"Ход "+formatDuration(seconds):"Время вышло";
+        turnClock.style.color=seconds<=10?"#b91c1c":"";
+        turnClock.title="Мягкий лимит хода: после истечения можно продолжить";
+      }
+      if(!finished&&(elapsedBase!==null||deadlinePerf!==null))clockHandle=setTimeout(drawClock,1000);
+    }
     const canMove = () => online && !busy && ui.state?.phase === "playing" && ui.state.players[ui.state.currentPlayerIndex].id === online.actor;
     const roomUrl = (room, token) => location.origin + "/online.html#" + room + "." + token;
     async function request(url, method="GET", data, token) {
       const headers = {"Content-Type":"application/json"};
       if(token) headers.Authorization = "Bearer " + token;
       const response = await fetch(url,{method,headers,cache:"no-store",credentials:"omit", body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+      if(response.status===204)return null;
       const value=await response.json();
       if(!response.ok) throw new Error(value.error || "HTTP_"+response.status);
       return value;
     }
     function applySnapshot(s, force=false) {
-      if(!force && online.revision !== undefined && s.revision <= online.revision) return;
+      if(online.revision!==undefined&&s.revision<online.revision)return;
+      const unchanged=online.revision===s.revision;
       online.revision=s.revision;
       online.actor=s.actor;
+      receivedPerf=performance.now();
+      deadlinePerf=Number.isFinite(s.turnDeadlineAt)&&Number.isFinite(s.serverTime)?receivedPerf+Math.max(0,s.turnDeadlineAt-s.serverTime):null;
+      elapsedBase=Number.isFinite(s.startedAt)&&Number.isFinite(s.serverTime)?Math.max(0,(s.finishedAt??s.serverTime)-s.startedAt):null;
+      if(unchanged&&!force){drawClock();return;}
       // Only tile counts are public; order stays on the server.
       const deck=Object.entries(s.remaining).flatMap(([id,n])=>Array(Math.max(0,n)).fill(id));
       ui.state={...s,deck};
@@ -958,19 +1010,30 @@
       renderAll();
       processStateEvents(ui.state);
       connectionStatus.textContent="Онлайн · "+s.players.find(p=>p.id===online.actor).name;
+      drawClock();
+      if(online.actor==="p1"&&!document.getElementById("inviteLinks").children.length){
+        try {
+          const saved=sessionStorage.getItem("carcassonne-invites-"+online.room);
+          if(saved)showInvites(JSON.parse(saved),ui.state.players);
+        } catch { /* Invite links from this browser session may not be retained. */ }
+      }
       if(force) fitBoardToView();
     }
-    async function refresh(force=false) {
-      if(!online || polling || busy) return;
+    async function refresh(force=false,resyncClock=false) {
+      if(!online||document.hidden||!navigator.onLine||polling||busy){schedulePoll();return;}
+      if(ui.state?.phase==="finished"&&!force){schedulePoll();return;}
       polling=true;
       try {
-        const s=await request("/api/rooms/"+online.room,"GET",undefined,online.token);
-        applySnapshot(s,force);
-        connectionStatus.textContent="Онлайн · "+s.players.find(p=>p.id===online.actor).name;
+        const since=!force&&!resyncClock&&Number.isInteger(online.revision)?"?since="+online.revision:"";
+        const s=await request("/api/rooms/"+online.room+since,"GET",undefined,online.token);
+        if(s)applySnapshot(s,force);
+        failures=0;
+        if(ui.state)connectionStatus.textContent="Онлайн · "+ui.state.players.find(p=>p.id===online.actor).name;
       } catch(e) {
+        failures++;
         connectionStatus.textContent="Связь потеряна · повтор";
         if(force){setupError.textContent="Не удалось открыть комнату: "+e.message;setupError.classList.remove("hidden");}
-      } finally {polling=false;}
+      } finally {polling=false;schedulePoll();}
     }
     function showInvites(tokens, players) {
       const panel=document.getElementById("invitePanel"), list=document.getElementById("inviteLinks");
@@ -1938,7 +2001,7 @@
       } catch(err) {
         busy=false;showToast("Ход не подтверждён: "+err.message,"error");
         await refresh();renderAll();
-      } finally {busy=false;btnConfirmMove.disabled=false;renderAll();}
+      } finally {busy=false;btnConfirmMove.disabled=false;renderAll();schedulePoll();}
     }
 
     // --- Модалка настройки 2–5 игроков ---
@@ -2003,14 +2066,14 @@
       const players=ui.setupDraftPlayers.map(p=>({name:p.name,color:p.color}));
       busy=true;btnStartGame.disabled=true;
       try {
-        const answer=await request("/api/rooms","POST",{players});
+        const answer=await request("/api/rooms","POST",{players,timerSeconds:Number(document.getElementById("timerSelect").value)});
         online={room:answer.room,token:answer.tokens[0]};
         history.replaceState(null,"",roomUrl(online.room,online.token));
-        sessionStorage.setItem("carcassonne-invites-"+online.room,JSON.stringify(answer.tokens));
+        try { sessionStorage.setItem("carcassonne-invites-"+online.room,JSON.stringify(answer.tokens)); } catch { /* Show links even if storage is unavailable. */ }
         showInvites(answer.tokens,players);
         busy=false;applySnapshot(answer.snapshot,true);
       } catch(err) { setupError.textContent="Не удалось создать комнату: "+err.message;setupError.classList.remove("hidden"); }
-      finally {busy=false;btnStartGame.disabled=false;}
+      finally {busy=false;btnStartGame.disabled=false;schedulePoll();}
     }
 
     // --- Pan / Zoom (мышь + тач) ---
@@ -2152,12 +2215,15 @@
     const invite=location.hash.match(/^#([a-f0-9]{32})\.([a-f0-9]{64})$/);
     if(invite){
       online={room:invite[1],token:invite[2]};
-      refresh(true).then(()=>{
-        const saved=sessionStorage.getItem("carcassonne-invites-"+online.room);
-        if(saved&&ui.state&&online.actor==="p1")showInvites(JSON.parse(saved),ui.state.players);
-      });
+      refresh(true);
     } else connectionStatus.textContent="Онлайн · новая комната";
-    setInterval(()=>refresh(),1200);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden){schedulePoll();drawClock();}
+      else {failures=0;drawClock();refresh(false,true);}
+    });
+    window.addEventListener("online",()=>{failures=0;refresh(false,true);});
+    window.addEventListener("offline",()=>{schedulePoll();connectionStatus.textContent="Нет сети";});
+    window.addEventListener("pageshow",()=>{if(!document.hidden)refresh(false,true);});
   </script>
 </body>
 </html>

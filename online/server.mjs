@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { createSession, submitCommand, getPublicState } from '../src/engine/index.js';
-import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers } from './security.mjs';
+import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer } from './security.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
@@ -73,7 +73,11 @@ function auth(req,r) {
   return 'p'+(i+1);
 }
 function snapshot(r, actor) {
-  return {...getPublicState(r.session),actor,updated:r.updated};
+  const timerSeconds=[60,90,120,180].includes(r.timerSeconds)?r.timerSeconds:0;
+  return {...getPublicState(r.session),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
+    startedAt:Number.isFinite(r.createdAt)?r.createdAt:null,
+    finishedAt:r.session.state.phase==='finished'?r.updated:null,
+    turnDeadlineAt:timerSeconds&&r.session.state.phase==='playing'?r.updated+1000*timerSeconds:null};
 }
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 // Approve only the exact inline scripts shipped in these static HTML files.
@@ -110,8 +114,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       clean();
       if(rooms.size>=maxRooms||sizes.size>=maxStoredRooms||totalBytes>maxTotalBytes-32*1024*1024)fail(503,'ROOM_CAPACITY');
       const players=checkedPlayers(input,palette);
+      const timerSeconds=checkedTimer(input);
       const tokens=players.map(()=>code(32));
-      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),updated:Date.now()};
+      const createdAt=Date.now();
+      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,createdAt,updated:createdAt};
       store(r); rooms.set(r.id,r);
       return json(res,201,{room:r.id,tokens,snapshot:snapshot(r,'p1')});
     }
@@ -122,7 +128,15 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       if(!r || Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
       const actor=auth(req,r);
       limit.charge('seat:'+r.id+':'+actor,120);
-      if(req.method==='GET'&&!match[2])return json(res,200,snapshot(r,actor));
+      if(req.method==='GET'&&!match[2]){
+        const since=url.searchParams.get('since');
+        if(since!==null && (!/^\d{1,2}$/.test(since)||Number(since)>71))fail(400,'INVALID_REVISION');
+        if(since!==null&&Number(since)===r.session.revision) {
+          res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+          return res.end();
+        }
+        return json(res,200,snapshot(r,actor));
+      }
       if(req.method==='POST'&&match[2]) {
         limit.charge('move-ip:'+ip,120);
         limit.charge('move-seat:'+r.id+':'+actor,60);
