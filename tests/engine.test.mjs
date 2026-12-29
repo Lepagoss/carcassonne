@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EngineError, ERROR_CODES } from "../src/engine/errors.js";
+import { getValidPlacements, validatePlacement } from "../src/engine/placements.js";
 import { BASE_TILES } from "../data/tiles-base.js";
 import {
   coordKey, parseCoordKey, rotateDir, rotatePort, oppositeDir, oppositePort,
@@ -52,3 +53,49 @@ for (const code of codes) {
 const mismatch = new EngineError(ERROR_CODES.EDGE_MISMATCH, { directions: ["N", "E"] });
 assert.deepEqual(mismatch.details, { directions: ["N", "E"] });
 console.log("OK: engine errors");
+
+const start = {
+  phase: "playing", currentTileId: "D",
+  board: { "0,0": { tileId: "D", x: 0, y: 0, rotation: 0 } },
+};
+const before = structuredClone(start);
+assert.deepEqual(getValidPlacements(start), [
+  { x: 0, y: -1, rotation: 2 },
+  { x: -1, y: 0, rotation: 0 }, { x: -1, y: 0, rotation: 2 },
+  { x: 1, y: 0, rotation: 0 }, { x: 1, y: 0, rotation: 2 },
+  { x: 0, y: 1, rotation: 2 },
+]);
+assert.deepEqual(getValidPlacements(start, "B"), [0, 1, 2, 3].map(rotation => ({ x: 0, y: 1, rotation })));
+assert.deepEqual(getValidPlacements(start, null), []);
+const finished = { ...start, phase: "finished" };
+assert.deepEqual(getValidPlacements(finished, "D"), []);
+assert.throws(() => getValidPlacements(start, "?"), { code: "INVALID_TILE" });
+const move = { x: 1, y: 0, rotation: 0 };
+assert.throws(() => validatePlacement(finished, move), { code: "GAME_FINISHED" });
+for (const [changes, code] of [
+  [{ tileId: "A" }, "INVALID_TILE"], [{ rotation: 4 }, "INVALID_ROTATION"],
+  [{ x: 0 }, "CELL_OCCUPIED"], [{ y: 1 }, "NO_ADJACENT_TILE"],
+  [{ x: "1" }, "NO_ADJACENT_TILE"], [{ rotation: 1 }, "EDGE_MISMATCH"],
+]) {
+  assert.throws(() => validatePlacement(start, { ...move, ...changes }), { name: "EngineError", code });
+}
+
+const corner = {
+  ...start, currentTileId: "B",
+  board: {
+    ...start.board,
+    "1,0": { tileId: "D", x: 1, y: 0, rotation: 2 },
+    "0,1": { tileId: "D", x: 0, y: 1, rotation: 2 },
+  },
+};
+assert.throws(() => validatePlacement(corner, { x: 1, y: 1, rotation: 0 }),
+  { code: "EDGE_MISMATCH", details: { directions: ["N", "W"] } });
+assert.ok(!getValidPlacements(corner, "C").some(p => p.x === 1 && p.y === 1));
+assert.deepEqual(getValidPlacements(corner, "D").filter(p => p.x === 1 && p.y === 1),
+  [{ x: 1, y: 1, rotation: 0 }]);
+for (const { id } of BASE_TILES) {
+  const state = { ...corner, currentTileId: id };
+  for (const placement of getValidPlacements(state)) validatePlacement(state, placement);
+}
+assert.deepEqual(start, before);
+console.log("OK: placements");
