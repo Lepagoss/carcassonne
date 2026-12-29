@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { buildFeatures, segmentKey } from "../src/engine/dsu.js";
 import { EngineError, ERROR_CODES } from "../src/engine/errors.js";
 import { getValidPlacements, validatePlacement } from "../src/engine/placements.js";
 import { createDeck, drawPlayableTile } from "../src/engine/deck.js";
@@ -133,3 +134,46 @@ for (const deck of [[], ["C"], ["C", "C"]]) {
   assert.deepEqual(drawPlayableTile({ ...closed, deck }), { deck, currentTileId: null });
 }
 console.log("OK: deck and bounded redraws");
+
+function indexFor(...tiles) {
+  const board = Object.fromEntries(tiles.map(([tileId, x, y, rotation = 0]) =>
+    [coordKey(x, y), { tileId, x, y, rotation }]));
+  const snapshot = structuredClone(board);
+  const { features, bySegment } = buildFeatures(board);
+  assert.deepEqual(board, snapshot);
+  return (x, y, id) => {
+    const feature = features.get(bySegment.get(segmentKey(x, y, id)));
+    assert.ok(feature);
+    return feature;
+  };
+}
+
+for (const id of ["H", "I"]) {
+  const at = indexFor([id, 0, 0]);
+  assert.notEqual(at(0, 0, "c1"), at(0, 0, "c2"));
+}
+for (const id of ["L", "W", "X"]) {
+  const at = indexFor([id, 0, 0, 1]);
+  const roads = BASE_TILES.find(tile => tile.id === id).roads;
+  assert.equal(new Set(roads.map(r => at(0, 0, r.id))).size, roads.length);
+}
+const gates = indexFor(["S", 0, 0], ["T", 0, 1, 2]);
+assert.equal(gates(0, 0, "f1"), gates(0, 1, "f2"));
+assert.notEqual(gates(0, 0, "f1"), gates(0, 1, "f1"));
+assert.equal(gates(0, 0, "r1").openEdges, 0);
+assert.equal(gates(0, 0, "c1").openEdges, 3);
+
+const abbey = indexFor(["A", 0, 0], ["U", 0, 1]);
+assert.equal(abbey(0, 1, "f1"), abbey(0, 1, "f2"));
+assert.equal(abbey(0, 0, "r1").openEdges, 1);
+const loop = indexFor(["V", 0, 0, 3], ["V", 1, 0], ["V", 1, 1, 1], ["V", 0, 1, 2]);
+assert.equal(loop(0, 0, "r1").segments.length, 4);
+assert.equal(loop(0, 0, "r1").openEdges, 0);
+assert.notEqual(loop(0, 0, "f1"), loop(0, 0, "f2"));
+
+const town = indexFor(["E", -1, 0, 1], ["E", 0, 0, 3], ["B", -1, 1], ["B", 0, 1]);
+assert.equal(town(-1, 0, "c1").openEdges, 0);
+assert.equal(town(-1, 0, "c1").segments.length, 2);
+assert.equal(town(-1, 0, "f1"), town(0, 0, "f1"));
+assert.equal(town(-1, 0, "f1").cities.size, 1);
+console.log("OK: feature connectivity");
