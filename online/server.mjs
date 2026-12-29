@@ -5,11 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createSession, submitCommand, getPublicState, getPlayerStats } from '../src/engine/index.js';
 import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts } from './security.mjs';
+import { createAccounts } from './accounts.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
 const port = Number(process.env.PORT || 8080);
 fs.mkdirSync(dir, {recursive:true, mode:0o700});
+const accounts=createAccounts(dir);
+let requestCount=0,errors=0;const metricMinutes=new Map();
 const code = n => randomBytes(n).toString('hex');
 const hash = s => createHash('sha256').update(s).digest('hex');
 const palette = ['#2563eb','#dc2626','#16a34a','#d97706','#9333ea'];
@@ -38,11 +41,37 @@ for (const name of fs.readdirSync(dir)) {
     sizes.set(id,info.size);totalBytes+=info.size;
     if(info.size>maxFileBytes) {console.error('Oversized saved room; retained but not loaded');continue;}
     const r=JSON.parse(fs.readFileSync(file,'utf8'));
-    if(r.id+'.json'===name && Number.isFinite(r.updated) && Array.isArray(r.seats) && r.seats.length>=2 && r.seats.length<=5 && r.seats.every(h=>(typeof h==='string' && /^[a-f0-9]{64}$/.test(h))||(h===null&&typeof r.parentRoom==='string'&&/^[a-f0-9]{32}$/.test(r.parentRoom))) && r.session?.state && Date.now()-r.updated<ttl) rooms.set(r.id,r);
+    if(r.id+'.json'===name && Number.isFinite(r.updated) && Array.isArray(r.seats) && r.seats.length>=2 && r.seats.length<=5 && r.seats.every(h=>(typeof h==='string' && /^[a-f0-9]{64}$/.test(h))||(h===null&&(r.publicLobby===true||(typeof r.parentRoom==='string'&&/^[a-f0-9]{32}$/.test(r.parentRoom))))) && r.session?.state && Date.now()-r.updated<ttl) rooms.set(r.id,r);
   } catch(e) { console.error('Cannot load room', name, e.message); }
 }
-function json(res,status,data) {
-  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...(status===429?{'Retry-After':'60'}:{})});
+function recordFinished(r){
+  try{accounts.recordFinished(r);}catch{console.error("Account result recording deferred until next reconciliation");}
+}
+if(accounts.enabled)for(const r of rooms.values())recordFinished(r);
+function requireAccount(req){
+  if(!accounts.enabled)fail(503,'ACCOUNTS_DISABLED');
+  const user=accounts.user(req);if(!user)fail(401,'LOGIN_REQUIRED');return user;
+}
+function requireAuthOrigin(req){
+  if(!accounts.enabled)fail(503,'ACCOUNTS_DISABLED');
+  if(req.headers.origin!==accounts.origin)fail(403,'ORIGIN_DENIED');
+}
+function exactBody(input,keys){
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!keys.includes(k)))fail(400,'INVALID_COMMAND');
+  return input;
+}
+function bindAccount(r,actor,user){
+  if(r.session.state.phase!=='playing')fail(409,'MATCH_FINISHED');
+  const index=Number(actor.slice(1))-1,n=r.seats.length;
+  const ids=Array.isArray(r.accountIds)?[...r.accountIds]:Array(n).fill(null);
+  const claims=Array.isArray(r.accountClaimRev)?[...r.accountClaimRev]:Array(n).fill(null);
+  if(ids[index]===user.id)return r;
+  if(ids[index]||ids.includes(user.id))fail(409,'ACCOUNT_SEAT_CONFLICT');
+  ids[index]=user.id;claims[index]=r.session.revision;
+  const next={...r,accountIds:ids,accountClaimRev:claims};store(next);rooms.set(r.id,next);return next;
+}
+function json(res,status,data,extra={}) {
+  res.writeHead(status,{...extra,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...(status===429?{'Retry-After':'60'}:{})});
   res.end(JSON.stringify(data));
 }
 async function body(req) {
@@ -79,7 +108,7 @@ function snapshot(r, actor, from=0) {
   const historyDelta=r.session.history.slice(start).map(({revision,playerId,move,events})=>({revision,playerId,move,
     events:events.filter(e=>e.type!=='tile_returned_to_deck')}));
   return {...getPublicState(r.session),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
-    waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,
+    waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
     startedAt:Number.isFinite(r.createdAt)?r.createdAt:null,
     finishedAt:r.session.state.phase==='finished'?r.updated:null,
@@ -89,9 +118,11 @@ function requireRoomCapacity() {
   clean();
   if(rooms.size>=maxRooms||sizes.size>=maxStoredRooms||totalBytes>maxTotalBytes-32*1024*1024)fail(503,'ROOM_CAPACITY');
 }
-function claimRematch(oldRoom,actor,oldToken,ip) {
+function claimRematch(oldRoom,actor,oldToken,ip,user) {
   if(oldRoom.session.state.phase!=='finished')fail(409,'MATCH_NOT_FINISHED');
   const index=Number(actor.slice(1))-1;
+  const oldUser=oldRoom.accountIds?.[index];
+  if(accounts.enabled&&oldUser&&user?.id!==oldUser)fail(401,'LOGIN_REQUIRED');
   let id=oldRoom.rematchId;
   if(!id) {
     if(!createEnabled)fail(503,'CREATION_PAUSED');
@@ -123,18 +154,26 @@ function claimRematch(oldRoom,actor,oldToken,ip) {
     const updated={...next,seats,...(ready?{createdAt:now,updated:now}:{})};
     store(updated);rooms.set(id,updated);next=updated;
   } else if(next.seats[index]!==h)fail(409,'SEAT_ALREADY_CLAIMED');
+  if(user&&next.session.state.phase==='playing')next=bindAccount(next,actor,user);
   return {room:id,token,snapshot:snapshot(next,actor)};
 }
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 // Approve only the exact inline scripts shipped in these static HTML files.
 const csp=new Map();
-for(const name of ['online.html','game.html','index.html']){
+for(const name of ['lobby.html','online.html','game.html','index.html']){
   const content=fs.readFileSync(path.join(root,name),'utf8');
   const hashes=Array.from(content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi),m=>"'sha256-"+createHash('sha256').update(m[1].replace(/\r\n?/g,'\n')).digest('base64')+"'");
   csp.set(name,"default-src 'self'; script-src 'self' "+hashes.join(' ')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 }
 const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8000,connectionsCheckingInterval:1000},async(req,res)=>{
   let counted=false;
+  requestCount++;res.on('finish',()=>{
+    if(res.statusCode>=500)errors++;
+    const minute=Math.floor(Date.now()/60_000)*60_000,row=metricMinutes.get(minute)||{requests:0,errors:0};
+    row.requests++;if(res.statusCode>=500)row.errors++;
+    metricMinutes.set(minute,row);
+    for(const key of metricMinutes.keys())if(key<minute-59*60_000)metricMinutes.delete(key);
+  });
   try {
     if(inFlight>=64)fail(503,'SERVER_BUSY');
     inFlight++;counted=true;
@@ -152,6 +191,93 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       }
       if(req.method!=='GET'&&req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED');
     }
+    if(p==='/api/auth/me'&&req.method==='GET'){
+      const u=accounts.user(req);
+      return json(res,200,{enabled:accounts.enabled,account:u?accounts.profile(u):null});
+    }
+    if(p==='/api/auth/start'&&req.method==='POST'){
+      requireAuthOrigin(req);const input=exactBody(await body(req),['email']);
+      await accounts.begin(input.email,limit,ip);
+      return json(res,202,{ok:true});
+    }
+    if(p==='/api/auth/verify'&&req.method==='POST'){
+      requireAuthOrigin(req);limit.charge('verify-ip:'+ip,15);
+      const input=exactBody(await body(req),['token']);
+      const result=accounts.verify(input.token);
+      return json(res,200,{account:result.account},{'Set-Cookie':result.cookie});
+    }
+    if(p==='/api/auth/logout'&&req.method==='POST'){
+      requireAuthOrigin(req);exactBody(await body(req),[]);
+      return json(res,200,{ok:true},{'Set-Cookie':accounts.logout(req)});
+    }
+    if(p==='/api/auth/profile'&&req.method==='POST'){
+      requireAuthOrigin(req);const u=requireAccount(req);limit.charge('profile:'+u.id,10);
+      return json(res,200,{account:accounts.rename(u,exactBody(await body(req),['name']).name)});
+    }
+    if(p==='/api/account/rooms'&&req.method==='GET'){
+      const user=requireAccount(req);const results=[];
+      for(const r of rooms.values())if(r.accountIds?.includes(user.id)&&Date.now()-r.updated<ttl){
+        if(r.session.state.phase==='finished')recordFinished(r);
+        results.push({id:r.id,players:r.session.state.players.map(p=>p.name),phase:r.session.state.phase,revision:r.session.revision,updated:r.updated});
+      }
+      return json(res,200,{rooms:results.sort((a,b)=>b.updated-a.updated).slice(0,100)});
+    }
+    if(p==='/api/account/rejoin'&&req.method==='POST'){
+      requireAuthOrigin(req);const user=requireAccount(req);limit.charge('rejoin:'+user.id,8);
+      const input=exactBody(await body(req),['room']);if(typeof input.room!=='string'||!/^[a-f0-9]{32}$/.test(input.room))fail(400,'INVALID_ROOM');
+      const r=rooms.get(input.room);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
+      const index=r.accountIds?.indexOf(user.id)??-1;if(index<0)fail(403,'NOT_YOUR_ROOM');
+      const token=code(32),seats=[...r.seats];seats[index]=hash(token);
+      const next={...r,seats};store(next);rooms.set(r.id,next);
+      return json(res,200,{room:r.id,token});
+    }
+    if(p==='/api/public/rooms'&&req.method==='GET'){
+      requireAccount(req);const now=Date.now(),result=[];
+      for(const r of rooms.values())if(r.publicLobby===true&&r.seats.includes(null)&&r.session.revision===0&&r.updated+30*60_000>now)
+        result.push({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true});
+      return json(res,200,{rooms:result.slice(0,100)});
+    }
+    if(p==='/api/public/create'&&req.method==='POST'){
+      requireAuthOrigin(req);const user=requireAccount(req);
+      if(!createEnabled)fail(503,'CREATION_PAUSED');limit.charge('public-create:'+user.id,3);limit.charge('create-global',20);
+      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts']);
+      if(![2,3,4,5].includes(input.capacity)||typeof input.title!=='string'||!input.title.trim()||input.title.length>45||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(input.title))fail(400,'INVALID_ROOM_OPTION');
+      requireRoomCapacity();
+      const players=checkedPlayers({players:Array.from({length:input.capacity},(_,i)=>({name:i===0?user.name:'Свободное место '+(i+1)}))},palette);
+      const token=code(32),id=code(16),seats=players.map((_,i)=>i===0?hash(token):null),now=Date.now();
+      const r={id,seats,publicLobby:true,lobbyTitle:input.title.trim(),session:createSession({players,seed:code(32)}),
+        timerSeconds:checkedTimer(input),showTileCounts:checkedTileCounts(input),createdAt:null,updated:now,
+        accountIds:players.map((_,i)=>i===0?user.id:null),accountClaimRev:players.map((_,i)=>i===0?0:null)};
+      // Only public lobbies are discoverable; the private bearer never appears in the list.
+      store(r);rooms.set(id,r);return json(res,201,{room:id,token,snapshot:snapshot(r,'p1')});
+    }
+    if(p==='/api/public/join'&&req.method==='POST'){
+      requireAuthOrigin(req);const user=requireAccount(req);limit.charge('public-join:'+user.id,12);
+      const input=exactBody(await body(req),['room']);if(typeof input.room!=='string'||!/^[a-f0-9]{32}$/.test(input.room))fail(400,'INVALID_ROOM');
+      const r=rooms.get(input.room);if(!r||r.publicLobby!==true||r.updated+30*60_000<=Date.now()||r.session.revision!==0)fail(404,'ROOM_NOT_FOUND');
+      const existing=r.accountIds.indexOf(user.id);if(existing>=0)fail(409,'ALREADY_JOINED');
+      const index=r.seats.findIndex(s=>s===null);if(index<0)fail(409,'ROOM_FULL');
+      const token=code(32),seats=[...r.seats],accountIds=[...r.accountIds],accountClaimRev=[...r.accountClaimRev];
+      seats[index]=hash(token);accountIds[index]=user.id;accountClaimRev[index]=0;
+      const players=r.session.state.players.map(p=>({id:p.id,name:p.name,color:p.color}));
+      players[index].name=user.name;
+      const ready=seats.every(s=>s!==null),now=Date.now();
+      // No moves have been accepted. Keep the existing shuffled deck and change only names until everyone is ready.
+      const state={...r.session.state,players:r.session.state.players.map((p,i)=>({...p,name:players[i].name}))};
+      const next={...r,seats,accountIds,accountClaimRev,session:{...r.session,state},...(ready?{createdAt:now,updated:now}:{})};
+      store(next);rooms.set(next.id,next);
+      return json(res,200,{room:next.id,token,snapshot:snapshot(next,'p'+(index+1))});
+    }
+    if(p==='/api/admin/metrics'&&req.method==='POST'){
+      requireAuthOrigin(req);const user=requireAccount(req);limit.charge('admin-ip:'+ip,10);
+      accounts.requireAdmin(user,req.headers['x-admin-key']);exactBody(await body(req),[]);
+      return json(res,200,{now:Date.now(),rooms:rooms.size,playing:[...rooms.values()].filter(r=>r.session.state.phase==='playing').length,
+        finished:[...rooms.values()].filter(r=>r.session.state.phase==='finished').length,
+        moves:[...rooms.values()].reduce((n,r)=>n+r.session.revision,0),accounts:accounts.count(),requestCount,errors,
+        rssMiB:Math.round(process.memoryUsage.rss()/1048576),uptimeSec:Math.round(process.uptime()),
+        savedRooms:sizes.size,roomStorageMiB:Math.round(totalBytes/1048576*10)/10,
+        series:Array.from({length:60},(_,i)=>{const minute=Math.floor(Date.now()/60_000)*60_000-(59-i)*60_000;return {minute,...(metricMinutes.get(minute)||{requests:0,errors:0})};})});
+    }
     if(p==='/api/rooms' && req.method==='POST') {
       if(!createEnabled)fail(503,'CREATION_PAUSED');
       limit.charge('create-ip:'+ip,4);
@@ -164,10 +290,12 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       const tokens=players.map(()=>code(32));
       const createdAt=Date.now();
       const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,createdAt,updated:createdAt};
-      store(r); rooms.set(r.id,r);
-      return json(res,201,{room:r.id,tokens,snapshot:snapshot(r,'p1')});
+      const user=accounts.user(req);
+      store(r);rooms.set(r.id,r);
+      const created=user?bindAccount(r,'p1',user):r;
+      return json(res,201,{room:r.id,tokens,snapshot:snapshot(created,'p1')});
     }
-    const match=p.match(/^\/api\/rooms\/([a-f0-9]{32})(\/move|\/rematch)?$/);
+    const match=p.match(/^\/api\/rooms\/([a-f0-9]{32})(\/move|\/rematch|\/claim)?$/);
     if(match) {
       limit.charge('room-read:'+ip,420);
       let r=rooms.get(match[1]);
@@ -183,13 +311,18 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         }
         return json(res,200,snapshot(r,actor,since===null?0:Number(since)));
       }
+      if(req.method==='POST'&&match[2]==='/claim'){
+        requireAuthOrigin(req);const user=requireAccount(req);exactBody(await body(req),[]);
+        r=rooms.get(match[1]);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
+        const bound=bindAccount(r,auth(req,r),user);return json(res,200,{ok:true,room:bound.id});
+      }
       if(req.method==='POST'&&match[2]==='/rematch'){
         const input=await body(req);
         if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length)fail(400,'INVALID_COMMAND');
         r=rooms.get(match[1]);
         if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         const checkedActor=auth(req,r);
-        return json(res,200,claimRematch(r,checkedActor,req.headers.authorization.slice(7),ip));
+        return json(res,200,claimRematch(r,checkedActor,req.headers.authorization.slice(7),ip,accounts.user(req)));
       }
       if(req.method==='POST'&&match[2]==='/move') {
         limit.charge('move-ip:'+ip,120);
@@ -199,10 +332,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         if (!r) fail(404,'ROOM_NOT_FOUND');
         if(Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         if(r.seats.includes(null))fail(409,'WAITING_FOR_PLAYERS');
-        const next=submitCommand(r.session,actor,input);
+        const next=submitCommand(r.session,auth(req,r),input);
         if(next!==r.session) {
           const updated={...r,session:next,updated:Date.now()};
-          store(updated);rooms.set(r.id,updated);
+          store(updated);rooms.set(r.id,updated);recordFinished(updated);
           return json(res,200,snapshot(updated,actor,input.revision));
         }
         return json(res,200,snapshot(r,actor,input.revision));
@@ -210,8 +343,8 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       fail(405,'METHOD_NOT_ALLOWED');
     }
     if(req.method!=='GET'&&req.method!=='HEAD')fail(405,'METHOD_NOT_ALLOWED');
-    const resource=p==='/'?'/online.html':p;
-    if(!/^\/(?:online\.html|game\.html|index\.html|(?:src\/(?:ui|engine)|data)\/[a-zA-Z0-9_-]+\.js)$/.test(resource))fail(404,'NOT_FOUND');
+    const resource=p==='/'?'/lobby.html':p;
+    if(!/^\/(?:lobby\.html|online\.html|game\.html|index\.html|src\/ui\/lobby\.css|(?:src\/(?:ui|engine)|data)\/[a-zA-Z0-9_-]+\.js)$/.test(resource))fail(404,'NOT_FOUND');
     const file=path.join(root,resource);
     if(!fs.existsSync(file))fail(404,'NOT_FOUND');
     res.writeHead(200,{'Content-Type':mime[path.extname(file)],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Content-Security-Policy':csp.get(path.basename(resource))||"default-src 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'});

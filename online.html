@@ -796,6 +796,7 @@
       .chip { font-size:0.68rem; }
       .spot-btn { min-height:40px; }
     }
+    body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after { animation-duration:.01ms!important;transition-duration:.01ms!important; }
   </style>
 </head>
 <body>
@@ -803,7 +804,7 @@
     <main class="viewport" id="viewport" aria-label="Игровое поле Каркассона">
       <div class="board-topbar">
         <div class="top-cluster">
-          <a class="chip" href="./game.html">← Локальная игра</a>
+          <a class="chip" href="/" id="menuLink">← В меню</a>
           <span class="chip" id="connectionStatus">Онлайн · подключение</span>
         </div>
         <div class="top-cluster">
@@ -976,12 +977,14 @@
       <div class="modal-footer">
         <button type="button" id="btnInspectBoard">Посмотреть поле</button>
         <button type="button" id="btnNewGameFromResults">Другая компания</button>
+        <a class="chip" href="/" style="padding:10px">Главное меню</a>
         <button type="button" class="primary" id="btnRematch">Реванш</button>
       </div>
     </div>
   </div>
 
   <script type="module">
+    import { getPreferences, saveRoom } from "./src/ui/room-book.js";
     import { pollDelay, secondsRemaining, elapsedSeconds, formatDuration } from "./src/ui/poll-policy.js";
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
@@ -997,7 +1000,7 @@
     } from "./src/engine/index.js";
 
     const connectionStatus = document.getElementById("connectionStatus");
-    let online = null, busy = false, polling = false, requestPending = null;
+    let online = null, busy = false, polling = false, requestPending = null, accountClaimAttempt=null;
     let pollHandle=null, clockHandle=null, failures=0, deadlinePerf=null, elapsedBase=null, receivedPerf=0;
     const elapsedClock=document.getElementById("elapsedClock");
     const turnClock=document.getElementById("turnClock");
@@ -1005,7 +1008,7 @@
       if(pollHandle!==null)clearTimeout(pollHandle);
       pollHandle=null;
       const delay=pollDelay({hasRoom:Boolean(online),visible:!document.hidden,connected:navigator.onLine,
-        finished:ui.state?.phase==="finished",myTurn:canMove(),failures});
+        finished:ui.state?.phase==="finished"||ui.state?.waitingExpired===true,myTurn:canMove(),failures});
       if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},delay);
     }
     function drawClock() {
@@ -1034,7 +1037,7 @@
     async function request(url, method="GET", data, token) {
       const headers = {"Content-Type":"application/json"};
       if(token) headers.Authorization = "Bearer " + token;
-      const response = await fetch(url,{method,headers,cache:"no-store",credentials:"omit", body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+      const response = await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin", body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
       if(response.status===204)return null;
       const value=await response.json();
       if(!response.ok) throw new Error(value.error || "HTTP_"+response.status);
@@ -1043,7 +1046,7 @@
     function applySnapshot(s, force=false) {
       if(online.revision!==undefined&&s.revision<online.revision)return;
       const previousRevision=online.revision;
-      const lobbyChanged=JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[]);
+      const lobbyChanged=JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[])||Boolean(ui.state?.waitingExpired)!==Boolean(s.waitingExpired);
       const unchanged=previousRevision===s.revision&&!lobbyChanged;
       online.revision=s.revision;
       online.actor=s.actor;
@@ -1054,6 +1057,10 @@
       // Only tile counts are public; order stays on the server.
       const deck=Object.entries(s.remaining).flatMap(([id,n])=>Array(Math.max(0,n)).fill(id));
       ui.state={...s,deck};
+      saveRoom({room:online.room,token:online.token,player:s.players.find(p=>p.id===online.actor)?.name||"Игрок",
+        players:s.players.map(p=>p.name),phase:s.phase,revision:s.revision,updated:s.updated,
+        score:s.players.find(p=>p.id===online.actor)?.score||0,won:s.phase==="finished"&&s.winnerIds.includes(online.actor)});
+
       ui.draft=null; ui.validMeepleSpots=[]; ui.selectedRotation=0; ui.resultsDismissed=false;
       if(Array.isArray(s.historyDelta)){
         if(s.historyFrom===0)ui.history=[];
@@ -1061,6 +1068,13 @@
         rebuildJournal(s);
       }
       setupModal.classList.add("hidden");
+      if(s.phase==="playing"&&accountClaimAttempt!==online.room){
+        accountClaimAttempt=online.room;
+        const joined={room:online.room,token:online.token};
+        request("/api/auth/me").then(me=>{
+          if(me.account)return request("/api/rooms/"+joined.room+"/claim","POST",{},joined.token);
+        }).catch(()=>{ /* Guest play remains available if account binding fails. */ });
+      }
       renderAll();
       if(previousRevision!==undefined&&s.revision>previousRevision)processStateEvents(ui.state);
       connectionStatus.textContent="Онлайн · "+s.players.find(p=>p.id===online.actor).name;
@@ -1727,9 +1741,9 @@
       btnRotateCCW.disabled = !canMove();
       if (!canMove()) {
         if(s.waitingForPlayers?.length){
-          phaseLabel.textContent="Ожидаем игроков";
+          phaseLabel.textContent=s.waitingExpired?"Время ожидания истекло":"Ожидаем игроков";
           phaseLabel.style.color="";
-          phaseNote.textContent=s.players.filter(p=>s.waitingForPlayers.includes(p.id)).map(p=>p.name).join(", ")+" — нажмите «Реванш» в прошлой партии.";
+          phaseNote.textContent=s.waitingExpired?"Вернитесь в главное меню, чтобы выбрать другую комнату.":s.publicLobby?"Открытая комната: ждём "+s.waitingForPlayers.length+" участника.":"Ожидаем: "+s.players.filter(p=>s.waitingForPlayers.includes(p.id)).map(p=>p.name).join(", ")+" — нажмите «Реванш» в прошлой партии.";
           draftControls.style.display="none";return;
         }
         phaseLabel.textContent = "Ходит "+currentPlayer.name;
@@ -2359,7 +2373,12 @@
       }
     });
 
-    // Старт: показываем окно выбора 2–5 игроков
+    // Defaults are display preferences, not account credentials.
+    const prefs=getPreferences();
+    ui.setupDraftPlayers[0].name=prefs.name;
+    document.getElementById("timerSelect").value=String(prefs.timerSeconds);
+    document.getElementById("showTileCounts").checked=prefs.showTileCounts;
+    if(prefs.reducedMotion)document.body.classList.add("reduced-motion");
     renderSetupModal();
     const invite=location.hash.match(/^#([a-f0-9]{32})\.([a-f0-9]{64})$/);
     if(invite){
