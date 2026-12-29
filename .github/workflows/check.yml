@@ -2,6 +2,8 @@ name: Check
 
 on:
   push:
+    branches: [main, "engine/**"]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -9,11 +11,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "lts/*"
 
       - name: Run tile checks
         run: node tests/tiles-check.mjs
+
+      - name: Run engine tests
+        run: node tests/engine.test.mjs
