@@ -212,3 +212,26 @@ assert.throws(() => validateMove(preview, { ...east, meeple: roadSpot }), { code
 assert.deepEqual(getValidMeepleSpots({ ...preview, players: [{ meeplesLeft: 0 }] }, east), []);
 assert.deepEqual(preview, originalPreview);
 console.log("OK: meeple preview");
+
+import { scoreCompleted, getScores, finishGame } from "../src/engine/scoring.js";
+function scoringBoard(rows) {
+  return { phase: "playing", lastEvents: [],
+    players: ["p1", "p2"].map(id => ({ id, score: 0, meeplesLeft: 6 })),
+    board: Object.fromEntries(rows.map(([tileId, x, y, rotation, playerId, type, segmentId]) =>
+      [coordKey(x, y), { tileId, x, y, rotation, meeple: playerId ? { playerId, type, segmentId } : null }])) };
+}
+const merged = scoringBoard([["E", -1, 0, 1, "p1", "city", "c1"], ["F", 0, 0, 0],
+  ["E", 1, 0, 3, "p2", "city", "c1"]]);
+scoreCompleted(merged);
+assert.deepEqual(merged.players.map(p => [p.score, p.meeplesLeft]), [[8, 7], [8, 7]]);
+assert.equal(merged.lastEvents[0].returnedMeeples.length, 2);
+assert.equal(merged.lastEvents[0].segments.length, 3);
+const farm = scoringBoard([["E", -1, 0, 1], ["E", 0, 0, 3],
+  ["B", -1, 1, 0, "p1", "field", "f1"], ["B", 0, 1, 0, "p2", "monastery", "monastery"]]);
+assert.equal(getScores(farm).byPlayer.p1.pending.fields, 3);
+finishGame(farm);
+assert.equal(farm.finalBreakdown.p2.monasteries, 4);
+assert.deepEqual(farm.winnerIds, ["p2"]);
+assert.equal(getScores(farm).byPlayer.p1.pending.fields, 0);
+assert.equal(farm.board["0,1"].meeple.playerId, "p2");
+console.log("OK: majority, shields, farms and final scores");
