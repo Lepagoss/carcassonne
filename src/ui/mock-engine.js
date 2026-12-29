@@ -575,15 +575,22 @@ function validatePlacement(state, x, y, rotation, tileId = state.currentTileId) 
 }
 
 function drawNextPlayable(state, events) {
+  const skipped = [];
   while (state.deck.length > 0) {
     const drawn = state.deck.pop();
     if (getValidPlacements(state, drawn).length > 0) {
+      if (skipped.length > 0) {
+        state.deck.push(...skipped);
+        state.deck = fisherYatesShuffle(state.deck, Math.random);
+      }
       state.currentTileId = drawn;
       return;
     }
-    state.discardedTileIds.push(drawn);
-    events.push({ type: "tile_discarded", tileId: drawn });
+    skipped.push(drawn);
+    events.push({ type: "tile_returned_to_deck", tileId: drawn });
   }
+  // Ни один оставшийся тайл нельзя поставить — возвращаем их в deck и заканчиваем партию
+  state.deck.push(...skipped);
   state.currentTileId = null;
 }
 
@@ -668,7 +675,6 @@ export function createGame(options = {}) {
     },
     deck: shuffled,
     currentTileId: null,
-    discardedTileIds: [],
     finalBreakdown: null,
     winnerIds: [],
     lastMove: null,
