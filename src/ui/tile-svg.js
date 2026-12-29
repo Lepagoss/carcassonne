@@ -87,7 +87,7 @@ function getCityShape(edges) {
       rot: 0,
       path: "M 0 0 L 100 0 L 100 100 L 0 100 Z",
       wallPath: "",
-      shieldPos: [50, 42],
+      shieldPos: [50, 18],
       labelPos: [50, 50],
       labelPosWithShield: [50, 67],
     };
@@ -101,7 +101,7 @@ function getCityShape(edges) {
       rot,
       path: "M 0 0 L 100 0 L 100 90 Q 90 62 50 62 Q 10 62 0 90 Z",
       wallPath: "M 100 90 Q 90 62 50 62 Q 10 62 0 90",
-      shieldPos: [50, 27],
+      shieldPos: [18, 16],
       labelPos: [50, 32],
       labelPosWithShield: [50, 49],
     };
@@ -119,7 +119,7 @@ function getCityShape(edges) {
         rot,
         path: "M 0 10 C 12 34, 88 34, 100 10 L 100 90 C 88 66, 12 66, 0 90 Z",
         wallPath: "M 0 10 C 12 34, 88 34, 100 10 M 100 90 C 88 66, 12 66, 0 90",
-        shieldPos: [50, 50],
+        shieldPos: [81, 50],
         labelPos: [50, 50],
         labelPosWithShield: [27, 50],
       };
@@ -131,9 +131,9 @@ function getCityShape(edges) {
       rot,
       path: "M 0 0 L 95 0 C 60 18, 18 60, 0 95 Z",
       wallPath: "M 95 0 C 60 18, 18 60, 0 95",
-      shieldPos: [20, 20],
+      shieldPos: [49, 13],
       labelPos: [23, 23],
-      labelPosWithShield: [41, 14],
+      labelPosWithShield: [16, 49],
     };
   }
 
@@ -142,7 +142,7 @@ function getCityShape(edges) {
     rot: DIR_INDEX[sorted[0]],
     path: "M 5 0 L 95 0 C 90 34, 10 34, 5 0 Z",
     wallPath: "M 95 0 C 90 34, 10 34, 5 0",
-    shieldPos: [50, 13],
+    shieldPos: [30, 10],
     labelPos: [50, 13],
     labelPosWithShield: [31, 12],
   };
