@@ -30,6 +30,7 @@ const base='http://127.0.0.1:18084';
     await b.locator('#elapsedClock').waitFor();
     assert.match(await a.locator('#turnClock').innerText(),/Ход \d+:\d\d/);
     await a.locator('#remainingPanel summary').click();
+    await a.waitForFunction(()=>document.querySelectorAll('#remainingGrid .remaining-tile').length===24,{},{timeout:5000});
     assert.equal(await a.locator('#remainingGrid .remaining-tile').count(),24);
     assert.match(await a.locator('#remainingTotal').innerText(),/70/);
     await a.locator('#remainingPanel summary').click();
