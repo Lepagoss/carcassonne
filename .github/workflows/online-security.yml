@@ -1,0 +1,24 @@
+name: Online security
+on:
+  push:
+    branches: [engine/online-security-v1]
+  pull_request:
+    paths: ['online/**', 'online.html', 'src/engine/**', 'data/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/tiles-check.mjs
+      - run: node tests/engine.test.mjs
+      - run: node tests/session.test.mjs
+      - run: node online/smoke.mjs
+      - run: node online/security.test.mjs
+      - run: node online/rating.test.mjs

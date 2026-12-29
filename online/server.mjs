@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { createSession, submitCommand, getPublicState } from '../src/engine/index.js';
+import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers } from './security.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
@@ -12,29 +13,42 @@ fs.mkdirSync(dir, {recursive:true, mode:0o700});
 const code = n => randomBytes(n).toString('hex');
 const hash = s => createHash('sha256').update(s).digest('hex');
 const palette = ['#2563eb','#dc2626','#16a34a','#d97706','#9333ea'];
-const rooms = new Map(), limits = new Map();
+const rooms = new Map(), limit = new RateLimiter();
+const sizes=new Map();
+const trustedProxy=process.env.TRUST_GAME_PROXY==='1';
+const createEnabled=process.env.ALLOW_ROOM_CREATION!=='false';
+const maxFileBytes=2*1024*1024, maxTotalBytes=256*1024*1024, maxStoredRooms=500;
+let totalBytes=0, inFlight=0;
 const ttl = 14 * 86400_000;
 const maxRooms = 150;
 const store = r => {
   const dst = path.join(dir, r.id+'.json');
   const temp = dst+'.tmp';
-  fs.writeFileSync(temp, JSON.stringify(r), {mode:0o600});
+  const data=JSON.stringify(r), bytes=Buffer.byteLength(data), prior=sizes.get(r.id)||0;
+  if(bytes>maxFileBytes||totalBytes-prior+bytes>maxTotalBytes)fail(503,'STORAGE_CAPACITY');
+  fs.writeFileSync(temp,data,{mode:0o600});
   fs.renameSync(temp,dst);
+  sizes.set(r.id,bytes);totalBytes+=bytes-prior;
 };
 for (const name of fs.readdirSync(dir)) {
   if (!/^[a-f0-9]{32}\.json$/.test(name)) continue;
   try {
-    const r=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
-    if(r.id+'.json'===name && Date.now()-r.updated<ttl) rooms.set(r.id,r);
+    const file=path.join(dir,name), id=name.slice(0,-5), info=fs.lstatSync(file);
+    if (!info.isFile()) continue;
+    sizes.set(id,info.size);totalBytes+=info.size;
+    if(info.size>maxFileBytes) {console.error('Oversized saved room; retained but not loaded');continue;}
+    const r=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(r.id+'.json'===name && Number.isFinite(r.updated) && Array.isArray(r.seats) && r.seats.length>=2 && r.seats.length<=5 && r.seats.every(h=>typeof h==='string' && /^[a-f0-9]{64}$/.test(h)) && r.session?.state && Date.now()-r.updated<ttl) rooms.set(r.id,r);
   } catch(e) { console.error('Cannot load room', name, e.message); }
 }
-function fail(status, code) { const e=new Error(code); e.status=status; throw e; }
 function json(res,status,data) {
-  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...(status===429?{'Retry-After':'60'}:{})});
   res.end(JSON.stringify(data));
 }
 async function body(req) {
-  if(!req.headers['content-type']?.startsWith('application/json')) fail(415,'JSON_REQUIRED');
+  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||'')) fail(415,'JSON_REQUIRED');
+  if(req.headers['content-encoding'] && req.headers['content-encoding']!=='identity')fail(415,'CONTENT_ENCODING');
+  if(Number(req.headers['content-length']||0)>8192)fail(413,'TOO_LARGE');
   let chunks=[],size=0;
   for await (const chunk of req) {
     size+=chunk.length;
@@ -43,19 +57,10 @@ async function body(req) {
   }
   try {return JSON.parse(Buffer.concat(chunks).toString('utf8'));} catch {fail(400,'INVALID_JSON');}
 }
-function charge(req, cost, cap) {
-  // Reverse proxy replaces X-Forwarded-For. The Node service is not publicly exposed.
-  const key = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
-  const now=Date.now(), prior=limits.get(key);
-  const rec=prior && now-prior.since<60_000 ? prior : {since:now,n:0};
-  rec.n+=cost;
-  if (limits.size>10000 && !limits.has(key)) fail(429,'RATE_LIMIT');
-  limits.set(key,rec);
-  if(rec.n>cap) fail(429,'RATE_LIMIT');
-}
 function clean() {
   const now=Date.now();
-  for(const [k,v] of limits) if(now-v.since>60_000) limits.delete(k);
+  limit.clean(now);
+  // Expired games stop consuming memory. Files are retained for recovery, not erased.
   for(const [k,v] of rooms) if(now-v.updated>ttl) rooms.delete(k);
 }
 setInterval(clean,60000).unref();
@@ -71,21 +76,40 @@ function snapshot(r, actor) {
   return {...getPublicState(r.session),actor,updated:r.updated};
 }
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
-const server=http.createServer(async(req,res)=>{
+// Approve only the exact inline scripts shipped in these static HTML files.
+const csp=new Map();
+for(const name of ['online.html','game.html','index.html']){
+  const content=fs.readFileSync(path.join(root,name),'utf8');
+  const hashes=Array.from(content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi),m=>"'sha256-"+createHash('sha256').update(m[1].replace(/\r\n?/g,'\n')).digest('base64')+"'");
+  csp.set(name,"default-src 'self'; script-src 'self' "+hashes.join(' ')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+}
+const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8000,connectionsCheckingInterval:1000},async(req,res)=>{
+  let counted=false;
   try {
+    if(inFlight>=64)fail(503,'SERVER_BUSY');
+    inFlight++;counted=true;
+    if(req.url.length>1024)fail(414,'URI_TOO_LONG');
     let url=new URL(req.url,'http://local');
     const p=url.pathname;
     if(p==='/health' && req.method==='GET') return json(res,200,{ok:true});
+    const ip=clientIp(req,trustedProxy);
+    limit.charge('all:'+ip,600);
+    if(p.startsWith('/api/')) {
+      limit.charge('global-api',6000);
+      if(req.headers.origin) {
+        let origin;try{origin=new URL(req.headers.origin);}catch{fail(403,'ORIGIN_DENIED');}
+        if(origin.host!==req.headers.host || !['https:','http:'].includes(origin.protocol) || (trustedProxy&&origin.protocol!=='https:'))fail(403,'ORIGIN_DENIED');
+      }
+      if(req.method!=='GET'&&req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED');
+    }
     if(p==='/api/rooms' && req.method==='POST') {
-      charge(req,60,240);
+      if(!createEnabled)fail(503,'CREATION_PAUSED');
+      limit.charge('create-ip:'+ip,4);
+      limit.charge('create-global',20);
       const input=await body(req);
-      if(!input || !Array.isArray(input.players)||input.players.length<2||input.players.length>5)fail(400,'INVALID_PLAYERS');
-      if(rooms.size>=maxRooms)fail(503,'ROOM_CAPACITY');
-      const players=input.players.map((v,i)=>{
-        if(typeof v?.name!=='string'||!v.name.trim()||v.name.length>45)fail(400,'INVALID_NAME');
-        const color=typeof v.color==='string'&&/^#[a-fA-F0-9]{6}$/.test(v.color)?v.color:palette[i];
-        return {id:'p'+(i+1),name:v.name.trim(),color};
-      });
+      clean();
+      if(rooms.size>=maxRooms||sizes.size>=maxStoredRooms||totalBytes>maxTotalBytes-32*1024*1024)fail(503,'ROOM_CAPACITY');
+      const players=checkedPlayers(input,palette);
       const tokens=players.map(()=>code(32));
       const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),updated:Date.now()};
       store(r); rooms.set(r.id,r);
@@ -93,16 +117,19 @@ const server=http.createServer(async(req,res)=>{
     }
     const match=p.match(/^\/api\/rooms\/([a-f0-9]{32})(\/move)?$/);
     if(match) {
-      charge(req,1,240);
+      limit.charge('room-read:'+ip,420);
       let r=rooms.get(match[1]);
-      if(!r)fail(404,'ROOM_NOT_FOUND');
+      if(!r || Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
       const actor=auth(req,r);
+      limit.charge('seat:'+r.id+':'+actor,120);
       if(req.method==='GET'&&!match[2])return json(res,200,snapshot(r,actor));
       if(req.method==='POST'&&match[2]) {
-        const input=await body(req);
+        limit.charge('move-ip:'+ip,120);
+        limit.charge('move-seat:'+r.id+':'+actor,60);
+        const input=checkedMove(await body(req));
         r=rooms.get(match[1]);
         if (!r) fail(404,'ROOM_NOT_FOUND');
-        if (!input || input.type!=='move')fail(400,'INVALID_COMMAND');
+        if(Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         const next=submitCommand(r.session,actor,input);
         if(next!==r.session) {
           const updated={...r,session:next,updated:Date.now()};
@@ -118,16 +145,17 @@ const server=http.createServer(async(req,res)=>{
     if(!/^\/(?:online\.html|game\.html|index\.html|(?:src\/(?:ui|engine)|data)\/[a-zA-Z0-9_-]+\.js)$/.test(resource))fail(404,'NOT_FOUND');
     const file=path.join(root,resource);
     if(!fs.existsSync(file))fail(404,'NOT_FOUND');
-    res.writeHead(200,{'Content-Type':mime[path.extname(file)],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"});
+    res.writeHead(200,{'Content-Type':mime[path.extname(file)],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store','Content-Security-Policy':csp.get(path.basename(resource))||"default-src 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'});
     if(req.method==='HEAD')return res.end();
     fs.createReadStream(file).pipe(res);
   } catch(e) {
     const isEngine=e.name==='EngineError'||e.name==='CommandError';
-    if(!isEngine&&!e.status)console.error(e);
+    if(!isEngine&&!e.status)console.error('Internal error:',e.name, e.code||'UNKNOWN');
     if(!res.headersSent)json(res,e.status|| (isEngine?409:500),{error:isEngine?e.code:e.status?e.message:'SERVER_ERROR'});
     else res.end();
-  }
+  } finally {if(counted)inFlight--;}
 });
-server.requestTimeout=15000;
-server.headersTimeout=10000;
+server.maxConnections=256;
+server.maxRequestsPerSocket=1000;
+server.keepAliveTimeout=5000;
 server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Carcassonne online listening',port));

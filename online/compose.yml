@@ -5,6 +5,10 @@ services:
       dockerfile: online/Dockerfile
     restart: unless-stopped
     mem_limit: 300m
+    cpus: 0.45
+    environment:
+      TRUST_GAME_PROXY: "1"
+      ALLOW_ROOM_CREATION: "${ALLOW_ROOM_CREATION:-true}"
     pids_limit: 100
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -19,6 +23,7 @@ services:
     environment: {GAME_DOMAIN: "${GAME_DOMAIN:?set hostname}"}
     ports: ["80:80", "443:443"]
     mem_limit: 128m
+    cpus: 0.20
     pids_limit: 100
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
     security_opt: ["no-new-privileges:true"]
