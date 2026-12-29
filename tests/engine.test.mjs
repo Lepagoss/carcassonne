@@ -264,3 +264,61 @@ assert.deepEqual(blockedEnd.deck, ["C"]);
 assert.deepEqual(blockedEnd.winnerIds, ["p1", "p2"]);
 assert.equal(blockedEnd.lastEvents.at(-2).type, "tile_returned_to_deck");
 console.log("OK: atomic turns, player validation, blocked end and ties");
+
+import * as engine from "../src/engine/index.js";
+const monastery = scoringBoard([["B", 0, 0, 0, "p1", "monastery", "monastery"]]);
+for (let x = -1; x <= 1; x++) {
+  for (let y = -1; y <= 1; y++) {
+    if (x || y) monastery.board[coordKey(x, y)] = { tileId: "B", x, y, rotation: 0, meeple: null };
+  }
+}
+scoreCompleted(monastery);
+assert.equal(monastery.players[0].score, 9);
+assert.equal(monastery.board["0,0"].meeple, null);
+const majority = scoringBoard([["A", 0, 0, 0, "p2", "road", "r1"],
+  ["U", 0, 1, 0, "p1", "road", "r1"], ["U", 0, 2, 0, "p1", "road", "r1"], ["A", 0, 3, 2]]);
+majority.players[0].meeplesLeft = 5;
+scoreCompleted(majority);
+assert.deepEqual(majority.players.map(p => [p.score, p.meeplesLeft]), [[4, 7], [0, 7]]);
+assert.equal(majority.lastEvents[0].returnedMeeples.length, 3);
+
+const inventory = BASE_TILES.flatMap(t => Array(t.count).fill(t.id)).sort();
+let movesPlayed = 0;
+for (let seed = 0; seed < 30; seed++) {
+  const players = Array.from({ length: 2 + seed % 4 }, (_, i) => ({ name: "Player " + i }));
+  let game = engine.createGame({ seed, players });
+  while (game.phase === "playing") {
+    const saved = JSON.stringify(game);
+    const placements = engine.getValidPlacements(game);
+    assert.ok(placements.length && game.turnNumber <= 71);
+    const pick = seed * 101 + game.turnNumber * 37;
+    const placement = placements[pick % placements.length];
+    const spots = engine.getValidMeepleSpots(game, placement);
+    const move = { ...placement, meeple: spots[pick % (spots.length + 1)] ?? null };
+    const next = engine.applyMove(game, move);
+    assert.equal(JSON.stringify(game), saved);
+    assert.deepEqual(next, JSON.parse(JSON.stringify(next)));
+    if (game.turnNumber % 10 === 1) assert.deepEqual(engine.applyMove(JSON.parse(saved), move), next);
+    assert.equal(next.turnNumber, game.turnNumber + 1);
+    assert.equal(next.currentPlayerIndex, game.turnNumber % players.length);
+    game = next;
+    movesPlayed++;
+    const cells = Object.values(game.board);
+    assert.deepEqual([...cells.map(c => c.tileId), ...game.deck,
+      ...(game.currentTileId ? [game.currentTileId] : [])].sort(), inventory);
+    for (const p of game.players) {
+      assert.equal(p.meeplesLeft + cells.filter(c => c.meeple?.playerId === p.id).length, 7);
+      assert.ok(p.meeplesLeft >= 0);
+    }
+  }
+  assert.equal(game.currentTileId, null);
+  assert.deepEqual(engine.getValidPlacements(game), []);
+  const report = engine.getScores(game);
+  assert.ok(report.isFinal);
+  assert.ok(game.winnerIds.length);
+  for (const p of game.players) {
+    assert.equal(report.byPlayer[p.id].total, p.score);
+    assert.equal(Object.values(game.finalBreakdown[p.id]).reduce((a, b) => a + b), p.score);
+  }
+}
+console.log("OK: 30 games, 2-5 players,", movesPlayed, "moves");
