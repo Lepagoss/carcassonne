@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EngineError, ERROR_CODES } from "../src/engine/errors.js";
 import { BASE_TILES } from "../data/tiles-base.js";
 import {
   coordKey, parseCoordKey, rotateDir, rotatePort, oppositeDir, oppositePort,
@@ -34,3 +35,20 @@ for (const r of [0, 1, 2, 3]) {
   }
 }
 console.log("OK: geometry, 8 ports, 24 tiles x 4 rotations");
+
+assert.ok(Object.isFrozen(ERROR_CODES));
+const codes = [
+  "GAME_FINISHED", "INVALID_PLAYERS", "INVALID_TILE", "INVALID_ROTATION",
+  "CELL_OCCUPIED", "NO_ADJACENT_TILE", "EDGE_MISMATCH", "NO_MEEPLES_LEFT",
+  "INVALID_MEEPLE_SEGMENT", "FEATURE_OCCUPIED",
+];
+for (const code of codes) {
+  const error = new EngineError(ERROR_CODES[code]);
+  assert.ok(error instanceof Error);
+  assert.equal(error.name, "EngineError");
+  assert.equal(error.code, code);
+  assert.equal(error.details, undefined);
+}
+const mismatch = new EngineError(ERROR_CODES.EDGE_MISMATCH, { directions: ["N", "E"] });
+assert.deepEqual(mismatch.details, { directions: ["N", "E"] });
+console.log("OK: engine errors");
