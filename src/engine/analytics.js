@@ -1,0 +1,54 @@
+import { BASE_TILES } from "../../data/tiles-base.js";
+import { inspectFeatures, getScores } from "./scoring.js";
+
+export function getRemainingTiles(state) {
+  const counts = Object.fromEntries(BASE_TILES.map(t => [t.id, t.count]));
+  for (const tile of Object.values(state.board)) counts[tile.tileId]--;
+  if (state.currentTileId) counts[state.currentTileId]--;
+  return counts;
+}
+
+function playerFor(state, id) {
+  const player = state.players.find(p => p.id === id);
+  if (!player) throw new RangeError("Unknown player");
+  return player;
+}
+
+export function getPlayerFeatures(state, id) {
+  playerFor(state, id);
+  const result = [];
+  for (const f of inspectFeatures(state)) {
+    const own = f.followers.filter(m => m.playerId === id).length;
+    if (!own) continue;
+    result.push({
+      type: f.type, segments: f.segments, points: f.points, meeples: own,
+      leaderIds: f.playerIds, controls: f.playerIds.includes(id),
+    });
+  }
+  return result;
+}
+
+const category = { field: "fields", city: "cities", road: "roads", monastery: "monasteries" };
+
+export function getPlayerStats(session, id) {
+  const { state, history } = session;
+  const player = playerFor(state, id);
+  const byType = { roads: 0, cities: 0, monasteries: 0, fields: 0 };
+  let turns = 0, placed = 0, returned = 0;
+  for (const entry of history) {
+    if (entry.playerId === id) {
+      turns++;
+      if (entry.move.meeple) placed++;
+    }
+    for (const event of entry.events) {
+      if (event.type !== "feature_scored") continue;
+      if (event.playerIds.includes(id)) byType[category[event.featureType]] += event.points;
+      returned += event.returnedMeeples.filter(m => m.playerId === id).length;
+    }
+  }
+  if (state.finalBreakdown) {
+    for (const key of Object.keys(byType)) byType[key] += state.finalBreakdown[id][key];
+  }
+  return { turns, placed, returned, meeplesLeft: player.meeplesLeft, byType,
+    ...getScores(state).byPlayer[id] };
+}

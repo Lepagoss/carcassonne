@@ -50,3 +50,13 @@ export function validateMove(state, move) {
   if (!free.includes(spot)) throw new EngineError("FEATURE_OCCUPIED");
   return spot;
 }
+
+/** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
+export function getMeepleRestrictions(state, move) {
+  validatePlacement(state, move);
+  const { spots, free } = candidates(state, move);
+  const empty = state.players[state.currentPlayerIndex].meeplesLeft === 0;
+  return spots.filter(spot => empty || !free.includes(spot)).map(spot => ({
+    ...spot, code: empty ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
+  }));
+}
