@@ -118,6 +118,7 @@ const first = drawPlayableTile({ ...start, currentTileId: null, deck: seeded });
 assert.equal(first.currentTileId, seeded.at(-1));
 assert.deepEqual(first.deck, seeded.slice(0, -1));
 assert.equal(first.deck.length, 70);
+assert.deepEqual(first.events, []);
 
 // Closing the only exposed city leaves no city edge for C.
 const closed = {
@@ -130,9 +131,28 @@ assert.equal(draw.currentTileId, "B");
 assert.deepEqual([...draw.deck].sort(), ["A", "C"]);
 assert.deepEqual(drawPlayableTile(JSON.parse(JSON.stringify(closed))), draw);
 assert.equal(drawPlayableTile({ ...start, deck: ["C"] }).currentTileId, "C");
+const returnedEvent = tileId => ({ type: "tile_returned_to_deck", tileId });
+assert.deepEqual(draw.events, [returnedEvent("C")]);
 for (const deck of [[], ["C"], ["C", "C"]]) {
-  assert.deepEqual(drawPlayableTile({ ...closed, deck }), { deck, currentTileId: null });
+  assert.deepEqual(drawPlayableTile({ ...closed, deck }), {
+    deck, currentTileId: null, events: deck.map(returnedEvent),
+  });
 }
+// Only city edges are exposed. A and B cannot be placed.
+const cityOnly = {
+  board: { "0,0": { tileId: "C", x: 0, y: 0, rotation: 0 } },
+  currentTileId: null,
+  deck: Object.freeze(["D", "E", "F", "G", "H", "I", "A", "A", "B"]),
+};
+const retry = drawPlayableTile(cityOnly);
+assert.equal(retry.currentTileId, "I");
+assert.deepEqual(retry.events, ["B", "A", "A"].map(returnedEvent));
+assert.deepEqual([...retry.deck].sort(), ["A", "A", "B", "D", "E", "F", "G", "H"]);
+assert.notDeepEqual(retry.deck.filter(id => id > "B"), cityOnly.deck.slice(0, 5));
+assert.deepEqual(drawPlayableTile(JSON.parse(JSON.stringify(cityOnly))), retry);
+assert.deepEqual(drawPlayableTile({ ...cityOnly, deck: ["A", "B"] }), {
+  deck: ["A", "B"], currentTileId: null, events: ["B", "A"].map(returnedEvent),
+});
 console.log("OK: deck and bounded redraws");
 
 function indexFor(...tiles) {

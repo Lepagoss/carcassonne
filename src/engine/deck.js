@@ -37,7 +37,11 @@ export function createDeck({ seed, shuffleFn } = {}) {
     }
     return [...shuffled];
   }
-  const random = seed === undefined ? Math.random : seededRandom(seed);
+  return shuffle(deck, seed === undefined ? Math.random : seededRandom(seed));
+}
+
+/** @param {string[]} deck @param {() => number} random */
+function shuffle(deck, random) {
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -49,28 +53,27 @@ export function createDeck({ seed, shuffleFn } = {}) {
  * Hold blocked copies aside during this draw to guarantee termination.
  * A null result means no playable tile remains, even if the deck is nonempty.
  * @param {Parameters<typeof getValidPlacements>[0] & {deck: readonly string[]}} state
- * @returns {{deck: string[], currentTileId: string|null}}
+ * @returns {{deck: string[], currentTileId: string|null, events: Array<{type:"tile_returned_to_deck", tileId:string}>}}
  */
 export function drawPlayableTile(state) {
   const deck = [...state.deck];
-  const blocked = new Set();
-  for (let i = deck.length - 1; i >= 0; i--) {
-    const id = deck[i];
-    if (blocked.has(id)) continue;
-    if (!getValidPlacements(state, id).length) {
-      blocked.add(id);
+  /** @type {string[]} */
+  const skipped = [];
+  /** @type {Array<{type:"tile_returned_to_deck", tileId:string}>} */
+  const events = [];
+  while (deck.length) {
+    const tileId = /** @type {string} */ (deck.pop());
+    if (!getValidPlacements(state, tileId).length) {
+      skipped.push(tileId);
+      events.push({ type: "tile_returned_to_deck", tileId });
       continue;
     }
-    const returned = deck.splice(i);
-    returned.shift();
-    if (returned.length) {
-      // Derive insertion positions from serialized state for deterministic replay.
-      const random = seededRandom(state.deck.join(","));
-      for (const tile of returned) {
-        deck.splice(Math.floor(random() * (deck.length + 1)), 0, tile);
-      }
+    if (skipped.length) {
+      deck.push(...skipped);
+      // The serialized draw order makes replay deterministic after a reload.
+      shuffle(deck, seededRandom(state.deck.join(",")));
     }
-    return { deck, currentTileId: id };
+    return { deck, currentTileId: tileId, events };
   }
-  return { deck, currentTileId: null };
+  return { deck: skipped.reverse(), currentTileId: null, events };
 }
