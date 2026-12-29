@@ -99,6 +99,7 @@ function auth(req,r) {
   const h=Buffer.from(hash(tok),'hex');
   const i=r.seats.findIndex(s=>typeof s==='string'&&timingSafeEqual(Buffer.from(s,'hex'),h));
   if(i<0) fail(401,'UNAUTHORIZED');
+  if(r.accountIds?.[i]&&accounts.user(req)?.id!==r.accountIds[i])fail(401,'LOGIN_REQUIRED');
   return 'p'+(i+1);
 }
 function snapshot(r, actor, from=0) {
@@ -198,13 +199,14 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     if(p==='/api/auth/start'&&req.method==='POST'){
       requireAuthOrigin(req);const input=exactBody(await body(req),['email','linkAccount']);
       if(input.linkAccount!==undefined&&typeof input.linkAccount!=='boolean')fail(400,'INVALID_COMMAND');
-      await accounts.begin(input.email,limit,ip,input.linkAccount?requireAccount(req):null);
+      if(input.linkAccount)requireAccount(req);
+      await accounts.begin(input.email,limit,ip,input.linkAccount?req:null);
       return json(res,202,{ok:true});
     }
     if(p==='/api/auth/verify'&&req.method==='POST'){
       requireAuthOrigin(req);limit.charge('verify-ip:'+ip,15);
       const input=exactBody(await body(req),['token']);
-      const result=accounts.verify(input.token,accounts.user(req));
+      const result=accounts.verify(input.token,req);
       return json(res,200,{account:result.account},{'Set-Cookie':result.cookie});
     }
     if(p==='/api/auth/telegram/start'&&req.method==='POST'){
@@ -224,6 +226,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     if(p==='/api/auth/logout'&&req.method==='POST'){
       requireAuthOrigin(req);exactBody(await body(req),[]);
       return json(res,200,{ok:true},{'Set-Cookie':accounts.logout(req)});
+    }
+    if(p==='/api/auth/logout-all'&&req.method==='POST'){
+      requireAuthOrigin(req);const u=requireAccount(req);exactBody(await body(req),[]);
+      return json(res,200,{ok:true},{'Set-Cookie':accounts.logoutAll(u)});
     }
     if(p==='/api/auth/profile'&&req.method==='POST'){
       requireAuthOrigin(req);const u=requireAccount(req);limit.charge('profile:'+u.id,10);
@@ -284,7 +290,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       return json(res,200,{room:next.id,token,snapshot:snapshot(next,'p'+(index+1))});
     }
     if(p==='/api/admin/metrics'&&req.method==='POST'){
-      requireAuthOrigin(req);const user=requireAccount(req);limit.charge('admin-ip:'+ip,10);
+      requireAuthOrigin(req);const user=requireAccount(req);limit.charge('admin-ip:'+ip,10);limit.charge('admin-account:'+user.id,8);
       accounts.requireAdmin(user,req.headers['x-admin-key']);exactBody(await body(req),[]);
       return json(res,200,{now:Date.now(),rooms:rooms.size,playing:[...rooms.values()].filter(r=>r.session.state.phase==='playing').length,
         finished:[...rooms.values()].filter(r=>r.session.state.phase==='finished').length,

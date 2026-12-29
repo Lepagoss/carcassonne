@@ -41,10 +41,17 @@ try{
   assert.equal(result.account.telegramLinked,true);assert.equal(result.account.emailLinked,false);
   await assert.rejects(a.finishTelegram({headers:{cookie:f.cookie.split(';')[0]}},params,limiter,ip));assert.equal(exchanges,1);
   const req={headers:{cookie:result.cookie.split(';')[0]}},user=a.user(req);
-  await a.begin('recover@example.invalid',limiter,ip,user);
+  const actualNow=Date.now;
+  try{Date.now=()=>actualNow()+16*60_000;
+    await assert.rejects(a.begin('recover@example.invalid',limiter,ip,req),/REAUTH_REQUIRED/);
+  }finally{Date.now=actualNow;}
+  await a.begin('recover@example.invalid',limiter,ip,req);
   const token=sent.text.match(/#verify=([a-f0-9]{64})/)[1];
   assert.throws(()=>a.verify(token,null)); // Other browser must not bind or steal the account.
-  const linked=a.verify(token,user);assert.equal(linked.account.id,result.account.id);assert.equal(linked.account.emailLinked,true);
+  const otherFlow=a.startTelegram(guest,limiter,ip,null);
+  const other=await a.finishTelegram({headers:{cookie:otherFlow.cookie.split(';')[0]}},new URLSearchParams({state:new URL(otherFlow.authorizationUrl).searchParams.get('state'),code:'synthetic-code'}),limiter,ip);
+  assert.throws(()=>a.verify(token,{headers:{cookie:other.cookie.split(';')[0]}})); // Same account, wrong session.
+  const linked=a.verify(token,req);assert.equal(a.user(req),null);assert.equal(linked.account.id,result.account.id);assert.equal(linked.account.emailLinked,true);
   await a.begin('recover@example.invalid',limiter,ip);
   const recovery=a.verify(sent.text.match(/#verify=([a-f0-9]{64})/)[1]);
   assert.equal(recovery.account.id,result.account.id);assert.equal(recovery.account.telegramLinked,true);
@@ -54,5 +61,13 @@ try{
   const cb2={headers:{cookie:secondReq.headers.cookie+'; '+f2.cookie.split(';')[0]}};
   await assert.rejects(a.finishTelegram(cb2,new URLSearchParams({state:new URL(f2.authorizationUrl).searchParams.get('state'),code:'synthetic-code'}),limiter,ip));
   assert.equal(a.count(),2);
+  assert.match(result.cookie,/HttpOnly; SameSite=Lax; Secure/);
+  assert.match(f.cookie,/HttpOnly; Secure; SameSite=Lax/);
+  assert.equal(a.user({headers:{cookie:other.cookie.split(';')[0]}}).id,recovery.account.id);
+  a.logoutAll(a.user({headers:{cookie:recovery.cookie.split(';')[0]}}));
+  assert.equal(a.user({headers:{cookie:other.cookie.split(';')[0]}}),null);
+  assert.equal(a.user({headers:{cookie:recovery.cookie.split(';')[0]}}),null);
+  assert.equal(a.user(secondReq).id,second.account.id);
+
   console.log('Telegram OIDC OK: signed claims, PKCE/state binding, one-use callback, email recovery on same account, conflict rejection (mock providers)');
 }finally{globalThis.fetch=realFetch;await fs.rm(dir,{recursive:true,force:true});}

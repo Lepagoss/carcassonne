@@ -60,24 +60,30 @@ try{
   assert.equal(joined.status,200);assert.equal(joined.value.snapshot.actor,'p2');assert.deepEqual(joined.value.snapshot.waitingForPlayers,[]);
   assert.equal(joined.value.snapshot.turnDeadlineAt-joined.value.snapshot.startedAt,60000);
   assert.equal((await req('/api/public/rooms','GET',undefined,{cookie:player.cookie})).value.rooms.length,0);
-  assert.equal((await req(pubEndpoint,'GET',undefined,{token:publ.token})).value.waitingForPlayers.length,0);
+  assert.equal((await req(pubEndpoint,'GET',undefined,{token:publ.token,cookie:admin.cookie})).value.waitingForPlayers.length,0);
   let state=s;
   while(state.phase==='playing'){
-    const r=await req(endpoint+'/move','POST',{type:'move',revision:state.revision,id:'acc-'+state.revision,move:{...getValidPlacements(state)[0],meeple:null}},{token:tokens[state.currentPlayerIndex]});
+    const r=await req(endpoint+'/move','POST',{type:'move',revision:state.revision,id:'acc-'+state.revision,move:{...getValidPlacements(state)[0],meeple:null}},{token:tokens[state.currentPlayerIndex],cookie:[admin.cookie,player.cookie][state.currentPlayerIndex]});
     assert.equal(r.status,200);state=r.value;
   }
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.matches,1);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.xp,10);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.rating,1000);
-  const before=await req(endpoint,'GET',undefined,{token:tokens[1]});assert.equal(before.value.phase,'finished');
+  assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1]})).status,401);
+  assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1],cookie:admin.cookie})).status,401);
+  const before=await req(endpoint,'GET',undefined,{token:tokens[1],cookie:player.cookie});assert.equal(before.value.phase,'finished');
   await stop();await start();
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.matches,1);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.xp,10);
   const rejoin=await req('/api/account/rejoin','POST',{room},{cookie:player.cookie});
   assert.equal(rejoin.status,200);assert.notEqual(rejoin.value.token,tokens[1]);
   assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1]})).status,401);
-  assert.equal((await req(endpoint,'GET',undefined,{token:rejoin.value.token})).value.phase,'finished');
+  assert.equal((await req(endpoint,'GET',undefined,{token:rejoin.value.token,cookie:player.cookie})).value.phase,'finished');
   assert.equal((await req('/api/auth/logout','POST',{}, {cookie:player.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:player.cookie})).value.account,null);
+  const second=await signup('admin@example.invalid');assert.equal(second.user.id,admin.user.id);
+  assert.equal((await req('/api/auth/logout-all','POST',{}, {cookie:second.cookie})).status,200);
+  assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account,null);
+  assert.equal((await req('/api/auth/me','GET',undefined,{cookie:second.cookie})).value.account,null);
   console.log('Accounts OK: disabled-by-default, CSRF, one-time email link, separate identities, admin authorization, account-bound room, private XP once, recovery/token rotation and logout');
 }finally{await stop();await fs.rm(dir,{recursive:true,force:true})}

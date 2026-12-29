@@ -100,7 +100,7 @@ async function previewInvitation(invite){
     previewRoom({title:s.roomTitle,public:s.publicLobby===true,capacity:s.players.length,players:s.players.length,
       timerSeconds:s.timerSeconds||0,showTileCounts:s.showTileCounts===true,names:s.players.map(p=>p.name).join(' · '),
       finished:s.phase==='finished',invite});
-  }catch(e){$('joinStatus').textContent='Комната не найдена или ссылка недействительна.';}
+  }catch(e){$('joinStatus').textContent=e.message==='LOGIN_REQUIRED'?'Войдите в аккаунт, которому принадлежит место, затем откройте приглашение снова.':'Комната не найдена или ссылка недействительна.';}
 }
 $('joinForm').onsubmit=async e=>{
   e.preventDefault();const invite=parseInvitation($('invite').value,location.origin);
@@ -180,7 +180,7 @@ $('loginForm').onsubmit=async e=>{
 $('linkEmailForm').onsubmit=async e=>{
   e.preventDefault();const btn=e.submitter;btn.disabled=true;
   try{await request('/api/auth/start','POST',{email:$('linkEmail').value,linkAccount:true});$('linkStatus').textContent='Откройте ссылку из письма в этом же браузере.';}
-  catch{$('linkStatus').textContent='Не удалось отправить письмо. Попробуйте позже.';}
+  catch(e){$('linkStatus').textContent=e.message==='REAUTH_REQUIRED'?'Для привязки заново войдите в свой аккаунт.':'Не удалось отправить письмо. Попробуйте позже.';}
   finally{btn.disabled=false;}
 };
 async function telegramSignIn(linkAccount){
@@ -188,7 +188,7 @@ async function telegramSignIn(linkAccount){
   try{const r=await request('/api/auth/telegram/start','POST',{linkAccount});const url=new URL(r.authorizationUrl);
     if(url.origin!=='https://oauth.telegram.org'||url.pathname!=='/auth')throw Error('INVALID_URL');
     location.href=url.href;
-  }catch{status.textContent='Не удалось начать вход через Telegram. Попробуйте позже.';btn.disabled=false;}
+  }catch(e){status.textContent=e.message==='REAUTH_REQUIRED'?'Для привязки заново войдите в свой аккаунт.':'Не удалось начать вход через Telegram. Попробуйте позже.';btn.disabled=false;}
 }
 $('telegramLogin').onclick=()=>telegramSignIn(false);
 $('linkTelegram').onclick=()=>telegramSignIn(true);
@@ -199,6 +199,8 @@ $('verify').onclick=async()=>{
   finally{$('verify').disabled=false;}
 };
 $('logout').onclick=async()=>{try{await request('/api/auth/logout','POST',{});account=null;updateIdentity();selectTab('profile');}catch{}};
+$('logoutAll').onclick=async()=>{if(!confirm('Завершить все сеансы входа, включая этот?'))return;
+  try{await request('/api/auth/logout-all','POST',{});account=null;updateIdentity();selectTab('profile');}catch{$('linkStatus').textContent='Не удалось завершить сеансы.';}};
 $('adminForm').onsubmit=async e=>{
   e.preventDefault();$('adminStatus').textContent='Загрузка…';$('adminMetrics').replaceChildren();$('adminChart').replaceChildren();show('chartLabel',false);show('chartNote',false);
   try{
