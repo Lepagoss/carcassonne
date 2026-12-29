@@ -23,9 +23,12 @@ export function removeRoom(id){try{sessionStorage.setItem(BOOK,JSON.stringify(re
 export function parseInvitation(value,origin){
   try{
     const u=new URL(String(value).trim(),origin);
-    if(u.origin!==origin||u.pathname!=='/online.html'||u.search||!/^#[a-f0-9]{32}\.[a-f0-9]{64}$/.test(u.hash))return null;
-    const [room,token]=u.hash.slice(1).split('.');
-    return {room,token,url:u.origin+'/online.html'+u.hash};
+    if(u.origin!==origin||u.search)return null;
+    const direct=u.pathname==='/online.html'&&/^#[a-f0-9]{32}\.[a-f0-9]{64}$/.test(u.hash);
+    const preview=(u.pathname==='/'||u.pathname==='/lobby.html')&&/^#join=[a-f0-9]{32}\.[a-f0-9]{64}$/.test(u.hash);
+    if(!direct&&!preview)return null;
+    const [room,token]=u.hash.slice(preview?6:1).split('.');
+    return {room,token,url:u.origin+'/online.html#'+room+'.'+token};
   }catch{return null;}
 }
 export function roomLink(r){return '/online.html#'+r.room+'.'+r.token;}

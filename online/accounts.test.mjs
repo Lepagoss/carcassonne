@@ -30,7 +30,7 @@ async function signup(email){
 }
 try{
   await start('disabled');
-  assert.deepEqual((await req('/api/auth/me')).value,{enabled:false,account:null});
+  assert.deepEqual((await req('/api/auth/me')).value,{enabled:false,emailEnabled:false,telegramEnabled:false,account:null});
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'})).status,503);
   await stop();await start();
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'},{origin:'https://evil.invalid'})).status,403);

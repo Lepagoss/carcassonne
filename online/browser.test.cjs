@@ -46,6 +46,8 @@ async function clickPlacement(page){
     const [room,tokenA]=new URL(a.url()).hash.slice(1).split('.');
     const tokenB=new URL(invite).hash.slice(1).split('.')[1];
     await b.goto(invite);
+    await b.locator('#roomPreview').waitFor();
+    await b.locator('#confirmJoin').click();
     await b.locator('#elapsedClock').waitFor();
     assert.match(await a.locator('#turnClock').innerText(),/Ход \d+:\d\d/);
     await a.locator('#remainingPanel summary').click();

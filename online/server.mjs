@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createSession, submitCommand, getPublicState, getPlayerStats } from '../src/engine/index.js';
-import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts } from './security.mjs';
+import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts, checkedRoomTitle } from './security.mjs';
 import { createAccounts } from './accounts.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -108,7 +108,7 @@ function snapshot(r, actor, from=0) {
   const historyDelta=r.session.history.slice(start).map(({revision,playerId,move,events})=>({revision,playerId,move,
     events:events.filter(e=>e.type!=='tile_returned_to_deck')}));
   return {...getPublicState(r.session),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
-    waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
+    waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,roomTitle:r.lobbyTitle||"Дружеская партия",publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
     startedAt:Number.isFinite(r.createdAt)?r.createdAt:null,
     finishedAt:r.session.state.phase==='finished'?r.updated:null,
@@ -140,7 +140,7 @@ function claimRematch(oldRoom,actor,oldToken,ip,user) {
     requireRoomCapacity();
     const players=oldRoom.session.state.players.map(({id,name,color})=>({id,name,color}));
     next={id,parentRoom:oldRoom.id,seats:players.map(()=>null),session:createSession({players,seed:code(32)}),
-      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,createdAt:null,updated:Date.now()};
+      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,lobbyTitle:oldRoom.lobbyTitle||"Реванш",createdAt:null,updated:Date.now()};
     store(next);rooms.set(id,next);
   }
   if(next.parentRoom!==oldRoom.id||Date.now()-next.updated>=ttl)fail(410,'REMATCH_UNAVAILABLE');
@@ -193,18 +193,33 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     }
     if(p==='/api/auth/me'&&req.method==='GET'){
       const u=accounts.user(req);
-      return json(res,200,{enabled:accounts.enabled,account:u?accounts.profile(u):null});
+      return json(res,200,{enabled:accounts.enabled,emailEnabled:accounts.emailEnabled,telegramEnabled:accounts.telegramEnabled,account:u?accounts.profile(u):null});
     }
     if(p==='/api/auth/start'&&req.method==='POST'){
-      requireAuthOrigin(req);const input=exactBody(await body(req),['email']);
-      await accounts.begin(input.email,limit,ip);
+      requireAuthOrigin(req);const input=exactBody(await body(req),['email','linkAccount']);
+      if(input.linkAccount!==undefined&&typeof input.linkAccount!=='boolean')fail(400,'INVALID_COMMAND');
+      await accounts.begin(input.email,limit,ip,input.linkAccount?requireAccount(req):null);
       return json(res,202,{ok:true});
     }
     if(p==='/api/auth/verify'&&req.method==='POST'){
       requireAuthOrigin(req);limit.charge('verify-ip:'+ip,15);
       const input=exactBody(await body(req),['token']);
-      const result=accounts.verify(input.token);
+      const result=accounts.verify(input.token,accounts.user(req));
       return json(res,200,{account:result.account},{'Set-Cookie':result.cookie});
+    }
+    if(p==='/api/auth/telegram/start'&&req.method==='POST'){
+      requireAuthOrigin(req);const input=exactBody(await body(req),['linkAccount']);
+      if(input.linkAccount!==undefined&&typeof input.linkAccount!=='boolean')fail(400,'INVALID_COMMAND');
+      const result=accounts.startTelegram(req,limit,ip,input.linkAccount?requireAccount(req):null);
+      return json(res,200,{authorizationUrl:result.authorizationUrl},{'Set-Cookie':result.cookie});
+    }
+    if(p==='/auth/telegram/callback'&&req.method==='GET'){
+      if(!accounts.telegramEnabled)fail(503,'TELEGRAM_DISABLED');
+      try{
+        const result=await accounts.finishTelegram(req,url.searchParams,limit,ip);
+        res.writeHead(303,{'Location':'/#profile','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':[result.cookie,accounts.clearTelegramCookie()]});
+      }catch{res.writeHead(303,{'Location':'/#authError=telegram','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Set-Cookie':accounts.clearTelegramCookie()});}
+      return res.end();
     }
     if(p==='/api/auth/logout'&&req.method==='POST'){
       requireAuthOrigin(req);exactBody(await body(req),[]);
@@ -286,10 +301,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       requireRoomCapacity();
       const players=checkedPlayers(input,palette);
       const timerSeconds=checkedTimer(input);
-      const showTileCounts=checkedTileCounts(input);
+      const showTileCounts=checkedTileCounts(input),lobbyTitle=checkedRoomTitle(input);
       const tokens=players.map(()=>code(32));
       const createdAt=Date.now();
-      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,createdAt,updated:createdAt};
+      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,lobbyTitle,createdAt,updated:createdAt};
       const user=accounts.user(req);
       store(r);rooms.set(r.id,r);
       const created=user?bindAccount(r,'p1',user):r;

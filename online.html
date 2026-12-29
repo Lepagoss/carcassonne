@@ -1107,7 +1107,7 @@
       const panel=document.getElementById("invitePanel"), list=document.getElementById("inviteLinks");
       list.replaceChildren();panel.hidden=false;panel.style.display="";
       tokens.slice(1).forEach((token,i)=>{
-        const link=roomUrl(online.room,token);
+        const link=location.origin+"/#join="+online.room+"."+token;
         const row=document.createElement("div");
         row.style.marginBottom="10px";
         const box=document.createElement("input");

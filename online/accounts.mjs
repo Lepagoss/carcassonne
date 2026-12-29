@@ -1,10 +1,10 @@
-// Passwordless verified email accounts for a single-instance private beta.
-// Production stays disabled until an explicitly configured verified mail sender is available.
+// Passwordless Telegram and email identities for a single-instance private beta.
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fail} from './security.mjs';
+import {createTelegramOIDC} from './telegram-oidc.mjs';
 import {INITIAL_RATING,levelFromXp} from './rating.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const random=n=>randomBytes(n).toString('hex');
@@ -22,33 +22,38 @@ function safeName(value){
 export function createAccounts(dir,env=process.env){
   const mode=env.AUTH_MODE||'disabled';
   const dev=mode==='test'&&env.NODE_ENV==='test'&&(env.HOST||'127.0.0.1')==='127.0.0.1'&&!!env.AUTH_TEST_OUTBOX;
-  const prod=mode==='resend'&&!!env.AUTH_RESEND_KEY&&!!env.AUTH_FROM_EMAIL&&!!env.AUTH_PUBLIC_ORIGIN;
-  if(!dev&&!prod) {
+  const emailEnabled=!!(dev||(['resend','both'].includes(mode)&&env.AUTH_RESEND_KEY&&env.AUTH_FROM_EMAIL&&env.AUTH_PUBLIC_ORIGIN));
+  const telegramEnabled=!!(['telegram','both'].includes(mode)&&/^\d+$/.test(env.AUTH_TELEGRAM_CLIENT_ID||'')&&env.AUTH_TELEGRAM_CLIENT_SECRET&&env.AUTH_PUBLIC_ORIGIN);
+  if(!emailEnabled&&!telegramEnabled) {
     if(mode!=='disabled')console.warn('Account activation incomplete; authentication remains disabled');
-    return {enabled:false,user:()=>null,recordFinished:()=>{},count:()=>0};
+    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,recordFinished:()=>{},count:()=>0};
   }
   let origin;
   try{const u=new URL(env.AUTH_PUBLIC_ORIGIN);if(u.origin!==env.AUTH_PUBLIC_ORIGIN||(!dev&&u.protocol!=='https:')||(dev&&u.hostname!=='127.0.0.1'))throw Error();origin=u.origin;}catch{throw Error('Invalid configured auth origin');}
   const adminEmails=new Set(String(env.AUTH_ADMIN_EMAILS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));
   const adminKey=String(env.AUTH_ADMIN_KEY||'');
+  const adminTelegram=new Set(String(env.AUTH_ADMIN_TELEGRAM_SUBS||'').split(',').map(s=>s.trim()).filter(Boolean));
+  const telegram=telegramEnabled?createTelegramOIDC({clientId:env.AUTH_TELEGRAM_CLIENT_ID,clientSecret:env.AUTH_TELEGRAM_CLIENT_SECRET,redirectUri:origin+'/auth/telegram/callback'}):null;
+  const oidcCookie='__Host-carc_oidc';
   const keyName=dev?'carc_test_session':'__Host-carc_session';
   const db=new DatabaseSync(path.join(dir,'accounts.sqlite'));
   if(!dev)fs.chmodSync(path.join(dir,'accounts.sqlite'),0o600);
   db.exec(`PRAGMA foreign_keys=ON;
-    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS login_tokens(token_hash TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL));
+    CREATE TABLE IF NOT EXISTS login_tokens(token_hash TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL,link_user_id TEXT REFERENCES users(id));
+    CREATE TABLE IF NOT EXISTS oidc_states(state_hash TEXT PRIMARY KEY,cookie_hash TEXT NOT NULL,verifier TEXT NOT NULL,expires INTEGER NOT NULL,link_user_id TEXT REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS login_email ON login_tokens(email);
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
     CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));`);
   const exec=(sql,...args)=>db.prepare(sql).run(...args);
   const get=(sql,...args)=>db.prepare(sql).get(...args);
-  const clean=now=>{exec('DELETE FROM login_tokens WHERE expires<=?',now);exec('DELETE FROM sessions WHERE expires<=?',now);};
+  const clean=now=>{exec('DELETE FROM login_tokens WHERE expires<=?',now);exec('DELETE FROM sessions WHERE expires<=?',now);exec('DELETE FROM oidc_states WHERE expires<=?',now);};
   function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const v=fn();db.exec('COMMIT');return v;}catch(e){db.exec('ROLLBACK');throw e;}}
-  const isAdmin=u=>!!u&&adminEmails.has(u.email)&&adminKey.length>=32;
+  const isAdmin=u=>!!u&&(adminEmails.has(u.email)||adminTelegram.has(u.telegram_sub))&&adminKey.length>=32;
   function profile(u){
     const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp FROM match_results WHERE user_id=?',u.id);
-    return {id:u.id,name:u.name,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u)};
+    return {id:u.id,name:u.name,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub};
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -73,16 +78,19 @@ export function createAccounts(dir,env=process.env){
       signal:AbortSignal.timeout(10000)});
     if(!result.ok)throw Error('Mail service unavailable');
   }
-  async function begin(raw,limiter,ip){
+  async function begin(raw,limiter,ip,linkUser=null){
+    if(!emailEnabled)fail(503,'EMAIL_DISABLED');
+    if(linkUser?.email)fail(409,'EMAIL_ALREADY_LINKED');
     const email=fmtEmail(raw);
     limiter.charge('auth-email:'+hash(email),3,60*60_000);
     limiter.charge('auth-ip:'+ip,6,60*60_000);
     limiter.charge('auth-mail-global',50,60*60_000);
     const token=random(32), digest=hash(token), now=Date.now();
-    transaction(()=>{clean(now);exec('DELETE FROM login_tokens WHERE email=?',email);exec('INSERT INTO login_tokens VALUES(?,?,?)',digest,email,now+15*60_000);});
+    transaction(()=>{clean(now);exec('DELETE FROM login_tokens WHERE email=?',email);exec('INSERT INTO login_tokens VALUES(?,?,?,?)',digest,email,now+15*60_000,linkUser?.id||null);});
     try{await send(email,token);}catch(e){exec('DELETE FROM login_tokens WHERE token_hash=?',digest);fail(503,'MAIL_UNAVAILABLE');}
   }
-  function verify(token){
+  function verify(token,activeUser=null){
+    if(!emailEnabled)fail(503,'EMAIL_DISABLED');
     if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))fail(400,'INVALID_LINK');
     const digest=hash(token),now=Date.now();
     return transaction(()=>{
@@ -91,13 +99,59 @@ export function createAccounts(dir,env=process.env){
       if(!login)fail(400,'INVALID_LINK');
       exec('DELETE FROM login_tokens WHERE token_hash=?',digest);
       let u=get('SELECT * FROM users WHERE email=?',login.email);
-      if(!u){
-        const id=random(16), name='Игрок '+id.slice(0,5).toUpperCase();
-        exec('INSERT INTO users VALUES(?,?,?,?,?)',id,login.email,name,now,INITIAL_RATING);
-        u=get('SELECT * FROM users WHERE id=?',id);
-      }
-      const raw=random(32);exec('INSERT INTO sessions VALUES(?,?,?)',hash(raw),u.id,now+30*DAY);
-      return {account:profile(u),cookie:cookie(raw,30*86400)};
+      if(login.link_user_id){
+        if(activeUser?.id!==login.link_user_id)fail(403,'LINK_SESSION_REQUIRED');
+        if(u&&u.id!==activeUser.id)fail(409,'IDENTITY_ALREADY_LINKED');
+        if(activeUser.email&&activeUser.email!==login.email)fail(409,'EMAIL_ALREADY_LINKED');
+        exec('UPDATE users SET email=? WHERE id=?',login.email,activeUser.id);
+        u=get('SELECT * FROM users WHERE id=?',activeUser.id);
+      }else if(!u)u=createUser(login.email,null,now);
+      return issueSession(u,now);
+    });
+  }
+  function createUser(email,sub,now){
+    const id=random(16),name='Игрок '+id.slice(0,5).toUpperCase();
+    exec('INSERT INTO users(id,email,telegram_sub,name,created,rating) VALUES(?,?,?,?,?,?)',id,email,sub,name,now,INITIAL_RATING);
+    return get('SELECT * FROM users WHERE id=?',id);
+  }
+  function issueSession(u,now){
+    const raw=random(32);exec('INSERT INTO sessions VALUES(?,?,?)',hash(raw),u.id,now+30*DAY);
+    return {account:profile(u),cookie:cookie(raw,30*86400)};
+  }
+  function telegramCookie(raw,maxAge){return oidcCookie+'='+raw+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+maxAge;}
+  function startTelegram(req,limiter,ip,linkUser){
+    if(!telegramEnabled)fail(503,'TELEGRAM_DISABLED');
+    if(linkUser?.telegram_sub)fail(409,'TELEGRAM_ALREADY_LINKED');
+    limiter.charge('telegram-start:'+ip,10);
+    limiter.charge('telegram-global',150);
+    const state=random(32),browser=random(32),now=Date.now(),flow=telegram.start(state);
+    transaction(()=>{clean(now);exec('INSERT INTO oidc_states VALUES(?,?,?,?,?)',hash(state),hash(browser),flow.verifier,now+10*60_000,linkUser?.id||null);});
+    return {authorizationUrl:flow.authorizationUrl,cookie:telegramCookie(browser,600)};
+  }
+  async function finishTelegram(req,params,limiter,ip){
+    if(!telegramEnabled)fail(503,'TELEGRAM_DISABLED');
+    limiter.charge('telegram-callback:'+ip,20);
+    const state=params.get('state'),code=params.get('code');
+    const browser=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(oidcCookie+'='))?.slice(oidcCookie.length+1);
+    if(!/^[a-f0-9]{64}$/.test(state||'')||!/^[a-f0-9]{64}$/.test(browser||'')||!code||code.length>800||params.getAll('code').length!==1||params.getAll('state').length!==1)fail(400,'INVALID_TELEGRAM_STATE');
+    const row=transaction(()=>{
+      clean(Date.now());const r=get('SELECT * FROM oidc_states WHERE state_hash=? AND cookie_hash=?',hash(state),hash(browser));
+      if(!r)fail(400,'INVALID_TELEGRAM_STATE');
+      if(r.link_user_id&&user(req)?.id!==r.link_user_id)fail(403,'LINK_SESSION_REQUIRED');
+      exec('DELETE FROM oidc_states WHERE state_hash=?',hash(state));return r;
+    });
+    let sub;try{sub=await telegram.exchange(code,row.verifier);}catch{fail(503,'TELEGRAM_UNAVAILABLE');}
+    return transaction(()=>{
+      const now=Date.now();
+      let u=get('SELECT * FROM users WHERE telegram_sub=?',sub);
+      if(row.link_user_id){
+        const current=user(req);
+        if(current?.id!==row.link_user_id)fail(403,'LINK_SESSION_REQUIRED');
+        if((u&&u.id!==current.id)||(current.telegram_sub&&current.telegram_sub!==sub))fail(409,'IDENTITY_ALREADY_LINKED');
+        exec('UPDATE users SET telegram_sub=? WHERE id=?',sub,current.id);
+        u=get('SELECT * FROM users WHERE id=?',current.id);
+      }else if(!u)u=createUser(null,sub,now);
+      return issueSession(u,now);
     });
   }
   function logout(req){
@@ -123,5 +177,5 @@ export function createAccounts(dir,env=process.env){
       }
     });
   }
-  return {enabled:true,origin,user,profile,begin,verify,logout,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
+  return {enabled:true,emailEnabled,telegramEnabled,origin,user,profile,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
 }

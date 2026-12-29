@@ -12,3 +12,4 @@ form{display:flex;flex-direction:column;gap:8px;margin-top:13px}label{font-weigh
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:0s!important}}
 
 #adminChart{display:flex;align-items:flex-end;gap:2px;height:110px;border-bottom:1px solid var(--line);margin-top:12px}#adminChart:empty{display:none}.chartbar{flex:1;background:var(--green2);min-width:1px;border-radius:2px 2px 0 0}.chartbar.has-errors{background:#a44c41}
+#privateNames{display:grid;grid-template-columns:1fr;gap:7px}#roomPreview{border:2px solid #aebd8a}#view-create form{max-width:640px}#view-create label{margin-top:5px}
