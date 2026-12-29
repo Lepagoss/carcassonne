@@ -765,7 +765,7 @@
       <div class="board-topbar">
         <div class="top-cluster">
           <a class="chip" href="./index.html">← Каталог тайлов</a>
-          <span class="chip chip-mock" title="После слияния PR друга будет заменён на ./src/engine/index.js">Mock v1.1</span>
+          <span class="chip" title="Используется игровой движок из src/engine/index.js">Движок v1.2</span>
         </div>
         <div class="top-cluster">
           <button type="button" class="chip" id="btnReopenResults" style="display:none; cursor:pointer; font-weight:600;">Итоги партии</button>
@@ -844,7 +844,7 @@
     <div class="modal">
       <div>
         <h2 id="setupTitle">Новая партия — Каркассон</h2>
-        <p>Выберите 2–5 игроков с уникальными цветами. Сейчас подключён временный <code>src/ui/mock-engine.js</code> (контракт v1.1).</p>
+        <p>Выберите 2–5 игроков с уникальными цветами. Подключён игровой движок <code>src/engine/index.js</code> (контракт v1.2).</p>
       </div>
 
       <div>
@@ -900,7 +900,6 @@
   <script type="module">
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
-    // TODO: После слияния PR с движком друга заменить импорт на "./src/engine/index.js"
     import {
       coordKey,
       ERROR_CODES,
@@ -910,7 +909,7 @@
       getValidMeepleSpots,
       applyMove,
       getScores,
-    } from "./src/ui/mock-engine.js";
+    } from "./src/engine/index.js";
 
     const TILE_PX = 104;
     const TILE_MAP = new Map(BASE_TILES.map((t) => [t.id, t]));
