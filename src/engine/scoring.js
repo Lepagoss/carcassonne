@@ -10,11 +10,11 @@ const categories = /** @type {const} */ ({
 });
 
 /** @param {State["board"]} board */
-function* objects(board) {
-  const { features } = buildFeatures(board);
+function* objects(board, { features } = buildFeatures(board)) {
   for (const { type, segments, openEdges, cities } of features.values()) {
     const complete = type !== "field" && openEdges === 0;
     let points = 0;
+    let shields = 0;
     if (type === "field") {
       for (const city of cities) if (features.get(city)?.openEdges === 0) points += 3;
     } else {
@@ -23,28 +23,32 @@ function* objects(board) {
         const key = coordKey(x, y);
         cells.add(key);
         if (type === "city" && tiles.get(board[key].tileId)?.cities.some(
-          c => c.id === segmentId && c.shield)) points++;
+          c => c.id === segmentId && c.shield)) shields++;
       }
-      points += cells.size;
+      points += cells.size + shields;
       if (complete && type === "city") points *= 2;
     }
-    yield { type, segments, complete, points };
+    yield { type, segments, complete, points, shields, openEdges, cities };
   }
-  for (const { x, y, meeple } of Object.values(board)) {
-    if (meeple?.type !== "monastery") continue;
+  for (const { x, y, tileId } of Object.values(board)) {
+    if (!tiles.get(tileId)?.monastery) continue;
+    const missing = [];
     let points = 0;
     for (let i = x - 1; i <= x + 1; i++) {
-      for (let j = y - 1; j <= y + 1; j++) if (board[coordKey(i, j)]) points++;
+      for (let j = y - 1; j <= y + 1; j++) {
+        if (board[coordKey(i, j)]) points++;
+        else missing.push({ x: i, y: j });
+      }
     }
-    yield { type: meeple.type, segments: [{ x, y, segmentId: "monastery" }],
+    yield { type: /** @type {const} */ ("monastery"), missing, segments: [{ x, y, segmentId: "monastery" }],
       complete: points === 9, points };
   }
 }
 
-/** @param {State} state @param {boolean} completed */
-function* awards(state, completed) {
-  for (const object of objects(state.board)) {
-    if (object.complete !== completed) continue;
+/** @param {State} state @param {boolean} [completed] */
+export function* inspectFeatures(state, completed, index = buildFeatures(state.board)) {
+  for (const object of objects(state.board, index)) {
+    if (completed !== undefined && object.complete !== completed) continue;
     const counts = new Map();
     const followers = [];
     for (const segment of object.segments) {
@@ -54,7 +58,7 @@ function* awards(state, completed) {
       counts.set(m.playerId, (counts.get(m.playerId) ?? 0) + 1);
       followers.push({ ...segment, playerId: m.playerId, featureType: m.type });
     }
-    if (!followers.length) continue;
+    if (completed !== undefined && !followers.length) continue;
     const max = Math.max(...counts.values());
     const playerIds = state.players.map(p => p.id).filter(id => counts.get(id) === max);
     yield { ...object, followers, playerIds };
@@ -64,7 +68,7 @@ function* awards(state, completed) {
 /** Only modifies the private copy prepared by applyMove.
  * @param {State} draft */
 export function scoreCompleted(draft) {
-  for (const { type, segments, points, followers, playerIds } of awards(draft, true)) {
+  for (const { type, segments, points, followers, playerIds } of inspectFeatures(draft, true)) {
     for (const p of draft.players) {
       if (playerIds.includes(p.id)) p.score += points;
       p.meeplesLeft += followers.filter(m => m.playerId === p.id).length;
@@ -82,7 +86,7 @@ export function getScores(state) {
     confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0 },
   }]));
   if (!isFinal) {
-    for (const { type, points, playerIds } of awards(state, false)) {
+    for (const { type, points, playerIds } of inspectFeatures(state, false)) {
       for (const id of playerIds) {
         byPlayer[id].pending[categories[type]] += points;
         byPlayer[id].total += points;

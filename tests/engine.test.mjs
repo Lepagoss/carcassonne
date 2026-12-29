@@ -328,3 +328,40 @@ for (let seed = 0; seed < 30; seed++) {
   }
 }
 console.log("OK: 30 games, 2-5 players,", movesPlayed, "moves");
+
+const target = (x, y, segmentId) => ({ x, y, segmentId });
+const farmInfo = engine.getFieldInfo(farm, target(-1, 1, "f1"));
+assert.equal(farmInfo.cities.length, 1);
+assert.equal(farmInfo.cities[0].segments.length, 2);
+assert.equal(farmInfo.cities[0].complete, true);
+assert.equal(farmInfo.points, 3);
+assert.deepEqual(farmInfo.leaderIds, ["p1"]);
+const abbeyInfo = engine.getFeatureInfo(farm, target(0, 1, "monastery"));
+assert.equal(abbeyInfo.missing.length, 5);
+assert.equal(abbeyInfo.points, 4);
+assert.deepEqual(engine.getFeatureInfo(monastery, target(0, 0, "monastery")).missing, []);
+const shared = scoringBoard([["E", -1, 0, 1, "p1", "city", "c1"], ["F", 0, 0, 0],
+  ["E", 1, 0, 3, "p2", "city", "c1"]]);
+const cityInfo = engine.getFeatureInfo(shared, target(0, 0, "c1"));
+assert.deepEqual(cityInfo.leaderIds, ["p1", "p2"]);
+assert.equal(cityInfo.shields, 1);
+assert.equal(cityInfo.points, 8);
+assert.equal(cityInfo.openEdges, 0);
+assert.throws(() => engine.getFieldInfo(shared, target(0, 0, "c1")), { code: "INVALID_MEEPLE_SEGMENT" });
+assert.throws(() => engine.getFeatureInfo(initial, null), { code: "INVALID_MEEPLE_SEGMENT" });
+const forecast = engine.previewMove(lastCity, cityMove);
+assert.deepEqual(forecast.scoreDelta, { p1: 4, p2: 0 });
+assert.deepEqual(forecast.events, finalCity.lastEvents);
+assert.deepEqual(forecast.finalBreakdown, finalCity.finalBreakdown);
+assert.deepEqual(forecast.winnerIds, ["p1"]);
+assert.deepEqual(forecast.scores, engine.getScores(finalCity));
+assert.equal(forecast.board["0,-1"].meeple, null);
+assert.equal(engine.getFeatureInfo({ ...lastCity, board: forecast.board }, target(0, 0, "c1")).points, 4);
+forecast.board["0,0"].rotation = 1;
+assert.deepEqual(lastCity, snapshotCity);
+assert.throws(() => engine.previewMove(finalCity, cityMove), { code: "GAME_FINISHED" });
+const ongoing = engine.previewMove({ ...lastCity, deck: ["B", "C"] }, cityMove);
+assert.equal(ongoing.scores.isFinal, false);
+assert.equal(ongoing.events.some(e => e.type === "tile_returned_to_deck"), false);
+assert.equal("currentTileId" in ongoing, false);
+console.log("OK: feature control, fields and move previews");

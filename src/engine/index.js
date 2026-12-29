@@ -4,3 +4,4 @@ export { createGame, applyMove } from "./game.js";
 export { getValidPlacements } from "./placements.js";
 export { getValidMeepleSpots } from "./meeples.js";
 export { getScores } from "./scoring.js";
+export { getFeatureInfo, getFieldInfo, previewMove } from "./preview.js";
