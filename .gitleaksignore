@@ -1,0 +1,3 @@
+# Historical literal for the isolated loopback account integration test.
+# This exact fixture was used only with a temporary test DB, not production.
+134bb72ea70c1005bc748ff7be845129caf16030:online/accounts.test.mjs:generic-api-key:8

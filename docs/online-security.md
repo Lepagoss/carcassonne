@@ -77,3 +77,21 @@ Reference links:
 - https://docs.docker.com/engine/network/packet-filtering-firewalls/
 - https://developers.cloudflare.com/ddos-protection/
 - https://blog.cloudflare.com/russian-internet-users-are-unable-to-access-the-open-internet
+
+## Public repository guardrails
+
+The repository and GitHub Pages remain public. Keep all runtime credentials and
+production data outside the checkout. The default local room directory is
+`.rooms/`, which contains room saves and account DB state: never commit it.
+`.gitignore` and `.dockerignore` exclude local credentials, runtime data, and
+backups. `node tests/repo-guard.test.mjs` rejects tracked ignored files (including
+forced adds) and checks the ignore rules. The Repository security workflow runs
+a pinned, checksum-verified Gitleaks CLI over reachable Git history on pushes
+and PRs, without uploading reports or printing raw secrets. The one exact
+historical Gitleaks fingerprint is an isolated local test fixture; do not broaden
+the exception to a whole file or detector. Test admin credentials are generated
+at runtime. If a real secret ever appears, rotate/revoke it immediately; deleting
+the file or making the repository private does not undo prior exposure.
+The owner should require the Repository security job in branch protection and
+enable GitHub secret scanning/push protection where available. CI is detection
+after a push, not a guarantee against public exposure.

@@ -1,0 +1,33 @@
+# Local runtime configuration and credentials
+.env
+.env.*
+*.env
+*.env.*
+!*.env.example
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Game/account runtime state, exports, and backups
+.rooms/
+rooms/
+backups/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+outbox.json
+
+# Local developer/test artifacts
+node_modules/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
