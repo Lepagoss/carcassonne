@@ -26,6 +26,7 @@ jobs:
       - run: node online/ux.test.mjs
       - run: node online/accounts.test.mjs
       - run: node online/telegram-oidc.test.mjs
+      - run: node online/transport.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

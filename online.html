@@ -1002,6 +1002,7 @@
     const connectionStatus = document.getElementById("connectionStatus");
     let online = null, busy = false, polling = false, requestPending = null, accountClaimAttempt=null;
     let pollHandle=null, clockHandle=null, failures=0, deadlinePerf=null, elapsedBase=null, receivedPerf=0;
+    let pollAbort=null,needFullSnapshot=false;
     const elapsedClock=document.getElementById("elapsedClock");
     const turnClock=document.getElementById("turnClock");
     function schedulePoll() {
@@ -1009,7 +1010,7 @@
       pollHandle=null;
       const delay=pollDelay({hasRoom:Boolean(online),visible:!document.hidden,connected:navigator.onLine,
         finished:ui.state?.phase==="finished"||ui.state?.waitingExpired===true,myTurn:canMove(),failures});
-      if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},delay);
+      if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},needFullSnapshot&&!failures?100:delay);
     }
     function drawClock() {
       if(clockHandle!==null)clearTimeout(clockHandle);
@@ -1034,10 +1035,10 @@
     }
     const canMove = () => online && !busy && ui.state?.phase === "playing" && !(ui.state.waitingForPlayers?.length) && ui.state.players[ui.state.currentPlayerIndex].id === online.actor;
     const roomUrl = (room, token) => location.origin + "/online.html#" + room + "." + token;
-    async function request(url, method="GET", data, token) {
+    async function request(url, method="GET", data, token,signal) {
       const headers = {"Content-Type":"application/json"};
       if(token) headers.Authorization = "Bearer " + token;
-      const response = await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin", body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+      const response = await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin", body:data===undefined?undefined:JSON.stringify(data),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});
       if(response.status===204)return null;
       const value=await response.json();
       if(!response.ok) throw new Error(value.error || "HTTP_"+response.status);
@@ -1046,6 +1047,14 @@
     function applySnapshot(s, force=false) {
       if(online.revision!==undefined&&s.revision<online.revision)return;
       const previousRevision=online.revision;
+      if(s.boardPatch!==undefined){
+        if(!ui.state?.board||s.baseRevision!==previousRevision||ui.state.revision!==previousRevision)throw new Error("DELTA_DESYNC");
+        const board={...ui.state.board,...s.boardPatch};
+        if(Object.keys(board).length!==s.revision+1)throw new Error("DELTA_DESYNC");
+        s={...s,board};delete s.boardPatch;delete s.baseRevision;
+      }
+      if(!s.board)throw new Error("DELTA_DESYNC");
+      needFullSnapshot=false;
       const lobbyChanged=JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[])||Boolean(ui.state?.waitingExpired)!==Boolean(s.waitingExpired);
       const unchanged=previousRevision===s.revision&&!lobbyChanged;
       online.revision=s.revision;
@@ -1091,17 +1100,20 @@
       if(!online||document.hidden||!navigator.onLine||polling||busy){schedulePoll();return;}
       if(ui.state?.phase==="finished"&&!force){schedulePoll();return;}
       polling=true;
+      const current=online,controller=new AbortController();pollAbort=controller;
       try {
-        const since=!force&&!resyncClock&&!(ui.state?.waitingForPlayers?.length)&&Number.isInteger(online.revision)?"?since="+online.revision:"";
-        const s=await request("/api/rooms/"+online.room+since,"GET",undefined,online.token);
+        const since=!force&&!resyncClock&&!needFullSnapshot&&!(ui.state?.waitingForPlayers?.length)&&Number.isInteger(current.revision)?"?since="+current.revision+"&delta=1"+(!canMove()?"&wait=1":""):"";
+        const s=await request("/api/rooms/"+current.room+since,"GET",undefined,current.token,controller.signal);
+        if(online!==current||controller.signal.aborted)return;
         if(s)applySnapshot(s,force);
         failures=0;
         if(ui.state)connectionStatus.textContent="Онлайн · "+ui.state.players.find(p=>p.id===online.actor).name;
       } catch(e) {
-        failures++;
-        connectionStatus.textContent="Связь потеряна · повтор";
+        if(controller.signal.aborted||online!==current)return;
+        if(e.message==="DELTA_DESYNC"){needFullSnapshot=true;failures=0;}
+        else{failures++;connectionStatus.textContent="Связь потеряна · повтор";}
         if(force){setupError.textContent="Не удалось открыть комнату: "+e.message;setupError.classList.remove("hidden");}
-      } finally {polling=false;schedulePoll();}
+      } finally {if(pollAbort===controller)pollAbort=null;polling=false;schedulePoll();}
     }
     function showInvites(tokens, players) {
       const panel=document.getElementById("invitePanel"), list=document.getElementById("inviteLinks");
@@ -2386,11 +2398,11 @@
       refresh(true);
     } else connectionStatus.textContent="Онлайн · новая комната";
     document.addEventListener("visibilitychange",()=>{
-      if(document.hidden){schedulePoll();drawClock();}
-      else {failures=0;drawClock();refresh(false,true);}
+      if(document.hidden){pollAbort?.abort();schedulePoll();drawClock();}
+      else {failures=0;needFullSnapshot=true;drawClock();refresh(false,true);}
     });
-    window.addEventListener("online",()=>{failures=0;refresh(false,true);});
-    window.addEventListener("offline",()=>{schedulePoll();connectionStatus.textContent="Нет сети";});
+    window.addEventListener("online",()=>{failures=0;needFullSnapshot=true;refresh(false,true);});
+    window.addEventListener("offline",()=>{pollAbort?.abort();schedulePoll();connectionStatus.textContent="Нет сети";});
     window.addEventListener("pageshow",()=>{if(!document.hidden)refresh(false,true);});
   </script>
 </body>
