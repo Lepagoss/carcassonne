@@ -94,6 +94,7 @@ jobs:
       - run: node tests/buildings-count-profile.test.mjs
       - run: node tests/buildings-joust-siege-interactions.test.mjs
       - run: node tests/buildings-joust-siege-profile.test.mjs
+      - run: node tests/sheep-rules.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BT_EDITION=classic-2.1 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs

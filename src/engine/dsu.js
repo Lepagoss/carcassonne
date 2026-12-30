@@ -25,6 +25,12 @@ export function buildFeatures(board, definitions = tileDefinitions()) {
   const sizes = new Map();
   const nodes = new Map();
   const endpoints = new Map();
+  // #9 has city segments contacting different portions of the same edge.
+  // Four logical lanes cover both centred and intentionally offset seams.
+  // Ordinary tiles use all four lanes only in a manifest containing split cities.
+  let splitCityTopology=false;
+  for(const tile of definitions.values())if(tile.cities.some(c=>Array.isArray(c.cityPorts))){splitCityTopology=true;break;}
+
 
   /** @param {string} key @returns {string} */
   function find(key) {
@@ -62,6 +68,22 @@ export function buildFeatures(board, definitions = tileDefinitions()) {
         cities: (part.touchesCities ?? []).map(id => segmentKey(x, y, id)),
       };
       nodes.set(key, node);
+      if(type === "city" && splitCityTopology){
+        const ports=part.cityPorts??(part.edges??[]).flatMap(d=>[0,1,2,3].map(lane=>d+lane));
+        const open=new Set();
+        for(const label of ports){
+          const dir=rotateDir(label[0],rotation),lane=Number(label[1]);
+          if(!Number.isInteger(lane)||lane<0||lane>3)throw new RangeError("Invalid city seam port");
+          const neighbor=getNeighbor(x,y,dir);
+          if(!board[coordKey(neighbor.x,neighbor.y)]){open.add(dir);continue;}
+          const port="city-"+dir+lane,opposite="city-"+oppositeDir(dir)+(3-lane);
+          const other=endpoints.get(segmentKey(neighbor.x,neighbor.y,opposite));
+          if(other)union(key,other);
+          endpoints.set(segmentKey(x,y,port),key);
+        }
+        node.openEdges+=open.size;
+        return;
+      }
       for (const label of part.edges ?? part.ports ?? []) {
         const dir = rotateDir(/** @type {Parameters<typeof rotateDir>[0]} */ (label[0]), rotation);
         const neighbor = getNeighbor(x, y, dir);
