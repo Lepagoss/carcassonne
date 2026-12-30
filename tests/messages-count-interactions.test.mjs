@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {createOfficialBaseGame,applyMove,applyOfficialMessageDecision,getOfficialCountOptions,applyOfficialCountDecision} from "../src/engine/game.js";
+let s=createOfficialBaseGame({edition:"classic-2.1",expansions:["count-king-robber","messages-mini"],classicSixMode:"count-city-only",classicStart:"count-city",experimentalClassicCountCity:true,experimentalMessages:true,seed:1}),[a,b]=s.players;
+s.board["10,0"]={x:10,y:0,tileId:"A",rotation:3,meeple:{type:"road",segmentId:"r1",playerId:b.id}};
+s.board["12,0"]={x:12,y:0,tileId:"A",rotation:1,meeple:null};
+b.meeplesLeft--;s.currentTileId="U";s=applyMove(s,{x:11,y:0,rotation:1,meeple:null});
+assert.equal(s.players[1].score,3);assert.equal(s.messages.pending.actorId,b.id);assert.equal(s.messages.pending.points,3);
+s=applyOfficialMessageDecision(s,b.id,{kind:"allocate",marker:"courier"});
+const entry=getOfficialCountOptions(s);assert.equal(entry.kind,"entry");assert.equal(entry.actorId,a.id);
+s=applyOfficialCountDecision(s,a.id,{kind:"entry",choice:entry.options[0]});
+assert.equal(s.messages.pending,null);assert.equal(s.messages.markers[b.id].courier,3);assert.equal(s.players[0].meeplesLeft,6);assert.equal(s.currentPlayerIndex,1);
+console.log("Messages + Count: other player's feature award is allocated before active player's Count entry, without double allocation.");
