@@ -65,6 +65,8 @@ const base='http://127.0.0.1:18082';
       await p.locator('[data-tab="profile"]').click();
       await p.locator('#accountPanel').waitFor({timeout:8000});
       assert.match(await p.locator('#accountStats').innerText(),/1000/);
+      assert.match(await p.locator('#accountStats').innerText(),/Средний счёт/);
+      await p.locator('#recentMatches').waitFor();
     }
     await signIn(admin,'admin@example.invalid');await signIn(player,'player@example.invalid');
     assert.equal(await player.locator('#adminNav').isVisible(),false);
@@ -106,6 +108,7 @@ const base='http://127.0.0.1:18082';
     await player.locator('#publicList').getByRole('button',{name:'Посмотреть'}).click();
     await player.locator('#roomPreview').waitFor();
     assert.match(await player.locator('#previewSettings').innerText(),/Лимит хода/);
+    assert.match(await player.locator('#previewNames').innerText(),/Дима.*Elo 1000/);
     await player.locator('#confirmJoin').click();
     await admin.locator('.ghost-slot').first().waitFor({timeout:12000});
     await player.locator('#elapsedClock').waitFor({timeout:12000});

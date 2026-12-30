@@ -27,7 +27,7 @@ export function createAccounts(dir,env=process.env){
   const telegramEnabled=!!(['telegram','both'].includes(mode)&&/^\d+$/.test(env.AUTH_TELEGRAM_CLIENT_ID||'')&&env.AUTH_TELEGRAM_CLIENT_SECRET&&env.AUTH_PUBLIC_ORIGIN);
   if(!emailEnabled&&!telegramEnabled) {
     if(mode!=='disabled')console.warn('Account activation incomplete; authentication remains disabled');
-    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,renew:()=>null,recordFinished:()=>{},count:()=>0};
+    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,renew:()=>null,recordFinished:()=>{},ratingsFor:()=>new Map(),count:()=>0};
   }
   let origin;
   try{const u=new URL(env.AUTH_PUBLIC_ORIGIN);if(u.origin!==env.AUTH_PUBLIC_ORIGIN||(!dev&&u.protocol!=='https:')||(dev&&u.hostname!=='127.0.0.1'))throw Error();origin=u.origin;}catch{throw Error('Invalid configured auth origin');}
@@ -48,7 +48,8 @@ export function createAccounts(dir,env=process.env){
     CREATE INDEX IF NOT EXISTS login_email ON login_tokens(email);
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
     CREATE TABLE IF NOT EXISTS afk_warnings(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(room,user_id));
-    CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));`);
+    CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));
+    CREATE INDEX IF NOT EXISTS results_user_finished ON match_results(user_id,finished DESC);`);
   if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='profile_configured')){
     db.exec("BEGIN IMMEDIATE; ALTER TABLE users ADD COLUMN profile_configured INTEGER NOT NULL DEFAULT 0; UPDATE users SET profile_configured=1 WHERE name <> 'Игрок ' || upper(substr(id,1,5)); COMMIT;");
   }
@@ -64,8 +65,16 @@ export function createAccounts(dir,env=process.env){
   function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const v=fn();db.exec('COMMIT');return v;}catch(e){db.exec('ROLLBACK');throw e;}}
   const isAdmin=u=>!!u&&(adminEmails.has(u.email)||adminTelegram.has(u.telegram_sub))&&adminKey.length>=32;
   function profile(u){
-    const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp FROM match_results WHERE user_id=?',u.id);
-    return {id:u.id,name:u.name,profileConfigured:u.profile_configured===1,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
+    const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp,AVG(score) AS averageScore,MAX(score) AS bestScore FROM match_results WHERE user_id=?',u.id);
+    const recentMatches=db.prepare('SELECT room,score,won,finished,xp FROM match_results WHERE user_id=? ORDER BY finished DESC,room LIMIT 10').all(u.id);
+    return {id:u.id,name:u.name,profileConfigured:u.profile_configured===1,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,averageScore:t.averageScore===null?null:Math.round(t.averageScore*10)/10,bestScore:t.bestScore,recentMatches,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
+  }
+  // The transport selects only accounts in rooms the caller may see. Never return identity data.
+  function ratingsFor(ids){
+    const unique=[...new Set(ids.filter(id=>typeof id==='string'))].slice(0,500);
+    if(!unique.length)return new Map();
+    const rows=db.prepare('SELECT id,rating FROM users WHERE id IN ('+unique.map(()=>'?').join(',')+')').all(...unique);
+    return new Map(rows.map(r=>[r.id,r.rating]));
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -225,5 +234,5 @@ export function createAccounts(dir,env=process.env){
       }
     });
   }
-  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
+  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,ratingsFor,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
 }
