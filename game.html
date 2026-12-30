@@ -3,26 +3,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>Каркассон — игровое поле (MVP)</title>
+  <title>Каркассон — локальная партия</title>
   <style>
     :root {
       color-scheme: light;
-      --table-bg: #e9e2d4;
-      --table-dot: #cfc4b0;
-      --panel-bg: #fcfaf4;
-      --card-bg: #ffffff;
-      --border: #d9cfbd;
-      --text: #272019;
-      --muted: #6c5f51;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --accent-soft: #e8f0fe;
-      --danger: #b91c1c;
-      --danger-soft: #fee2e2;
-      --gold: #d97706;
+      --table-bg: #ebe4d6;
+      --table-cell-alt: #e1d8c5;
+      --table-grid-line: rgba(41, 78, 61, 0.14);
+      --green: #294e3d;
+      --green2: #426b42;
+      --panel-bg: #f4efe4;
+      --card-bg: #fffdf8;
+      --border: #ddd4c2;
+      --text: #243026;
+      --muted: #6d766b;
+      --accent: #294e3d;
+      --accent-hover: #1f3c2f;
+      --accent-soft: #e4ede6;
+      --cta: #e7c77f;
+      --cta-hover: #f0d48e;
+      --cta-text: #253627;
+      --slot-blue: #2563eb;
+      --danger: #a44c41;
+      --danger-soft: #faeae8;
+      --gold: #b87c24;
       --gold-soft: #fef3c7;
-      --radius: 12px;
-      --shadow: 0 6px 20px rgba(39, 32, 25, 0.08);
+      --radius: 14px;
+      --shadow: 0 6px 20px rgba(36, 48, 38, 0.1);
     }
 
     * { box-sizing: border-box; }
@@ -48,8 +55,17 @@
       position: relative;
       overflow: hidden;
       background-color: var(--table-bg);
-      background-image: radial-gradient(var(--table-dot) 1.2px, transparent 1.2px);
-      background-size: 24px 24px;
+      background-image:
+        linear-gradient(to right, var(--table-grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--table-grid-line) 1px, transparent 1px),
+        conic-gradient(
+          var(--table-cell-alt) 25%,
+          transparent 0 50%,
+          var(--table-cell-alt) 0 75%,
+          transparent 0
+        );
+      background-size: 104px 104px, 104px 104px, 208px 208px;
+      background-position: 0 0;
       touch-action: none;
       cursor: grab;
       user-select: none;
@@ -170,7 +186,7 @@
     .draft-tile .draft-ring {
       position: absolute;
       inset: -3px;
-      border: 3px solid var(--accent);
+      border: 3px solid var(--slot-blue);
       border-radius: 4px;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25), 0 8px 22px rgba(20, 20, 30, 0.28);
       pointer-events: none;
@@ -223,15 +239,16 @@
     }
 
     .chip {
-      background: rgba(252, 250, 244, 0.94);
+      background: rgba(255, 253, 248, 0.94);
       backdrop-filter: blur(4px);
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 5px 11px;
       font-size: 0.8rem;
-      color: var(--text);
+      font-weight: 600;
+      color: var(--green);
       text-decoration: none;
-      box-shadow: 0 2px 8px rgba(39, 32, 25, 0.08);
+      box-shadow: 0 2px 8px rgba(36, 48, 38, 0.09);
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -424,44 +441,53 @@
 
     button {
       font: inherit;
-      font-size: 0.84rem;
-      padding: 6px 11px;
-      border-radius: 8px;
+      font-size: 0.85rem;
+      padding: 7px 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      background: var(--panel-bg);
+      background: #e4e9dc;
       color: var(--text);
+      font-weight: 600;
       cursor: pointer;
       transition: background 100ms ease, border-color 100ms ease;
     }
 
     button:hover:not(:disabled) {
-      background: #efe9dc;
+      background: #d9e1ce;
     }
 
     button:disabled {
-      opacity: 0.5;
+      opacity: 0.55;
       cursor: not-allowed;
     }
 
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #734c1a;
+      outline-offset: 2px;
+    }
+
     button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
+      background: var(--cta);
+      border-color: transparent;
+      color: var(--cta-text);
+      font-weight: 800;
     }
 
     button.primary:hover:not(:disabled) {
-      background: var(--accent-hover);
+      background: var(--cta-hover);
     }
 
     button.danger-ghost {
       color: var(--danger);
-      border-color: #fecaca;
-      background: #fff5f5;
+      border-color: #e4b5ae;
+      background: var(--danger-soft);
     }
 
     button.danger-ghost:hover:not(:disabled) {
-      background: var(--danger-soft);
+      background: #f5d8d4;
     }
 
     .full-width { width: 100%; }
@@ -474,15 +500,17 @@
 
     .spot-btn {
       font-size: 0.76rem;
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 999px;
+      background: #fffdf8;
+      font-weight: 600;
     }
 
     .spot-btn.selected {
       background: var(--accent-soft);
       border-color: var(--accent);
-      color: #1d4ed8;
-      font-weight: 600;
+      color: var(--green);
+      font-weight: 700;
     }
 
     /* Карточки игроков */
@@ -640,7 +668,8 @@
 
     .modal h2 {
       margin: 0;
-      font-size: 1.2rem;
+      font-size: 1.25rem;
+      color: var(--green);
     }
 
     .modal p {
@@ -654,10 +683,16 @@
       gap: 6px;
     }
 
+    .count-picker button {
+      flex: 1;
+      min-height: 38px;
+      background: #fffdf8;
+    }
+
     .count-picker button.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: #1d4ed8;
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
       font-weight: 700;
     }
 
@@ -822,7 +857,7 @@
       <div class="board-topbar">
         <div class="top-cluster">
           <a class="chip" href="./index.html">← Каталог тайлов</a>
-          <span class="chip" title="Используется игровой движок из src/engine/index.js">Движок v1.3</span>
+          <span class="chip" title="Локальная партия (движок src/engine/index.js)">Локальная партия</span>
         </div>
         <div class="top-cluster">
           <button type="button" class="chip" id="btnReopenResults" style="display:none; cursor:pointer; font-weight:600;">Итоги партии</button>
@@ -838,7 +873,7 @@
         <div class="layer" id="highlightLayer"></div>
       </div>
 
-      <div class="hint-bar">Клик по тайлу — осмотр · Перетаскивание: ЛКМ/палец · Зум: колесо · R: поворот · Enter: подтвердить · Esc: сброс черновика</div>
+      <div class="hint-bar">Клик по тайлу — осмотр · Перетаскивание: ЛКМ/палец · Зум: колесо · Q/R: поворот · Enter: подтвердить · Esc: сброс черновика</div>
 
       <div class="zoom-controls">
         <button type="button" class="icon-btn" id="btnZoomIn" title="Приблизить">+</button>
@@ -904,7 +939,7 @@
     <div class="modal">
       <div>
         <h2 id="setupTitle">Новая партия — Каркассон</h2>
-        <p>Выберите 2–5 игроков с уникальными цветами. Подключён игровой движок <code>src/engine/index.js</code> (API v1.2 + предпросмотр).</p>
+        <p>Выберите 2–5 игроков с уникальными цветами. Подключён игровой движок <code>src/engine/index.js</code>.</p>
       </div>
 
       <div>
@@ -1237,6 +1272,9 @@
 
     function applyCamera() {
       world.style.transform = `translate(${ui.cam.x}px, ${ui.cam.y}px) scale(${ui.cam.scale})`;
+      const cellPx = TILE_PX * ui.cam.scale;
+      viewport.style.backgroundSize = `${cellPx}px ${cellPx}px, ${cellPx}px ${cellPx}px, ${cellPx * 2}px ${cellPx * 2}px`;
+      viewport.style.backgroundPosition = `${ui.cam.x}px ${ui.cam.y}px`;
     }
 
     function fitBoardToView() {
