@@ -160,3 +160,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
   Local sample final result: 26/26, including the corrected complex shard.
 
 - #10 + modern #6 Jousts: 20/20 representative complete games/replays, 576 candidate identities. Correct tournament chart includes 19 Circus land cards; ringmistress nomination and prize-stage exclusivity verified. Full CI configured. No training or production. Next Siege.
+
+- #10 + modern #7 Siege: 864 candidate identities, representative full matches/replays and targeted 11-meeple supply and defender exclusions. Full CI configured; independent combined supply and rule review remain required. No training or production. Next Buildings.
+  Local sample final result: 16/16 (4729 decisions).

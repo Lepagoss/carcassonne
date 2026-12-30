@@ -57,3 +57,9 @@ Completed 26 representative full matches/replays (3,637 decisions, 21 Count entr
 ## Modern Jousts + Circus
 
 576 additional candidate identities, 20 complete representative games and exact replays. Modern tournament chart includes the 19 ordinary Circus land cards, not the optional River card. Ringmistress excluded from nominations and acrobat/pyramid actions unavailable on prize placements. Targeted actual tournament chart, nominee exclusion and prize-stage fixture passes; full CI matrix configured. Mixed full prior-module, double River and six-seat samples pass. Training/production still gated.
+
+## Modern Siege + Circus
+
+864 additional candidate identities. Modern siege and circus add two ordinary meeples apiece (11 total; combined inventory interpretation pending independent publisher signoff). Acrobat alternative and ringmistress are not eligible to invest a defense post; off-board defenders do not count as an audience. Targeted actual inventory and eligibility checks pass. Representative full matches/replays include full six-seat prior-module combinations and Jousts. Full CI configured; no training or production.
+
+16/16 representative completed games/replays (4,729 decisions, 538 defender investments and 161 victim decisions). Full complex six-seat and River insertion samples pass.
