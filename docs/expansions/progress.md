@@ -145,3 +145,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #10 base + Abbot/River/Inns: all 72 seeded games and exact replays on final ordinary adapter, 7,760 placements, 938 acrobats, 181 pyramids, 846 performances, 275 ringmasters, 556 hidden-value preview checks. Both editions, legal seats and all subsets; explicit profile gate, no training or production. Next Traders/Builders, then later expansions. Offline engine v2.23 rejects older provisional saves after previous tournament chart correction.
+
+
+- #10 + #2 Traders/Builders: 72/72 additional seeded complete games/replays (9611 decisions, 296 pigs, 286 builders, 142 pig choices, 846 performances), targeted pig-return-before-performance and classic/modern ringmaster distinction pass. All 144 candidate identities through #2; no training or production. Next Dragon/Fairy.

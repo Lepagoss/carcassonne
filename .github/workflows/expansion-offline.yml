@@ -109,6 +109,7 @@ jobs:
       - run: node tests/circus-rules.test.mjs
       - run: node tests/circus-manifest.test.mjs
       - run: node tests/circus-game-interactions.test.mjs
+      - run: node tests/circus-traders-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -748,3 +749,18 @@ jobs:
         with:
           node-version: '24'
       - run: CIR_START=${{ matrix.start }} CIR_LIMIT=8 node tests/circus-game.test.mjs
+
+  circus-traders-matrix:
+    if: github.ref_name == 'expansions/circus-traders-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0,8,16,24,32,40,48,56,64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CIR_TRADER=1 CIR_START=${{ matrix.start }} CIR_LIMIT=8 node tests/circus-game.test.mjs
