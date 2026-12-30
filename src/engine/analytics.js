@@ -4,6 +4,7 @@ import { inspectFeatures, getScores } from "./scoring.js";
 
 export function getRemainingTiles(state) {
   const counts = Object.fromEntries([...tileDefinitions(state).values()].map(t => [t.id, t.count]));
+  if(state.civic)for(const t of tileDefinitions(state).values())if(t.personal)counts[t.id]=state.players.length;
   if(state.river)counts.D--;
   for(const id of state.discardedTiles??[])counts[id]--;
   if(state.tower?.stolen)counts[state.tower.stolen.tileId]--;

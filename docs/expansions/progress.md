@@ -19,6 +19,9 @@
 
 - #5 civic rule primitives added for both editions, including personal-card placement, mayor strengths, barn scoring, wagon transfers, modern mayor/scarecrow choices and explicit messenger endpoint destinations. Isolated fixtures pass. Both 12-card manifests plus six personal tiles per box are transcribed, with topology, rotations, explicit road ends and two-shield scoring fixtures. Independent geometry audit, full authoritative integration, role interactions and profile promotion remain pending; see [civic-engine.md](civic-engine.md).
 
+
+- #5 classic Abbey & Mayor: authoritative before-draw personal tile choice, final-round opt-in, regular mayor/wagon and portal placement, scored-wagon movement decisions, barn corner and field scoring, UID-aware fairy and tower interactions, and Abbey-side goods closure integrated. 288 new provisional profile identities across earlier-module subsets and legal seat counts; full-game/replay suite running. The 2024 final Abbey clarification is reported in the annotated C2 FAQ and remains provisional pending direct publisher verification. See [civic-engine.md](civic-engine.md).
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.

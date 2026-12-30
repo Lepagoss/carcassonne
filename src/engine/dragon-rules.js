@@ -1,5 +1,6 @@
 // Expansion 3 mechanics only. This reducer deliberately is not wired into the
 // live or offline profile factory until the physical tile manifests are verified.
+import {barnsIn} from "./civic-rules.js";
 import { coordKey, getNeighbor } from "./geometry.js";
 import { buildFeatures,segmentKey } from "./dsu.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
@@ -197,9 +198,13 @@ export function remotePortalOptions(state){
    for(const [role,parts] of [["road",tile.roads],["city",tile.cities],["field",tile.fields]]){
      for(const part of parts){
        const root=index.bySegment.get(segmentKey(cell.x,cell.y,part.id)),feature=index.features.get(root);
-       if(occupied.has(root)||!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0))continue;
+       if(occupied.has(root)||!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"big"});
+       if(state.civic&&classic(state)){
+         if(player.mayorLeft>0&&role==="city")options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"mayor"});
+         if(player.wagonLeft>0&&role!=="field")options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"wagon"});
+       }
      }
    }
    let count=0;for(let x=cell.x-1;x<=cell.x+1;x++)for(let y=cell.y-1;y<=cell.y+1;y++)if(at(state,{x,y}))count++;
@@ -208,6 +213,7 @@ export function remotePortalOptions(state){
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery"});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"big"});
        if(player.abbotLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"abbot"});
+       if(state.civic&&classic(state)&&player.wagonLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"wagon"});
      }
      if(tile.garden&&!followersAt(cell).some(m=>m.type==="garden")&&player.abbotLeft>0)options.push({x:cell.x,y:cell.y,type:"garden",segmentId:"garden",piece:"abbot"});
    }

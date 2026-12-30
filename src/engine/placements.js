@@ -1,5 +1,6 @@
 // @ts-check
 
+import {personalTileOptions} from "./civic-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { DOUBLE_LAKE_A } from "../../data/tiles-dragon-river.js";
 import { getDoubleLakePlacements } from "./double-river.js";
@@ -38,10 +39,10 @@ function constraints(board, x, y, definitions) {
 
 /** @param {State} state @param {string|null} [tileId] @returns {Placement[]} */
 export function getValidPlacements(state, tileId = state.currentTileId) {
-  if (state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.phase === "finished" || tileId === null) return [];
+  if (state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending||state.phase === "finished" || tileId === null) return [];
   if(tileId===DOUBLE_LAKE_A&&state.river?.double)return getDoubleLakePlacements(state);
   const definitions = tileDefinitions(state);
-  if(definitions.get(tileId)?.personal)return []; // only via civic before-draw action
+  if(definitions.get(tileId)?.personal)return state.civic?.selectedPersonal&&tileId===state.currentTileId?personalTileOptions(state).map(p=>({...p,rotation:0})):[];
   const edges = edgesFor(tileId, definitions);
   const cells = new Map();
   for (const tile of Object.values(state.board)) {
@@ -67,7 +68,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
 
 /** @param {State} state @param {Placement & {tileId?: string}} placement */
 export function validatePlacement(state, placement) {
-  if(state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length)throw new EngineError("DECISION_REQUIRED");
+  if(state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending)throw new EngineError("DECISION_REQUIRED");
   if (state.phase !== "playing") throw new EngineError(ERROR_CODES.GAME_FINISHED);
   if (placement == null) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   const { x, y, rotation, tileId = state.currentTileId } = placement;
@@ -78,7 +79,10 @@ export function validatePlacement(state, placement) {
   }
   if(placement.flip!==undefined)throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   const definitions = tileDefinitions(state);
-  if(definitions.get(tileId)?.personal)throw new EngineError(ERROR_CODES.INVALID_TILE);
+  if(definitions.get(tileId)?.personal){
+    if(!state.civic?.selectedPersonal||rotation!==0||placement.flip!==undefined||!personalTileOptions(state).some(p=>p.x===x&&p.y===y))throw new EngineError("INVALID_PERSONAL_TILE");
+    return;
+  }
   const edges = edgesFor(tileId, definitions);
   if (!rotations.includes(rotation)) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {

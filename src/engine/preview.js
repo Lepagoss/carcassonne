@@ -1,4 +1,5 @@
 // @ts-check
+import {civicStrength} from "./civic-rules.js";
 import { buildFeatures } from "./dsu.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { EngineError } from "./errors.js";
@@ -19,7 +20,7 @@ export function getFeatureInfo(state, target) {
       type, segments, complete, points, followers, leaderIds: playerIds,
       tileCount: new Set(segments.map(s => [s.x, s.y].join(","))).size,
       counts: Object.fromEntries(state.players.map(p =>
-        [p.id, followers.filter(m => m.playerId === p.id).reduce((n,m)=>n+(m.piece==="big"?2:1),0)])),
+        [p.id, followers.filter(m => m.playerId === p.id).reduce((n,m)=>n+(state.civic?civicStrength(state,feature,m):m.piece==="big"?2:1),0)])),
     };
     if (feature.type === "monastery" || feature.type==="garden") return { ...common, missing: feature.missing };
     if (feature.type === "field") {
@@ -53,6 +54,7 @@ export function previewMove(state, move) {
     events: next.lastEvents.filter(e => e.type !== "tile_returned_to_deck" && e.type!=="tile_discarded"),
     winnerIds: next.winnerIds,
     finalBreakdown: next.finalBreakdown,
+    ...(state.civic?{civic:next.civic}:{}),
     ...(state.tower?{tower:next.tower,pendingRansom:next.pendingRansom}:{}),
     ...(state.fantasy?{fantasy:next.fantasy,pendingFairy:next.pendingFairy}:{}),
     ...(state.ruleset?.expansions.includes("traders-builders")?{pendingPigChoices:next.pendingPigChoices,bonusTurn:next.bonusTurn,pendingBonus:next.pendingBonus}:{})

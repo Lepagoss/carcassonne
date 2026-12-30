@@ -1,6 +1,6 @@
 import { buildFeatures,segmentKey } from "./dsu.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
-import { coordKey } from "./geometry.js";
+import { coordKey,getNeighbor,rotateDir } from "./geometry.js";
 import { followersAt,specialsAt,addSpecial,removeSpecialPiece,removeFollower } from "./pieces.js";
 import { EngineError } from "./errors.js";
 import { validateMove } from "./meeples.js";
@@ -28,7 +28,7 @@ export function getValidSpecialSpots(state,move){
  const meeple=validateMove(state,move)??(!isClassic(state)?move.portalMeeple:null);
  const p=state.players[state.currentPlayerIndex];
  if(!isClassic(state)){
-   if(!meeple || meeple.piece==="abbot")return [];
+   if(!meeple || (meeple.piece&&meeple.piece!=="big"))return [];
    return ["builder","pig"].filter(type=>proper(type,meeple.type)&&available(p,type)).map(type=>({type,segmentId:meeple.segmentId}));
  }
  if(meeple)return [];
@@ -94,7 +94,12 @@ export function scoreGoodsAndPigs(next,newCell){
  const index=graph(next), tiles=tileDefinitions(next),actor=next.players[next.currentPlayerIndex];
  let shieldCity=false;
  for(const feature of index.features.values()){
-   if(feature.type!=="city"||feature.openEdges!==0||!feature.segments.some(s=>s.x===newCell.x&&s.y===newCell.y))continue;
+   if(feature.type!=="city"||feature.openEdges!==0||!feature.segments.some(s=>{
+     if(s.x===newCell.x&&s.y===newCell.y)return true;
+     if(!tiles.get(newCell.tileId)?.personal)return false;
+     const cell=next.board[coordKey(s.x,s.y)],city=tiles.get(cell.tileId).cities.find(c=>c.id===s.segmentId);
+     return city.edges.some(d=>{const p=getNeighbor(s.x,s.y,rotateDir(d,cell.rotation));return p.x===newCell.x&&p.y===newCell.y;});
+   }))continue;
    for(const seg of feature.segments){
      const city=tiles.get(next.board[coordKey(seg.x,seg.y)].tileId).cities.find(c=>c.id===seg.segmentId);
      if(city?.shieldCount>0||city?.shield)shieldCity=true;

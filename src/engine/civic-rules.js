@@ -24,8 +24,8 @@ const target=(c,m)=>({...pos(c),playerId:m.playerId,type:m.type,segmentId:m.segm
 // For future engine integration: a hall completes the surrounding edge but
 // does not add a monastery/garden point. Its presence still closes four sides.
 export const countsForMonastery=tile=>!!tile&&!tile.townHall;
-export function initCivicState(state){
- const s=structuredClone(state);s.civic={nextUid:1,barns:[],pending:null};
+export function initCivicState(state,{experimentalFinalAbbeys=false}={}){
+ const s=structuredClone(state);s.civic={nextUid:1,barns:[],pending:null,transfers:[],experimentalFinalAbbeys};
  for(const p of s.players){
   p.mayorLeft=1;
   if(classic(s)){p.wagonLeft=1;p.barnLeft=1;p.abbeyLeft=1;}
@@ -126,7 +126,7 @@ function barnRoot(s,vertex,defs,index){
  const roots=new Set(anchors.map(a=>component(index,a,a.segmentId)));
  return roots.size===1&&roots.has(undefined)===false?{root:[...roots][0],anchor:anchors[0]}:null;
 }
-function barnsIn(s,index,root){return s.civic.barns.filter(b=>component(index,b.anchor,b.anchor.segmentId)===root);}
+export function barnsIn(s,index,root){return s.civic.barns.filter(b=>component(index,b.anchor,b.anchor.segmentId)===root);}
 export function barnOptions(s,placed,defs=tileDefinitions(s)){
  if(!classic(s)||!player(s,actor(s)).barnLeft)return [];
  const index=graph(s,defs),result=[];
@@ -145,16 +145,21 @@ function scoreBarnFarm(s,index,root,rate){
  for(const {cell,m} of occupants){if(s.fantasy)fairyScoreBonus(s,cell,m);removePiece(s,cell,m);}
  s.lastEvents.push({type:"barn_farm_scored",rate,completeCities:complete,playerIds:leaders});
 }
-export function placeBarn(s,placed,vertex,defs=tileDefinitions(s)){
+export function placeBarn(s,placed,vertex,defs=tileDefinitions(s),{score=true}={}){
  const pick=barnOptions(s,placed,defs).find(p=>same(p,vertex));if(!pick)fail("INVALID_BARN_PLACEMENT");
  const next=structuredClone(s),id=actor(next);player(next,id).barnLeft=0;
  next.civic.barns.push({...pos(pick),playerId:id,anchor:pick.anchor});const index=graph(next,defs);
- scoreBarnFarm(next,index,component(index,pick.anchor,pick.anchor.segmentId),3);
+ if(score)scoreBarnFarm(next,index,component(index,pick.anchor,pick.anchor.segmentId),3);
+ else next.civic.newBarn={x:pick.x,y:pick.y};
+ next.lastEvents.push({type:"barn_placed",playerId:id,x:pick.x,y:pick.y});
  return next;
 }
 export function scoreBarnConnections(s,defs=tileDefinitions(s)){
  const next=structuredClone(s),i=graph(next,defs);
- for(const root of new Set(next.civic.barns.map(b=>component(i,b.anchor,b.anchor.segmentId))))scoreBarnFarm(next,i,root,1);
+ const newest=next.civic.newBarn&&next.civic.barns.find(b=>same(b,next.civic.newBarn));
+ const newRoot=newest&&component(i,newest.anchor,newest.anchor.segmentId);
+ for(const root of new Set(next.civic.barns.map(b=>component(i,b.anchor,b.anchor.segmentId))))scoreBarnFarm(next,i,root,root===newRoot?3:1);
+ delete next.civic.newBarn;
  return next;
 }
 export function barnFinalBonus(s,id,defs=tileDefinitions(s)){
@@ -238,4 +243,19 @@ export function finishCivicTransfer(s,id,choice){
  if(choice){addFollower(at(next,choice),{playerId:id,type:choice.type,segmentId:choice.segmentId,piece:m.piece,uid:m.uid??uid(next)},{allowOccupied:!classic(next)});}
  else player(next,id)[supplyKey(m.piece)]++;
  next.civic.pending=null;return next;
+}
+
+// Resolve each scored movable follower in clockwise order. Recompute options
+// after earlier transfers to avoid stale unoccupied destinations.
+export function advanceCivicTransfers(s){
+ if(!s.civic||s.civic.pending)return s;
+ const next=structuredClone(s),distance=id=>(next.players.findIndex(p=>p.id===id)-next.currentPlayerIndex+next.players.length)%next.players.length;
+ next.civic.transfers.sort((a,b)=>distance(a.piece.playerId)-distance(b.piece.playerId));
+ while(next.civic.transfers.length){
+  const {piece,origin,segments}=next.civic.transfers.shift();
+  const options=piece.piece==="wagon"?wagonDestinations(next,origin):messengerDestinations(next,segments);
+  if(options.length)return beginCivicTransfer(next,piece,options);
+  player(next,piece.playerId)[supplyKey(piece.piece)]++;
+ }
+ return next;
 }

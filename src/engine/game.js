@@ -12,9 +12,10 @@ import { normalizeRuleset } from "./ruleset-config.js";
 import { createRiver, riverStep } from "./river.js";
 import { getValidPlacements } from "./placements.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
-import { followersAt,removeFollower,addFollower } from "./pieces.js";
+import { followersAt,removeFollower,addFollower,followerSupplyKey } from "./pieces.js";
 import { initDragonState,placeVolcanoOrHoard,beginClassicMovement,beginModernMovement,returnHeldDragon,removeModernFive,applyDragonDecision,dragonDecision,assignFairy,classicFairyStartBonus,princessTargets,removePrincessTarget,remotePortalOptions,drawClassicWithDeferral,reinsertDeferred } from "./dragon-rules.js";
 import {initTowerState,registerTowerFoundation,classicFloorOptions,classicCaptureOptions,applyClassicTowerFloor,placeTowerWatch,towerWatchOptions,choosePrisonerExchange,ransomOptions,ransomPrisoner,beginModernThief,chooseModernTowerGrowth} from "./tower-rules.js";
+import {initCivicState,personalTileOptions,barnOptions,placeBarn,scoreBarnConnections,advanceCivicTransfers,finishCivicTransfer,ABBEY_TILE} from "./civic-rules.js";
 import { hasTraders,isClassic,initTraders,validateSpecial,detectBuilderTrigger,placeSpecial,cleanupSpecials,scoreGoodsAndPigs,resolvePigChoice } from "./traders.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -41,8 +42,9 @@ function createPlayers(inputs,allowSix=false) {
 }
 
 /** @param {State} draft */
-function drawNext(draft) {
-  if(draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));
+function drawNext(draft,{skipPersonal=false}={}) {
+  if(draft.fantasy&&isClassic(draft)&&!draft.civic)Object.assign(draft,classicFairyStartBonus(draft));
+  const payCivicFairy=()=>{if(draft.civic&&draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));};
   if (draft.river?.tip) {
     if(draft.river.double){
       // Provisional interpretation for experimental-only tests: the base
@@ -62,6 +64,14 @@ function drawNext(draft) {
       const next = draft.river.deck.pop();
       if (!next || !getValidPlacements(draft,next).length) throw new EngineError("RIVER_BLOCKED");
       draft.currentTileId=next;
+      payCivicFairy();return;
+    }
+  }
+  if(draft.civic&&isClassic(draft)){
+    if(!draft.deck.length)return finishOrOfferFinalAbbeys(draft);
+    const options=personalTileOptions(draft);
+    if(!skipPersonal&&options.length){
+      payCivicFairy();draft.currentTileId=null;draft.civic.pending={kind:"personal",actorId:draft.players[draft.currentPlayerIndex].id,options,mustPlace:false};
       return;
     }
   }
@@ -73,7 +83,36 @@ function drawNext(draft) {
   draft.deck = deck;
   draft.currentTileId = currentTileId;
   draft.lastEvents.push(...events);
-  if (currentTileId === null) {if(hasTraders(draft))draft.bonusTurn=false;finishGame(draft);}
+  if (currentTileId === null) {if(draft.civic&&isClassic(draft))return finishOrOfferFinalAbbeys(draft);if(hasTraders(draft))draft.bonusTurn=false;finishGame(draft);}
+  else payCivicFairy();
+}
+
+// Latest reported 2024 publisher clarification: remaining playable Abbeys
+// are mandatory in one clockwise final round. Kept provisional via explicit opt-in.
+function finishOrOfferFinalAbbeys(draft){
+  if(!draft.civic.experimentalFinalAbbeys)throw new EngineError("CIVIC_FINAL_RULE_REQUIRES_OPT_IN");
+  draft.currentTileId=null;
+  if(draft.civic.finalRoundRemaining===undefined)draft.civic.finalRoundRemaining=draft.players.length;
+  while(draft.civic.finalRoundRemaining>0){
+    draft.civic.finalRoundRemaining--;
+    const options=personalTileOptions(draft);
+    if(options.length){
+      if(draft.fantasy)Object.assign(draft,classicFairyStartBonus(draft));
+      draft.civic.pending={kind:"personal",actorId:draft.players[draft.currentPlayerIndex].id,options,mustPlace:true};
+      return;
+    }
+    draft.currentPlayerIndex=(draft.currentPlayerIndex+1)%draft.players.length;
+    if(hasTraders(draft))draft.bonusTurn=false;
+  }
+  if(hasTraders(draft))draft.bonusTurn=false;
+  finishGame(draft);
+}
+export function applyOfficialPersonalChoice(state,id,usePersonal){
+  const decision=state.civic?.pending;
+  if(decision?.kind!=="personal"||decision.actorId!==id||typeof usePersonal!=="boolean"||(!usePersonal&&decision.mustPlace))throw new EngineError("INVALID_PERSONAL_CHOICE");
+  const next=structuredClone(state);next.civic.pending=null;
+  if(usePersonal){next.civic.selectedPersonal=true;next.currentTileId=ABBEY_TILE.id;return next;}
+  drawNext(next,{skipPersonal:true});return next;
 }
 
 // A modern held dragon must return before exposing the next land card.
@@ -140,10 +179,10 @@ export function createGame(options = {}) {
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if((ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
-  return createBaseState({players, ...options,experimentalTowerSupply}, ruleset);
+  if((ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd}, ruleset);
 }
 
 /** @param {{players?:PlayerInput[],seed?:string|number,shuffleFn?:(items:string[])=>string[]}} options
@@ -167,6 +206,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
       if(isClassic(state))state.deferredDragonTiles=[];
     }
     if(hasTraders(state))initTraders(state);
+    if(ruleset.expansions.includes("abbey-mayor"))Object.assign(state,initCivicState(state,{experimentalFinalAbbeys:options.experimentalClassicAbbeyEnd}));
     if(ruleset.expansions.includes("tower"))Object.assign(state,initTowerState(state));
     if(ruleset.expansions.includes("towers-thieves")){
       const towerDeck=shuffle([...tileDefinitions(state).values()].filter(t=>t.deckGroup==="tower").map(t=>t.id),options.seed===undefined?Math.random:seededRandom("tower:"+options.seed));
@@ -218,8 +258,10 @@ function resolveMove(state, move, advance) {
   if(state.tower?.pending||state.pendingRansom)throw new EngineError("TOWER_DECISION_REQUIRED");
   if(state.fantasy?.pending||state.pendingFairy)throw new EngineError("DRAGON_DECISION_REQUIRED");
   if(state.pendingPigChoices?.length)throw new EngineError("PIG_CHOICE_REQUIRED");
+  if(state.civic?.pending)throw new EngineError("CIVIC_DECISION_REQUIRED");
   const meeple = validateMove(state, move);
   const special=validateSpecial(state,move);
+  if(move.barn!=null&&(!state.civic||!isClassic(state)||typeof move.barn!=="object"||Array.isArray(move.barn)||meeple||special||move.towerAction||move.recallAbbot||move.princessRemoval||move.portalMeeple||move.fairyTarget))throw new EngineError("INVALID_BARN_PLACEMENT");
   if(move.towerAction!=null&&(!state.tower||typeof move.towerAction!=="object"||Array.isArray(move.towerAction)||meeple||special||move.recallAbbot||move.princessRemoval||move.portalMeeple||move.fairyTarget))
     throw new EngineError("INVALID_TOWER_ACTION");
   const fantasyChoices=[move.princessRemoval,move.portalMeeple,move.fairyTarget].filter(x=>x!=null);
@@ -239,12 +281,15 @@ function resolveMove(state, move, advance) {
   const { x, y, rotation } = move;
   const double=tileId===DOUBLE_LAKE_A;
   const placement = { tileId:double&&move.flip?DOUBLE_LAKE_FLIP:tileId, x, y, rotation };
+  const personal=tileDefinition(state,tileId)?.personal;
+  if(personal){player.abbeyLeft=0;next.civic.selectedPersonal=false;}
+  const assignedMeeple=meeple&&{...meeple,playerId,...(next.civic&&["mayor","wagon"].includes(meeple.piece)?{uid:"civic-"+next.civic.nextUid++}:{})};
   if(double){
     // Use the pre-placement river state for footprint validation; its tips were
     // already updated on the copy, but the original state still has the last tip.
     next.board=putDoubleLake({...state,board:next.board},move);
-    next.board[coordKey(x,y)].meeple=meeple&&{...meeple,playerId};
-  }else next.board[coordKey(x, y)] = { ...placement, meeple: meeple && { ...meeple, playerId } };
+    next.board[coordKey(x,y)].meeple=assignedMeeple;
+  }else next.board[coordKey(x, y)] = { ...placement, meeple: assignedMeeple };
   next.lastMove = { ...placement, playerId, meeple,...(double?{flip:move.flip}:{}) };
   next.lastEvents = [{ type:"tile_placed",playerId,...placement,...(double?{cardKey:"double-lake",flip:move.flip}:{}) }];
   if(double){
@@ -267,11 +312,13 @@ function resolveMove(state, move, advance) {
     next.lastEvents.push({type:"abbot_recalled",playerId,x:recalled.x,y:recalled.y,points,featureType:abbot.type});
   }
   if (meeple) {
-    if(meeple.piece==="abbot")player.abbotLeft--; else if(meeple.piece==="big")player.bigLeft--; else player.meeplesLeft--;
+    player[followerSupplyKey(meeple.piece)]--;
     next.lastEvents.push({ type: "meeple_placed", playerId, x, y,
       featureType: meeple.type, segmentId: meeple.segmentId, ...(meeple.piece?{piece:meeple.piece}:{}) });
   }
   if(special&&!move.portalMeeple){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
+  if(personal)next.lastEvents.push({type:"personal_tile_placed",playerId,x,y,tileId});
+  if(move.barn){next=placeBarn(next,{x,y},move.barn,tileDefinitions(next),{score:false});next.lastMove.barn=structuredClone(move.barn);}
   if(hasTraders(next))next.pendingBonus=triggered&&(!isClassic(next)||move.takeExtraTurn!==false);
   if(next.tower){
     const definition=tileDefinition(next,tileId);
@@ -311,9 +358,9 @@ function resolveMove(state, move, advance) {
       const option=remotePortalOptions(next).find(o=>o.x===pick.x&&o.y===pick.y&&o.type===pick.type&&o.segmentId===pick.segmentId&&o.piece===pick.piece);
       if(!option||(pick.x===x&&pick.y===y))throw new EngineError("PORTAL_INVALID_TARGET");
       const {x:px,y:py,...piece}=option;
-      addFollower(next.board[coordKey(px,py)],{...piece,playerId});
+      addFollower(next.board[coordKey(px,py)],{...piece,playerId,...(next.civic&&["mayor","wagon"].includes(piece.piece)?{uid:"civic-"+next.civic.nextUid++}:{})});
       const owner=next.players[next.currentPlayerIndex];
-      if(piece.piece==="big")owner.bigLeft--;else if(piece.piece==="abbot")owner.abbotLeft--;else owner.meeplesLeft--;
+      owner[followerSupplyKey(piece.piece)]--;
       next.lastMove.portalMeeple=structuredClone(option);
       if(special){placeSpecial(next,next.board[coordKey(px,py)],special);next.lastMove.special=special;}
       next.lastEvents.push({type:"meeple_placed",playerId,x:px,y:py,featureType:piece.type,segmentId:piece.segmentId,...(piece.piece?{piece:piece.piece}:{})});
@@ -387,6 +434,21 @@ export function applyOfficialRansom(state,id,prisonerId){
   if(!state.currentTileId||prisonerId===null)throw new EngineError("INVALID_PRISONER_RANSOM");
   return ransomPrisoner(state,prisonerId);
 }
+export function getOfficialCivicOptions(state,move){
+  if(!state.civic)return {};
+  if(state.civic.pending)return {decision:structuredClone(state.civic.pending)};
+  if(!move)return {};
+  validateMove(state,{...move,meeple:null});
+  const next=structuredClone(state),tile=tileDefinition(state,state.currentTileId);
+  next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
+  return {barns:barnOptions(next,move).map(({x,y})=>({x,y}))};
+}
+export function applyOfficialCivicTransfer(state,id,target){
+  let next=finishCivicTransfer(state,id,target);
+  next=advanceCivicTransfers(next);
+  if(next.civic.pending)return next;
+  return afterScoring(next,true);
+}
 function finishPlacement(next,advance){
   const {x,y}=next.lastMove;
   if(next.fantasy&&!isClassic(next)){
@@ -401,6 +463,11 @@ function finishPlacement(next,advance){
   scoreGoodsAndPigs(next,next.board[coordKey(x,y)]);
   next.currentTileId=null;
   if(next.pendingPigChoices?.length)return next;
+  if(next.civic&&isClassic(next)){
+    next=scoreBarnConnections(next);
+    next=advanceCivicTransfers(next);
+    if(next.civic.pending)return next;
+  }
   return afterScoring(next,advance);
 }
 // Classic turn may pause for up to six decisions by multiple players.

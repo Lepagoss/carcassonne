@@ -1,22 +1,25 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom } from "./game.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer } from "./game.js";
 import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { OFFLINE_ENGINE_VERSION } from "./official-profile.js";
-export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false}){
+export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false}){
  if(typeof seed!=="string"&&typeof seed!=="number")throw new RangeError("Invalid seed");
- const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply});
- return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{})},state,history:[]};
+ const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd});
+ return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
- const tower=session.state.tower?.pending,ransom=session.state.pendingRansom,pending=session.state.pendingPigChoices?.[0],fairy=session.state.pendingFairy,dragon=session.state.fantasy?dragonDecision(session.state):null;
- if((tower?.actorId??ransom?.actorId??dragon?.actorId??pending?.actorId??fairy?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
+ const civic=session.state.civic?.pending,tower=session.state.tower?.pending,ransom=session.state.pendingRansom,pending=session.state.pendingPigChoices?.[0],fairy=session.state.pendingFairy,dragon=session.state.fantasy?dragonDecision(session.state):null;
+ if((civic?.actorId??tower?.actorId??ransom?.actorId??dragon?.actorId??pending?.actorId??fairy?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
  if(!dragon&&(Object.hasOwn(move,"dragonDirection")||Object.hasOwn(move,"dragonHoard")))throw new RangeError("No dragon decision is pending");
  if(!fairy&&Object.hasOwn(move,"chooseFairy"))throw new RangeError("No fairy decision is pending");
  if(!tower&&Object.hasOwn(move,"exchangePrisonerId"))throw new RangeError("No prisoner exchange is pending");
  if(!tower&&Object.hasOwn(move,"towerGrowth"))throw new RangeError("No tower growth decision is pending");
- const state=tower?(tower.kind==="tower-growth"?applyOfficialTowerGrowth(session.state,actor,move.towerGrowth):applyOfficialTowerExchange(session.state,actor,move.exchangePrisonerId)):
+ if(civic?.kind!=="personal"&&Object.hasOwn(move,"usePersonal"))throw new RangeError("No personal tile decision is pending");
+ if(civic?.kind!=="transfer"&&Object.hasOwn(move,"civicTransfer"))throw new RangeError("No civic transfer is pending");
+ const state=civic?(civic.kind==="personal"?applyOfficialPersonalChoice(session.state,actor,move.usePersonal):applyOfficialCivicTransfer(session.state,actor,move.civicTransfer)):
+   tower?(tower.kind==="tower-growth"?applyOfficialTowerGrowth(session.state,actor,move.towerGrowth):applyOfficialTowerExchange(session.state,actor,move.exchangePrisonerId)):
    (ransom||Object.hasOwn(move,"ransomPrisonerId"))?applyOfficialRansom(session.state,actor,move.ransomPrisonerId):
    dragon?applyOfficialDragonDecision(session.state,actor,move.dragonDirection,move.dragonHoard):
    pending?applyPigChoice(session.state,actor,move.returnFarmer):
