@@ -10,7 +10,23 @@
   <a href="/" class="brand"><span class="crest" aria-hidden="true">♜</span><span>КАРКАССОН<small>ИГРОВОЙ КЛУБ</small></span></a>
   <div class="top-right"><span id="connection" class="pill">Подключение…</span><span id="identity" class="identity">Гость</span></div>
 </header>
-<div class="layout">
+<section id="entryScreen" class="entry-screen" aria-labelledby="entryTitle">
+  <div class="entry-card">
+    <div class="entry-mark" aria-hidden="true">♜</div>
+    <p class="entry-kicker">КАРКАССОН · ИГРОВОЙ КЛУБ</p><h1 id="entryTitle">Добро пожаловать</h1>
+    <p id="entryDescription">Проверяем, сохранён ли ваш вход…</p>
+    <div id="entryChoices" class="entry-choices" hidden>
+      <button id="entryTelegram" class="telegram-button" type="button" hidden><span aria-hidden="true">➤</span> Войти через Telegram</button>
+      <button id="entryEmail" class="secondary" type="button" hidden>Войти по почте</button>
+      <button id="entryGuest" class="secondary" type="button">Играть без аккаунта</button>
+      <p class="entry-hint">Аккаунт сохраняет профиль и позволяет возвращаться в партии с других устройств. Гость может играть по личному приглашению.</p>
+    </div>
+    <form id="entryNameForm" hidden><label for="entryName">Игровой ник</label><input id="entryName" maxlength="45" required autocomplete="nickname" placeholder="Как вас называть?"><button class="primary" type="submit">Продолжить</button><button id="entryNameBack" class="secondary" type="button">← Назад</button></form>
+    <button id="entryRetry" class="secondary" type="button" hidden>Повторить подключение</button>
+    <p id="entryStatus" class="status" role="status" aria-live="polite"></p>
+  </div>
+</section>
+<div class="layout" id="gameShell" hidden>
   <nav class="navigation" aria-label="Меню">
     <button data-tab="play" class="selected">🎲 Играть</button>
     <button data-tab="create">＋ Создать</button>
@@ -21,8 +37,14 @@
     <button data-tab="admin" id="adminNav" hidden>📊 Админка</button>
   </nav>
   <main>
+    <button id="backToMenu" class="back-menu secondary" type="button" hidden>← Главное меню</button>
     <section class="view" id="view-play">
-      <div class="hero"><div><p class="eyebrow">НАСТОЛЬНАЯ СТРАТЕГИЯ · 2–5 ИГРОКОВ</p><h1>Построй свой мир.</h1><p>Дороги, города, монастыри и поля. Собери друзей и сыграй партию в своём темпе.</p><button type="button" class="primary" id="goCreate">Создать комнату</button> <button type="button" class="secondary" id="goJoin">Войти в комнату</button><div id="continueCard" hidden style="margin-top:16px"><a class="primary" id="continueGame">Продолжить партию</a><p class="turn-meta" id="continueInfo"></p></div></div><div class="pattern" aria-hidden="true"><span>♜</span><span>✦</span><span>♟</span><span>♜</span></div></div>
+      <div class="hero"><div><p class="eyebrow">НАСТОЛЬНАЯ СТРАТЕГИЯ · 2–5 ИГРОКОВ</p><h1>Главное меню</h1><p id="menuGreeting" class="menu-greeting"></p><p>Дороги, города, монастыри и поля. Собери друзей и сыграй партию в своём темпе.</p><button type="button" class="primary" id="goCreate">Создать комнату</button> <button type="button" class="secondary" id="goJoin">Войти в комнату</button><div id="continueCard" hidden style="margin-top:16px"><a class="primary" id="continueGame">Продолжить партию</a><p class="turn-meta" id="continueInfo"></p></div></div><div class="pattern" aria-hidden="true"><span>♜</span><span>✦</span><span>♟</span><span>♜</span></div></div>
+      <div class="menu-grid" aria-label="Разделы игры">
+        <button class="menu-card" type="button" data-menu-target="rooms"><span aria-hidden="true">⌂</span><strong>Мои комнаты</strong><small>Продолжить игру и посмотреть результаты</small></button>
+        <button class="menu-card" type="button" data-menu-target="profile"><span aria-hidden="true">♟</span><strong>Профиль</strong><small>Аккаунт, статистика и уровень</small></button>
+        <button class="menu-card" type="button" data-menu-target="settings"><span aria-hidden="true">⚙</span><strong>Настройки</strong><small>Имя и игровые предпочтения</small></button>
+      </div>
     </section>
     <section class="view" id="view-create" hidden>
       <h1>Создать комнату</h1><article class="card">
@@ -51,11 +73,11 @@
         <p id="publicStatus" role="status"></p></div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Без рейтинга</span></article>
       </div>
     </section>
-    <section class="view" id="view-rooms" hidden><h1>Мои комнаты</h1><p>Приглашения сохраняются в текущей вкладке; закрытые комнаты других игроков не отображаются.</p><div id="roomList" class="grid"></div></section>
+    <section class="view" id="view-rooms" hidden><h1>Мои комнаты</h1><p>Комнаты зарегистрированного игрока доступны на других устройствах. Личные гостевые приглашения сохраняются в текущей вкладке.</p><div id="roomList" class="grid"></div></section>
     <section class="view" id="view-profile" hidden>
       <h1>Профиль</h1><div id="guestPanel" class="card"><h2>Гостевой режим</h2><p>Играй без регистрации. Статистика гостя хранится только в этой вкладке и не является рейтингом.</p><div class="metrics" id="guestStats"></div></div>
       <div id="accountPanel" class="card" hidden><h2 id="profileName">Игрок</h2><div class="metrics" id="accountStats"></div><p>Рейтинг изменяется только в будущем рейтинговом режиме. Дружеские игры не влияют на Elo. Опыт начисляется за завершённые матчи, где все места привязаны к разным аккаунтам до начала ходов (лимит 50 XP в сутки).</p><h3>Способы входа и восстановления</h3><p id="identityLinks"></p><form id="linkEmailForm" hidden><label for="linkEmail">Резервная почта</label><input id="linkEmail" type="email" required maxlength="254" autocomplete="email"><button class="secondary" type="submit">Подтвердить почту</button></form><button id="linkTelegram" class="secondary" hidden>Привязать Telegram</button><p id="linkStatus" role="status"></p><button id="logout" class="secondary">Выйти из аккаунта</button><button id="logoutAll" class="secondary">Выйти на всех устройствах</button></div>
-      <div id="authPanel" class="card"><h2>Регистрация / вход</h2><p id="authNote">Вход по одноразовой ссылке. Без паролей.</p><button id="telegramLogin" class="primary" hidden>Войти через Telegram</button><form id="loginForm" hidden><label for="email">Электронная почта</label><input type="email" id="email" required autocomplete="email" maxlength="254"><button class="primary" type="submit">Отправить ссылку</button></form><p id="authStatus" role="status" class="status"></p></div><div id="verifyPanel" class="card" hidden><p>Подтвердите одноразовую ссылку. Если привязываете резервную почту, откройте ссылку в том же браузере, где вы вошли.</p><button id="verify" class="primary">Подтвердить вход</button><p id="verifyStatus" role="status"></p></div>
+      <div id="authPanel" class="card"><h2>Регистрация / вход</h2><p id="authNote">Вход по одноразовой ссылке. Без паролей.</p><button id="telegramLogin" class="primary" hidden>Войти через Telegram</button><form id="loginForm" hidden><label for="email">Электронная почта</label><input type="email" id="email" required autocomplete="email" maxlength="254"><button class="primary" type="submit">Отправить ссылку</button></form><p id="authStatus" role="status" class="status"></p><button id="changeEntryMode" class="secondary" type="button">Сменить способ входа</button></div><div id="verifyPanel" class="card" hidden><p>Подтвердите одноразовую ссылку. Если привязываете резервную почту, откройте ссылку в том же браузере, где вы вошли.</p><button id="verify" class="primary">Подтвердить вход</button><p id="verifyStatus" role="status"></p></div>
     </section>
     <section class="view" id="view-settings" hidden><h1>Настройки</h1><article class="card"><h2>Мои предпочтения</h2><form id="settingsForm"><label for="settingName">Имя в новой комнате</label><input id="settingName" maxlength="45" required><label for="settingTimer">Время на ход по умолчанию</label><select id="settingTimer"><option value="0">Без таймера</option><option value="30">30 секунд</option><option value="60">60 секунд</option><option value="90">90 секунд</option><option value="120">120 секунд</option><option value="180">180 секунд</option></select><label class="check"><input type="checkbox" id="settingCounts"> Показывать состав тайлов по умолчанию</label><label class="check"><input type="checkbox" id="settingMotion"> Уменьшить анимацию</label><button class="primary" type="submit">Сохранить</button><p id="settingsStatus" class="status" role="status"></p></form></article></section>
     <section class="view" id="view-admin" hidden><h1>Админ-панель</h1><article class="card"><p>Только для авторизованных администраторов; данные комнат и почта игроков не раскрываются.</p><form id="adminForm"><label for="adminKey">Ключ администратора</label><input type="password" id="adminKey" autocomplete="off" required><button class="primary" type="submit">Показать метрики</button></form><p id="adminStatus" role="status"></p><div class="metrics" id="adminMetrics"></div><h2 id="chartLabel" hidden>Запросы за последний час</h2><div id="adminChart" aria-label="График количества запросов по минутам"></div><p id="chartNote" class="turn-meta" hidden>График и счётчики сбрасываются при перезапуске процесса.</p></article></section>

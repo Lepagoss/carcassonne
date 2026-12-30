@@ -40,7 +40,7 @@ export function createAccounts(dir,env=process.env){
   const db=new DatabaseSync(path.join(dir,'accounts.sqlite'));
   if(!dev)fs.chmodSync(path.join(dir,'accounts.sqlite'),0o600);
   db.exec(`PRAGMA foreign_keys=ON;
-    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL));
+    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,profile_configured INTEGER NOT NULL DEFAULT 0,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL));
     CREATE TABLE IF NOT EXISTS login_tokens(token_hash TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL,link_user_id TEXT REFERENCES users(id),link_session_hash TEXT);
     CREATE TABLE IF NOT EXISTS oidc_states(state_hash TEXT PRIMARY KEY,cookie_hash TEXT NOT NULL,verifier TEXT NOT NULL,expires INTEGER NOT NULL,link_user_id TEXT REFERENCES users(id),link_session_hash TEXT);
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
@@ -48,6 +48,9 @@ export function createAccounts(dir,env=process.env){
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
     CREATE TABLE IF NOT EXISTS afk_warnings(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(room,user_id));
     CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));`);
+  if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='profile_configured')){
+    db.exec("BEGIN IMMEDIATE; ALTER TABLE users ADD COLUMN profile_configured INTEGER NOT NULL DEFAULT 0; UPDATE users SET profile_configured=1 WHERE name <> 'Игрок ' || upper(substr(id,1,5)); COMMIT;");
+  }
   for(const name of ['login_tokens','oidc_states']){
     const columns=db.prepare('PRAGMA table_info('+name+')').all();
     if(!columns.some(c=>c.name==='link_session_hash'))db.exec('ALTER TABLE '+name+' ADD COLUMN link_session_hash TEXT');
@@ -59,7 +62,7 @@ export function createAccounts(dir,env=process.env){
   const isAdmin=u=>!!u&&(adminEmails.has(u.email)||adminTelegram.has(u.telegram_sub))&&adminKey.length>=32;
   function profile(u){
     const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp FROM match_results WHERE user_id=?',u.id);
-    return {id:u.id,name:u.name,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
+    return {id:u.id,name:u.name,profileConfigured:u.profile_configured===1,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -186,7 +189,7 @@ export function createAccounts(dir,env=process.env){
     });
     return cookie('',0);
   }
-  function rename(u,name){exec('UPDATE users SET name=? WHERE id=?',safeName(name),u.id);return profile(get('SELECT * FROM users WHERE id=?',u.id));}
+  function rename(u,name){exec('UPDATE users SET name=?,profile_configured=1 WHERE id=?',safeName(name),u.id);return profile(get('SELECT * FROM users WHERE id=?',u.id));}
   function requireAdmin(u,raw){
     if(!isAdmin(u)||typeof raw!=='string'||raw.length>512||!timingSafeEqual(Buffer.from(hash(raw),'hex'),Buffer.from(hash(adminKey),'hex')))fail(403,'ADMIN_REQUIRED');
   }

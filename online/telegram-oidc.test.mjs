@@ -61,7 +61,7 @@ try{
   const cb2={headers:{cookie:secondReq.headers.cookie+'; '+f2.cookie.split(';')[0]}};
   await assert.rejects(a.finishTelegram(cb2,new URLSearchParams({state:new URL(f2.authorizationUrl).searchParams.get('state'),code:'synthetic-code'}),limiter,ip));
   assert.equal(a.count(),2);
-  assert.match(result.cookie,/HttpOnly; SameSite=Lax; Secure/);
+  assert.match(result.cookie,/HttpOnly; SameSite=Lax; Secure/);assert.match(result.cookie,/Max-Age=2592000/);
   assert.match(f.cookie,/HttpOnly; Secure; SameSite=Lax/);
   assert.equal(a.user({headers:{cookie:other.cookie.split(';')[0]}}).id,recovery.account.id);
   a.logoutAll(a.user({headers:{cookie:recovery.cookie.split(';')[0]}}));

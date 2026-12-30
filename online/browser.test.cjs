@@ -45,7 +45,7 @@ async function clickPlacement(page){
     const invite=await a.locator('#inviteLinks input').first().inputValue();
     const [room,tokenA]=new URL(a.url()).hash.slice(1).split('.');
     const tokenB=new URL(invite).hash.slice(1).split('.')[1];
-    await b.goto(invite);
+    await b.goto(invite);await b.locator('#entryGuest').click();await b.locator('#entryNameForm button[type=submit]').click();
     await b.locator('#roomPreview').waitFor();
     await b.locator('#confirmJoin').click();
     await b.locator('#elapsedClock').waitFor();

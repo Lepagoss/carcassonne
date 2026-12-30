@@ -4,6 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {getValidPlacements} from '../src/engine/index.js';
+import {DatabaseSync} from 'node:sqlite';
+import {createAccounts} from './accounts.mjs';
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'carc-auth-test-'));
 const outbox=path.join(dir,'outbox.json'),base='http://127.0.0.1:18083',adminKey='synthetic-test-secret-0123456789-abcdefghijk';
 let child;
@@ -23,21 +25,31 @@ async function signup(email){
   const out=JSON.parse(await fs.readFile(outbox,'utf8'));assert.equal(out.email,email);
   const token=new URL(out.link).hash.slice('#verify='.length);assert.match(token,/^[a-f0-9]{64}$/);
   const v=await req('/api/auth/verify','POST',{token});assert.equal(v.status,200);
-  assert.match(v.headers.get('set-cookie'),/HttpOnly/);
+  assert.match(v.headers.get('set-cookie'),/HttpOnly/);assert.match(v.headers.get('set-cookie'),/Max-Age=2592000/);
   const cookie=v.headers.get('set-cookie').split(';')[0];
   assert.equal((await req('/api/auth/verify','POST',{token})).status,400);
   return {cookie,user:v.value.account};
 }
 try{
+  // Migrate old accounts without losing custom names or incorrectly completing onboarding.
+  const legacy=await fs.mkdtemp(path.join(os.tmpdir(),'carc-profile-migration-'));
+  try{
+    const db=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
+    db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL)); INSERT INTO users VALUES('abcde000000000000000000000000000','old@example.invalid',NULL,'Игрок ABCDE',1,1000),('12345000000000000000000000000000',NULL,'123','Старый ник',1,1000);");db.close();
+    const env={AUTH_MODE:'test',NODE_ENV:'test',HOST:'127.0.0.1',AUTH_TEST_OUTBOX:path.join(legacy,'outbox.json'),AUTH_PUBLIC_ORIGIN:base};
+    createAccounts(legacy,env);createAccounts(legacy,env);
+    const migrated=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
+    assert.deepEqual(migrated.prepare('SELECT name,profile_configured FROM users ORDER BY id').all().map(row=>[row.name,row.profile_configured]),[['Старый ник',1],['Игрок ABCDE',0]]);migrated.close();
+  }finally{await fs.rm(legacy,{recursive:true,force:true});}
   await start('disabled');
   assert.deepEqual((await req('/api/auth/me')).value,{enabled:false,emailEnabled:false,telegramEnabled:false,account:null});
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'})).status,503);
   await stop();await start();
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'},{origin:'https://evil.invalid'})).status,403);
   const admin=await signup('admin@example.invalid'), player=await signup('player@example.invalid');
-  assert.ok(admin.user.isAdmin);assert.equal(player.user.isAdmin,false);
+  assert.ok(admin.user.isAdmin);assert.equal(player.user.isAdmin,false);assert.equal(admin.user.profileConfigured,false);
   assert.ok(!('email' in admin.user));
-  assert.equal((await req('/api/auth/profile','POST',{name:'Дима'},{cookie:admin.cookie})).value.account.name,'Дима');
+  const named=(await req('/api/auth/profile','POST',{name:'Дима'},{cookie:admin.cookie})).value.account;assert.equal(named.name,'Дима');assert.equal(named.profileConfigured,true);
   assert.equal((await req('/api/admin/metrics','POST',{}, {cookie:player.cookie,headers:{'X-Admin-Key':adminKey}})).status,403);
   assert.equal((await req('/api/admin/metrics','POST',{}, {cookie:admin.cookie,headers:{'X-Admin-Key':'wrong'}})).status,403);
   assert.equal((await req('/api/admin/metrics','POST',{}, {cookie:admin.cookie,headers:{'X-Admin-Key':adminKey}})).value.accounts,2);
@@ -74,7 +86,7 @@ try{
   assert.equal((await req(readyEndpoint+'/chat','POST',{text:'👋'},{token:readyJoined.value.token,cookie:player.cookie})).status,200);
   // The same verified account can recover its seat on a second device without rotating the original credential.
   const secondDevice=await signup('admin@example.invalid');
-  assert.equal(secondDevice.user.id,admin.user.id);
+  assert.equal(secondDevice.user.id,admin.user.id);assert.equal(secondDevice.user.profileConfigured,true);assert.equal(secondDevice.user.name,'Дима');
   const resumed=await req('/api/account/rejoin','POST',{room:readyRoom.room,mode:'account'},{cookie:secondDevice.cookie});
   assert.equal(resumed.value.accountSeat,true);assert.equal(resumed.value.actor,'p1');assert.ok(!resumed.value.token);
   const view1=await req(readyEndpoint,'GET',undefined,{cookie:admin.cookie});
