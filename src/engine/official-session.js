@@ -1,5 +1,5 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice } from "./game.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialRansom } from "./game.js";
 import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
@@ -10,11 +10,14 @@ export function createOfficialSession({edition,expansions=[],players,seed=Math.r
  return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
- const pending=session.state.pendingPigChoices?.[0],fairy=session.state.pendingFairy,dragon=session.state.fantasy?dragonDecision(session.state):null;
- if((dragon?.actorId??pending?.actorId??fairy?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
+ const tower=session.state.tower?.pending,ransom=session.state.pendingRansom,pending=session.state.pendingPigChoices?.[0],fairy=session.state.pendingFairy,dragon=session.state.fantasy?dragonDecision(session.state):null;
+ if((tower?.actorId??ransom?.actorId??dragon?.actorId??pending?.actorId??fairy?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
  if(!dragon&&(Object.hasOwn(move,"dragonDirection")||Object.hasOwn(move,"dragonHoard")))throw new RangeError("No dragon decision is pending");
  if(!fairy&&Object.hasOwn(move,"chooseFairy"))throw new RangeError("No fairy decision is pending");
- const state=dragon?applyOfficialDragonDecision(session.state,actor,move.dragonDirection,move.dragonHoard):
+ if(!tower&&Object.hasOwn(move,"exchangePrisonerId"))throw new RangeError("No prisoner exchange is pending");
+ const state=tower?applyOfficialTowerExchange(session.state,actor,move.exchangePrisonerId):
+   (ransom||Object.hasOwn(move,"ransomPrisonerId"))?applyOfficialRansom(session.state,actor,move.ransomPrisonerId):
+   dragon?applyOfficialDragonDecision(session.state,actor,move.dragonDirection,move.dragonHoard):
    pending?applyPigChoice(session.state,actor,move.returnFarmer):
    fairy?applyModernFairyChoice(session.state,actor,move.chooseFairy):applyMove(session.state,move);
  return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};
@@ -29,7 +32,7 @@ export function replayOfficialSession(json,through){
  if(!Number.isInteger(n)||n<0||n>saved.history.length)throw new RangeError("Invalid revision");
  let result=createOfficialSession(saved.initial);
  const max=[...tileDefinitions(result.state).values()].reduce((n,t)=>n+t.count,0)-1-(result.state.river?1:0);
- if(saved.history.length>max*9)throw new RangeError("History exceeds manifest");
+ if(saved.history.length>max*12)throw new RangeError("History exceeds manifest");
  for(const {actor,move} of saved.history.slice(0,n))result=submitOfficialMove(result,actor,move);
  return result;
 }

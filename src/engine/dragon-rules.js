@@ -219,7 +219,8 @@ export function remotePortalOptions(state){
 // Score just once at final scoring, including a fairy assigned to a farmer.
 export function fairyFinalBonus(state,playerId){
  const f=state.fantasy.fairy;
- return f?.playerId===playerId&&assignedFairy(state,at(state,f))?3:0;
+ // Classic towers themselves never score a feature. Modern watchmen do.
+ return f?.playerId===playerId&&!(classic(state)&&f.segmentId==="tower")&&assignedFairy(state,at(state,f))?3:0;
 }
 
 

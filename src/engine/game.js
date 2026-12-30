@@ -14,6 +14,7 @@ import { getValidPlacements } from "./placements.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
 import { followersAt,removeFollower,addFollower } from "./pieces.js";
 import { initDragonState,placeVolcanoOrHoard,beginClassicMovement,beginModernMovement,returnHeldDragon,removeModernFive,applyDragonDecision,dragonDecision,assignFairy,classicFairyStartBonus,princessTargets,removePrincessTarget,remotePortalOptions,drawClassicWithDeferral,reinsertDeferred } from "./dragon-rules.js";
+import {initTowerState,registerTowerFoundation,classicFloorOptions,classicCaptureOptions,applyClassicTowerFloor,placeTowerWatch,towerWatchOptions,choosePrisonerExchange,ransomOptions,ransomPrisoner} from "./tower-rules.js";
 import { hasTraders,isClassic,initTraders,validateSpecial,detectBuilderTrigger,placeSpecial,cleanupSpecials,scoreGoodsAndPigs,resolvePigChoice } from "./traders.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -131,7 +132,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if((ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if((ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options}, ruleset);
 }
 
@@ -156,6 +157,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
       if(isClassic(state))state.deferredDragonTiles=[];
     }
     if(hasTraders(state))initTraders(state);
+    if(ruleset.expansions.includes("tower"))Object.assign(state,initTowerState(state));
     state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"),options);
     if(state.fantasy&&!isClassic(state)){
       const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
@@ -199,10 +201,13 @@ export function previewOfficialPlacement(state,move){
 }
 
 function resolveMove(state, move, advance) {
+  if(state.tower?.pending||state.pendingRansom)throw new EngineError("TOWER_DECISION_REQUIRED");
   if(state.fantasy?.pending||state.pendingFairy)throw new EngineError("DRAGON_DECISION_REQUIRED");
   if(state.pendingPigChoices?.length)throw new EngineError("PIG_CHOICE_REQUIRED");
   const meeple = validateMove(state, move);
   const special=validateSpecial(state,move);
+  if(move.towerAction!=null&&(!state.tower||typeof move.towerAction!=="object"||Array.isArray(move.towerAction)||meeple||special||move.recallAbbot||move.princessRemoval||move.portalMeeple||move.fairyTarget))
+    throw new EngineError("INVALID_TOWER_ACTION");
   const fantasyChoices=[move.princessRemoval,move.portalMeeple,move.fairyTarget].filter(x=>x!=null);
   if(fantasyChoices.some(x=>typeof x!=="object"||Array.isArray(x))||fantasyChoices.length>1||
     (fantasyChoices.length&&(!state.fantasy||meeple||move.recallAbbot||(special&&(!move.portalMeeple||isClassic(state)))||(!isClassic(state)&&(move.fairyTarget||move.princessRemoval)))))throw new EngineError("INVALID_FANTASY_CHOICE");
@@ -254,6 +259,26 @@ function resolveMove(state, move, advance) {
   }
   if(special&&!move.portalMeeple){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
   if(hasTraders(next))next.pendingBonus=triggered&&(!isClassic(next)||move.takeExtraTurn!==false);
+  if(next.tower){
+    const definition=tileDefinition(next,tileId);
+    if(definition.towerFoundation)next=registerTowerFoundation(next,{x,y});
+    // A volcano relocates the dragon before the alternative follower action.
+    if(move.towerAction&&next.fantasy&&definition.symbol==="volcano"){
+      next=placeVolcanoOrHoard(next,{x,y});
+      if(advance&&next.deferredDragonTiles.length){
+        const result=reinsertDeferred(next.deck,next.deferredDragonTiles,next.deck.join(",")+":"+next.turnNumber);
+        next.deck=result.deck;next.deferredDragonTiles=result.deferred;
+      }
+    }
+    const a=move.towerAction;
+    if(a){
+      if(a.kind==="floor")next=applyClassicTowerFloor(next,a,a.capture??null);
+      else if(a.kind==="watch")next=placeTowerWatch(next,{x,y},a);
+      else throw new EngineError("INVALID_TOWER_ACTION");
+      next.lastMove.towerAction=structuredClone(a);
+      if(next.tower.pending){next.tower.resume="after-tower-placement";next.currentTileId=null;return next;}
+    }
+  }
   if(next.fantasy){
     const tile=tileDefinition(next,tileId);
     if(move.princessRemoval){
@@ -278,7 +303,7 @@ function resolveMove(state, move, advance) {
       next=assignFairy(next,playerId,move.fairyTarget,{eligible:true});
       next.lastMove.fairyTarget=structuredClone(move.fairyTarget);
     }
-    if(tile.symbol==="volcano"){
+    if(tile.symbol==="volcano"&&!move.towerAction){
       next=placeVolcanoOrHoard(next,{x,y});
       if(advance&&next.deferredDragonTiles.length){
         const result=reinsertDeferred(next.deck,next.deferredDragonTiles,next.deck.join(",")+":"+next.turnNumber);
@@ -298,6 +323,35 @@ function resolveMove(state, move, advance) {
     }
   }
   return finishPlacement(next,advance);
+}
+export function applyOfficialTowerExchange(state,id,prisonerId){
+  if(state.tower?.resume!=="after-tower-placement")throw new EngineError("INVALID_PRISONER_EXCHANGE");
+  let next=choosePrisonerExchange(state,id,prisonerId);
+  if(next.tower.pending)return next;
+  next.tower.resume=null;
+  if(next.fantasy&&tileDefinition(next,next.lastMove.tileId).symbol==="dragon"){
+    next=beginClassicMovement(next);if(next.fantasy.pending)return next;
+  }
+  return finishPlacement(next,true);
+}
+export function getOfficialTowerOptions(state,move){
+  if(!state.tower||state.tower.pending||state.pendingRansom)return {floors:[],watchmen:[],ransom:[]};
+  validateMove(state,{...move,meeple:null});
+  const tile=tileDefinition(state,state.currentTileId);let next=structuredClone(state);
+  next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
+  if(tile.towerFoundation)next=registerTowerFoundation(next,move);
+  if(next.fantasy&&tile.symbol==="volcano")next=placeVolcanoOrHoard(next,move);
+  return {floors:classicFloorOptions(next).map(p=>({...p,captures:classicCaptureOptions(next,p)})),watchmen:towerWatchOptions(next,move),ransom:ransomOptions(state)};
+}
+export function applyOfficialRansom(state,id,prisonerId){
+  if(!state.tower||state.phase!=="playing"||state.players[state.currentPlayerIndex].id!==id||state.fantasy?.pending||state.tower.pending||state.pendingPigChoices?.length||state.pendingFairy)throw new EngineError("INVALID_PRISONER_RANSOM");
+  if(state.pendingRansom){
+    if(prisonerId!==null&&!state.pendingRansom.options.includes(prisonerId))throw new EngineError("INVALID_PRISONER_RANSOM");
+    let next=prisonerId===null?structuredClone(state):ransomPrisoner(state,prisonerId);delete next.pendingRansom;
+    return completeTurn(next,true);
+  }
+  if(!state.currentTileId||prisonerId===null)throw new EngineError("INVALID_PRISONER_RANSOM");
+  return ransomPrisoner(state,prisonerId);
 }
 function finishPlacement(next,advance){
   const {x,y}=next.lastMove;
@@ -379,6 +433,10 @@ function afterScoring(next,advance){
     const options=Object.values(next.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===actorId).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
     next.fantasy.fairyEligible=false;
     if(options.length){next.pendingFairy={actorId,options};return next;}
+  }
+  if(next.tower&&isClassic(next)){
+    const options=ransomOptions(next);
+    if(options.length){next.pendingRansom={actorId:next.players[next.currentPlayerIndex].id,options};return next;}
   }
   return completeTurn(next,advance);
 }

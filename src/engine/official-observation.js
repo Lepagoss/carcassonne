@@ -4,7 +4,8 @@ import {getRemainingTiles} from "./analytics.js";
 import {tileDefinitions} from "./tile-registry.js";
 import {seededRandom,shuffle} from "./deck.js";
 const select=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]]));
-const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","pendingFairy","discardedTiles","deferredDragonTiles"];
+const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","pendingFairy","pendingRansom","discardedTiles","deferredDragonTiles"];
+const towerKeys=["unusedFloors","prisoners","nextPrisonerId","pending","lastRansomTurn","resume","floorsLeft","stolen","replacement"];
 const fantasyKeys=["dragon","fairy","heldBy","hoards","pending","lastFairyStartTurn","fairyStartPaid","resume","fairyEligible"];
 export function publicObservation(state){
  const remaining=getRemainingTiles(state);
@@ -17,8 +18,9 @@ export function publicObservation(state){
  const knownLandDeckLength=state.deck.length;
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
    river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length,...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
-   decisionActorId:state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
+   decisionActorId:state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
  if(state.fantasy)view.fantasy=select(state.fantasy,fantasyKeys);
+ if(state.tower)view.tower=select(state.tower,towerKeys);
  return structuredClone(view);
 }
 // For future policy use: without access to the true deck, sample a complete

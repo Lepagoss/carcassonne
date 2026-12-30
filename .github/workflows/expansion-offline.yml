@@ -37,6 +37,7 @@ jobs:
       - run: node tests/modern-double-river-game.test.mjs
       - run: node tests/tower-rules.test.mjs
       - run: node tests/tower-manifest.test.mjs
+      - run: node tests/classic-tower-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

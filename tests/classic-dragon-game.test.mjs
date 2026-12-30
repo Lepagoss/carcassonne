@@ -8,7 +8,7 @@ import {followersAt,specialsAt} from "../src/engine/pieces.js";
 import {seededRandom} from "../src/engine/deck.js";
 import {sampleOfficialLand} from "../src/engine/official-observation.js";
 
-const profiles=enumerateOfflineProfiles().filter(p=>p.expansions.includes("princess-dragon"));
+const profiles=enumerateOfflineProfiles().filter(p=>p.expansions.includes("princess-dragon")&&!p.expansions.includes("tower"));
 assert.equal(profiles.length,72);
 assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["dragon-fairy","river"]}),RangeError);
 function assertConservation(state){

@@ -69,7 +69,7 @@ export function classicCaptureOptions(s,where,{newFloor=true}={}){
  const height=t.towerHeight+(newFloor?1:0);
  return Object.values(s.board).filter(c=>withinTowerRange(t,c,height)).flatMap(c=>followersAt(c)
  .filter(m=>["city","road","field","monastery","garden","tower"].includes(m.type))
- .map(m=>({...pos(c),playerId:m.playerId,type:m.type,segmentId:m.segmentId,piece:m.piece})));
+ .map(m=>({...pos(c),playerId:m.playerId,type:m.type,segmentId:m.segmentId,...(m.piece?{piece:m.piece}:{})})));
 }
 const exact=(a,b)=>same(a,b)&&a.playerId===b.playerId&&a.segmentId===b.segmentId&&a.type===b.type&&a.piece===b.piece;
 function releasePrisoner(s,id){
@@ -113,6 +113,10 @@ export function choosePrisonerExchange(s,id,prisonerId){
  if(p?.kind!=="exchange"||p.actorId!==id||!p.options.includes(prisonerId))fail("INVALID_PRISONER_EXCHANGE");
  const next=structuredClone(s);releasePrisoner(next,prisonerId);next.tower.pending.returned++;progressExchange(next);return next;
 }
+export function ransomOptions(s){
+ if(!s.tower||!classic(s)||s.tower.pending||s.tower.lastRansomTurn===s.turnNumber-(s.bonusTurn?1:0)||player(s,actor(s)).score<3)return [];
+ return s.tower.prisoners.filter(p=>p.ownerId===actor(s)).map(p=>p.id);
+}
 export function ransomPrisoner(s,prisonerId){
  const id=actor(s),p=player(s,id),prisoner=s.tower.prisoners.find(x=>x.id===prisonerId),turn=s.turnNumber-(s.bonusTurn?1:0);
  if(!classic(s)||s.tower.pending||s.tower.lastRansomTurn===turn||!prisoner||prisoner.ownerId!==id||p.score<3)fail("INVALID_PRISONER_RANSOM");
@@ -127,6 +131,7 @@ export function towerWatchOptions(s,placed){
  const id=actor(s),p=player(s,id),opts=[];
  for(const c of towers(s).filter(c=>c.towerHeight>0)){
   const occupant=watch(c);
+  if(same(s.fantasy?.dragon,c))continue;
   if(classic(s)){
    if(occupant)continue;
    if(p.meeplesLeft>0)opts.push({...pos(c)});
