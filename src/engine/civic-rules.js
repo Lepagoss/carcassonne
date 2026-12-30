@@ -1,3 +1,4 @@
+import {hillTieWinners} from "./sheep-rules.js";
 import {classicCastleFarmBonus} from "./buildings-rules.js";
 import {validShrineAdjacency} from "./count-rules.js";
 // Expansion #5 primitives, not yet integrated into authoritative profiles.
@@ -142,7 +143,7 @@ function scoreBarnFarm(s,index,root,rate){
  const feature=index.features.get(root),occupants=componentOccupants(s,index,root).filter(x=>x.m.type==="field");
  if(!occupants.length)return;
  const complete=[...feature.cities].filter(id=>index.features.get(id)?.openEdges===0).length;
- const leaders=civicMajority(s,feature,occupants.map(x=>x.m));
+ const majority=civicMajority(s,feature,occupants.map(x=>x.m));const leaders=s.sheep?hillTieWinners(s,feature,majority):majority;
  for(const id of leaders)player(s,id).score+=complete*rate+classicCastleFarmBonus(s,index,feature)+classicPigBonus(s,feature,id,index);
  for(const {cell,m} of occupants){if(s.fantasy)fairyScoreBonus(s,cell,m);removePiece(s,cell,m);}
  s.lastEvents.push({type:"barn_farm_scored",rate,completeCities:complete,playerIds:leaders});

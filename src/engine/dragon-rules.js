@@ -216,13 +216,13 @@ export function remotePortalOptions(state){
    for(const [role,parts] of [["road",tile.roads],["city",tile.cities],["field",tile.fields]]){
      for(const part of parts){
        const root=index.bySegment.get(segmentKey(cell.x,cell.y,part.id)),feature=index.features.get(root);
-       if(!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(role==="field"&&!farmerAllowedByShepherd(state,{x:cell.x,y:cell.y,segmentId:part.id}))||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
+       if(!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
        if(state.civic&&!classic(state)){
          if(role==="city"&&player.mayorLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"mayor"});
          if(role==="field"&&player.scarecrowLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"scarecrow"});
          if(role==="road"&&player.messengerLeft>0&&!occupied.has(root))options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"messenger"});
        }
-       if(occupied.has(root))continue;
+       if(occupied.has(root)||(role==="field"&&!farmerAllowedByShepherd(state,{x:cell.x,y:cell.y,segmentId:part.id})))continue;
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"big"});
        if(state.civic&&classic(state)){

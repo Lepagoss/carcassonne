@@ -121,3 +121,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + #4 Towers/Thieves: 88 sampled complete games/replays, 421 captures, 683 watchmen, 238 ransoms. 288 further candidate profiles (576 total through #4); full matrix queued locally and configured in CI. Seven provisional River discards, no open tips, 24 depleted-floor fallbacks. No training or production. Next: Civic #5.
+
+
+- #9 + #5 Abbey/Mayor and Messengers/Mayors: 48 complete sampled matches/replays in completed shards; 185 personal tiles, 135 enclosures and 121 transfers, plus targeted barn/scarecrow/hall/civic activation. 576 further candidates (1,152 through #5), full CI matrix configured, training/production gated. Next classic Count and modern Jousts.

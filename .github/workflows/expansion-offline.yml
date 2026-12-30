@@ -101,6 +101,7 @@ jobs:
       - run: node tests/sheep-traders.test.mjs
       - run: node tests/sheep-dragon-interactions.test.mjs
       - run: node tests/sheep-tower-interactions.test.mjs
+      - run: node tests/sheep-civic-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -547,3 +548,18 @@ jobs:
         with:
           node-version: '24'
       - run: SH_TOWER=1 SH_START=${{ matrix.start }} SH_LIMIT=12 node tests/sheep-game.test.mjs
+
+  sheep-civic-matrix:
+    if: github.ref_name == 'expansions/sheep-civic-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 144, 156, 168, 180, 192, 204, 216, 228, 240, 252, 264, 276, 288, 300, 312, 324, 336, 348, 360, 372, 384, 396, 408, 420, 432, 444, 456, 468, 480, 492, 504, 516, 528, 540, 552, 564]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: SH_CIVIC=1 SH_START=${{ matrix.start }} SH_LIMIT=12 node tests/sheep-game.test.mjs

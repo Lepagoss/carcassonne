@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame,applyMove,getOfficialSheepOptions,applyOfficialSheepFollower,getValidPlacements,applyOfficialPersonalChoice,applyOfficialCivicEnclosure} from '../src/engine/index.js';
+import {followersAt} from '../src/engine/pieces.js';
+const c=(x,y,tileId='B',rotation=0,meeple=null)=>({x,y,tileId,rotation,meeple});
+function fresh(edition){const classic=edition==='classic-2.1',s=createOfficialBaseGame({edition,expansions:[classic?'hills-sheep':'sheep-shepherds',classic?'abbey-mayor':'messengers-mayors'],experimentalSheep:true,experimentalClassicAbbeyEnd:classic,experimentalModernCivic:!classic,seed:1});s.civic.pending=null;s.currentTileId='B';s.deck=['B','B','B'];return s;}
+function shepherd(s,x,y,id='p2'){s.sheep.shepherds=[{id:'one',playerId:id,x,y,segmentId:'f1',tokens:[2],createdTurn:0}];s.players.find(p=>p.id===id).shepherdLeft=0;s.sheep.bag.splice(s.sheep.bag.indexOf(2),1);}
+let s=fresh('classic-2.1');s.board={'0,0':c(0,0,'B',0,{playerId:'p2',type:'field',segmentId:'f1'}),'1,0':c(1,0),'0,1':c(0,1)};s.players[1].meeplesLeft=6;shepherd(s,0,0);
+s=applyMove(s,{x:1,y:1,rotation:0});let o=getOfficialSheepOptions(s);assert.ok(o.barns.length);assert.throws(()=>applyOfficialSheepFollower(s,'p1',{barn:o.barns[0],shepherd:{x:1,y:1,segmentId:'f1'}}));
+s=applyOfficialSheepFollower(s,'p1',{barn:o.barns[0]});assert.equal(s.civic.barns.length,1);assert.equal(s.sheep.shepherds.length,1);assert.deepEqual(s.sheep.shepherds[0].tokens,[2]);assert.equal(s.players[1].meeplesLeft,7);
+s=fresh('modern-2025');s.board={'0,0':c(0,0)};shepherd(s,0,0);
+s=applyMove(s,{x:1,y:0,rotation:0});o=getOfficialSheepOptions(s);assert.equal(o.meeples.some(m=>m.type==='field'&&!m.piece),false);const scarecrow=o.meeples.find(m=>m.piece==='scarecrow');assert.ok(scarecrow);s=applyOfficialSheepFollower(s,'p1',{meeple:scarecrow});assert.equal(followersAt(s.board['1,0'])[0].piece,'scarecrow');assert.equal(s.sheep.shepherds.length,1);
+// Hall selection consumes the personal tile only once despite staged follower reconstruction.
+s=createOfficialBaseGame({edition:'modern-2025',expansions:['sheep-shepherds','messengers-mayors'],experimentalSheep:true,experimentalModernCivic:true,seed:1});
+assert.equal(s.civic.pending.kind,'personal');s=applyOfficialPersonalChoice(s,'p1',true);assert.equal(s.currentTileId,'CIV-TOWN-HALL');s=applyMove(s,getValidPlacements(s)[0]);o=getOfficialSheepOptions(s);assert.equal(o.kind,'follower');s=applyOfficialSheepFollower(s,'p1',{});assert.equal(s.players[0].townHallLeft,0);assert.equal(Object.values(s.board).filter(t=>t.tileId==='CIV-TOWN-HALL').length,1);
+// A modern Step 1 enclosure can replace a knight before the shepherd follower choice.
+s=fresh('modern-2025');s.currentPlayerIndex=1;s.board={'0,0':c(0,0,'E',0,{playerId:'p1',type:'city',segmentId:'c1',piece:'mayor',uid:'mayor'}),'0,-1':c(0,-1,'M',2,{playerId:'p2',type:'city',segmentId:'c1',uid:'knight'}),'1,0':c(1,0),'-1,0':c(-1,0)};s.players[0].mayorLeft=0;s.players[1].meeplesLeft=6;
+s=applyMove(s,{x:0,y:1,rotation:0});assert.equal(s.civic.pending.actorId,'p1');assert.equal(getOfficialSheepOptions(s),null);const d=s.civic.pending.decisions[0];s=applyOfficialCivicEnclosure(s,'p1',{source:d.source,choice:d.options[0]});assert.equal(getOfficialSheepOptions(s).kind,'follower');assert.equal(s.players[1].meeplesLeft,7);assert.equal(followersAt(s.board['0,-1'])[0].playerId,'p1');s=applyOfficialSheepFollower(s,'p2',{});assert.ok(s.lastEvents.some(e=>e.type==='mayor_activated')||s.players[0].score>0);
+console.log('Classic barn scores/returns farmer without affecting shepherd; modern scarecrow is not ordinary farmer; personal and enclosure stages preserve legal custody.');
