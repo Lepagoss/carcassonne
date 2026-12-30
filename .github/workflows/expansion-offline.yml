@@ -128,6 +128,7 @@ jobs:
       - run: node tests/flying-joust-interactions.test.mjs
       - run: node tests/flying-siege-interactions.test.mjs
       - run: node tests/flying-buildings-interactions.test.mjs
+      - run: node tests/flying-sheep-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1114,3 +1115,19 @@ jobs:
         with:
           node-version: '24'
       - run: FLY_DRAFT=1 FLY_START=${{ matrix.start }} FLY_LIMIT=48 node tests/flying-game.test.mjs
+
+  flying-sheep-matrix:
+    if: github.ref_name == 'expansions/flying-machines-sheep-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        start: [0, 48, 96, 144, 192, 240, 288, 336, 384, 432, 480, 528, 576, 624, 672, 720, 768, 816, 864, 912, 960, 1008, 1056, 1104]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FLY_SHEEP=1 FLY_START=${{ matrix.start }} FLY_LIMIT=48 node tests/flying-game.test.mjs

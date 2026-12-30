@@ -193,3 +193,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #1 + 2025 Siege: 20/20 representative full sessions/replays, including Joust/River and complex six-player profiles. Actual nine ordinary followers, fortress landing prohibition, and provisional exclusive defender/flight choice verified. 864 additional candidate profiles, full CI configured. No production or training.
 
 - Mini #1 + Buildings/Bridges/Bazaars: 28/28 standard +4/4 draft representative full games/replays, 7526 decisions, 105 flights, 248 bridges, 34 castles. Targeted actual bridge/flight in both editions and maiden exclusion pass. 1152 standard +576 draft candidate profiles, full CI configured. No production or training. Sheep next.
+
+- Mini #1 + Sheep through Civic: 28/28 representative complete matches and exact session replays; flight and shepherd mutually exclusive in actual shared staged follower menu. Private covered hill card conservation and withheld flock options while flying. 1152 candidate profiles, full CI configured; no training or production. Circus next.
