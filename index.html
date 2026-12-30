@@ -268,6 +268,7 @@
       margin-top: 4px;
     }
   </style>
+  <script defer src="./src/ui/pages-routing.js"></script>
 </head>
 <body>
   <div class="wrap">
@@ -294,12 +295,12 @@
           </div>
           <h2>Игровой клуб (Лобби)</h2>
           <p>
-            Профиль, вход через Telegram или почту, открытые и приватные комнаты,
+            Профиль, вход через Telegram, открытые и приватные комнаты,
             история партий и личные настройки.
           </p>
           <div class="btn-row">
-            <a class="btn btn-primary" href="./lobby.html">Открыть клуб →</a>
-            <a class="btn" href="./lobby.html#profile">Профиль</a>
+            <a class="btn btn-primary" href="./lobby.html" data-pages-online="club">Открыть клуб →</a>
+            <a class="btn" href="./lobby.html#profile" data-pages-online="profile">Профиль</a>
           </div>
         </article>
 
@@ -315,7 +316,7 @@
             реваншем и отдельными ссылками-приглашениями.
           </p>
           <div class="btn-row">
-            <a class="btn btn-primary" href="./online.html">Создать комнату →</a>
+            <a class="btn btn-primary" href="./online.html" data-pages-online="room">Создать комнату →</a>
           </div>
         </article>
 
