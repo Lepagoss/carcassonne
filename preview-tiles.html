@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Carcassonne Expansions — SVG Preview (198 tiles)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 18px; font-family: system-ui, sans-serif; background: #1c1f19; color: #eceee8; }
+    header { position: sticky; top: 0; z-index: 10; background: #242820; border: 1px solid #3c4335; border-radius: 10px; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+    select, input[type="search"], button { background: #1c1f19; color: #eceee8; border: 1px solid #4a5241; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    button { cursor: pointer; }
+    label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+    h2 { font-size: 14px; margin: 20px 0 10px; color: #c7d4b2; letter-spacing: 0.02em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .doubles { display: flex; flex-wrap: wrap; gap: 12px; }
+    .figures { display: flex; flex-wrap: wrap; gap: 12px; }
+    figure { margin: 0; padding: 8px; background: #262b22; border-radius: 8px; border: 1px solid #384031; display: flex; flex-direction: column; align-items: center; }
+    figcaption { margin-top: 6px; width: 100%; font-family: ui-monospace, monospace; font-size: 11px; color: #cbd2c3; text-align: center; line-height: 1.35; }
+    svg { display: block; border-radius: 4px; max-width: 100%; height: auto; }
+    .count { margin-left: auto; font-size: 12px; color: #9eb089; }
+    [data-segment-type="road"][data-placeable="true"] { cursor: pointer; }
+    [data-segment-type="road"][data-placeable="true"]:hover { filter: brightness(1.14); }
+    [data-segment-type="road"][data-placeable="false"] { cursor: default; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Lepagoss / SVG Catalog</strong>
+    <select id="set-filter">
+      <option value="all">Все наборы (198)</option>
+      <option value="base">base (24)</option>
+      <option value="classic-river">classic-river (12)</option>
+      <option value="modern-river">modern-river (12)</option>
+      <option value="modern-dragon-river">modern-dragon-river (5)</option>
+      <option value="classic-inns">classic-inns (18)</option>
+      <option value="modern-inns">modern-inns (24)</option>
+      <option value="classic-traders">classic-traders (24)</option>
+      <option value="modern-traders">modern-traders (24)</option>
+      <option value="classic-princess-dragon">classic-princess-dragon (29)</option>
+      <option value="modern-dragon-fairy">modern-dragon-fairy (26)</option>
+    </select>
+    <input type="search" id="search" placeholder="Поиск по ID (напр. MIT, MIV, CII, MII)..." />
+    <button id="rotate-btn">Поворот: 0°</button>
+    <label><input type="checkbox" id="debug-toggle" checked /> Порты и ID</label>
+    <span class="count" id="shown-count"></span>
+  </header>
+
+  <h2>Фигурки</h2>
+  <div class="figures" id="figures"></div>
+
+  <h2>Собранные двойные карты реки (2025 Dragon &amp; Fairy)</h2>
+  <div class="doubles" id="doubles"></div>
+
+  <h2>Тайлы</h2>
+  <div class="grid" id="grid"></div>
+
+  <script type="module">
+    import {
+      TILE_SETS,
+      ALL_TILES,
+      renderTile,
+      renderDoubleCard,
+      renderFigure,
+      sourceFootprint,
+      lakeFootprint,
+    } from "./tile-renderer.js";
+
+    const setEl = document.getElementById("set-filter");
+    const searchEl = document.getElementById("search");
+    const debugEl = document.getElementById("debug-toggle");
+    const rotateBtn = document.getElementById("rotate-btn");
+    const countEl = document.getElementById("shown-count");
+    const doublesEl = document.getElementById("doubles");
+    const gridEl = document.getElementById("grid");
+    const figuresEl = document.getElementById("figures");
+
+    let rotation = 0;
+
+    figuresEl.innerHTML = [
+      ["meeple", "#d64545"],
+      ["big-meeple", "#3b82f6"],
+      ["abbot", "#eab308"],
+      ["builder", "#22c55e"],
+      ["pig", "#ec4899"],
+      ["dragon", "#c9362b"],
+      ["fairy", "#3fa9f5"],
+    ]
+      .map(([type, color]) => `<figure>${renderFigure(type, color, { size: 54 })}<figcaption>${type}</figcaption></figure>`)
+      .join("");
+
+    function update() {
+      const setKey = setEl.value;
+      const q = searchEl.value.trim().toLowerCase();
+      const debug = debugEl.checked;
+      const list = (setKey === "all" ? ALL_TILES : TILE_SETS[setKey]).filter(
+        (t) => !q || t.id.toLowerCase().includes(q)
+      );
+
+      doublesEl.innerHTML = [
+        ["sourceFootprint", renderDoubleCard(sourceFootprint, { cellSize: 120, debug })],
+        ["lakeFootprint(false)", renderDoubleCard(lakeFootprint(false), { cellSize: 120, debug })],
+        ["lakeFootprint(true)", renderDoubleCard(lakeFootprint(true), { cellSize: 120, debug })],
+      ]
+        .map(([label, svg]) => `<figure>${svg}<figcaption>${label}</figcaption></figure>`)
+        .join("");
+
+      gridEl.innerHTML = list
+        .map((t) => {
+          const edges = Object.values(t.edges).join("");
+          const extra = [
+            t.symbol,
+            t.aliasOf ? `alias→${t.aliasOf}` : "",
+            t.count > 1 ? `×${t.count}` : "",
+          ].filter(Boolean).join(" · ");
+          return `<figure>${renderTile(t, { size: 132, debug, rotation })}<figcaption><strong>${t.id}</strong> (${edges})${extra ? `<br>${extra}` : ""}</figcaption></figure>`;
+        })
+        .join("");
+
+      countEl.textContent = `Показано: ${list.length}`;
+    }
+
+    function reportRoad(road) {
+      const tileEl = road.closest("[data-tile-id]");
+      countEl.textContent = `Клик: ${tileEl.dataset.tileId} → ${road.dataset.segmentId}`;
+    }
+
+    gridEl.addEventListener("click", (ev) => {
+      const road = ev.target.closest('[data-segment-type="road"][data-placeable="true"]');
+      if (!road) return;
+      reportRoad(road);
+    });
+
+    gridEl.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      const road = ev.target.closest('[data-segment-type="road"][data-placeable="true"]');
+      if (!road) return;
+      ev.preventDefault();
+      reportRoad(road);
+    });
+
+    rotateBtn.addEventListener("click", () => {
+      rotation = (rotation + 90) % 360;
+      rotateBtn.textContent = `Поворот: ${rotation}°`;
+      update();
+    });
+    setEl.addEventListener("change", update);
+    searchEl.addEventListener("input", update);
+    debugEl.addEventListener("change", update);
+    update();
+  </script>
+</body>
+</html>
