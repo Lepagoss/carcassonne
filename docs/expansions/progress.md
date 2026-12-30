@@ -130,3 +130,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + modern #6 Jousts/Crests: 16 complete sampled seeded matches and exact replays in completed shards, 140 nominations, 68 prizes, 69 reveals, 4 River board insertions. Targeted prize does not grow/herd shepherds; 576 additional candidate profiles, full CI configured. No training or production. Next Siege.
+
+
+- #9 + modern #7 Siege: 12 sampled complete seeded games/replays in completed shards, 296 defender investments, 143 victim decisions. 864 further candidate identities and full CI. Shepherd immune to siege attack and cannot trigger defender investment, targeted tested. Next #8. No training or production.

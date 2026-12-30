@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame,applyMove,getValidPlacements,getOfficialSheepOptions,applyOfficialSheepFollower,getOfficialSiegeDefenseOptions,applyOfficialSiegeDecision} from '../src/engine/index.js';
+import {beginSiegeDraw} from '../src/engine/siege-rules.js';
+const fresh=()=>createOfficialBaseGame({edition:'modern-2025',expansions:['sieges-defenders','sheep-shepherds'],experimentalSiege:true,experimentalSheep:true,seed:1});
+let s=fresh();s.currentTileId='B';const p=getValidPlacements(s)[0];s=applyMove(s,p);const o=getOfficialSheepOptions(s);assert.ok(o.shepherds.length);assert.equal(getOfficialSiegeDefenseOptions(s,{shepherd:o.shepherds[0]}).length,0);assert.throws(()=>applyOfficialSheepFollower(s,'p1',{shepherd:o.shepherds[0],siegeDefense:{post:'knight',slot:'farmers'}}));const m=o.meeples.find(q=>q.type==='field');assert.ok(getOfficialSiegeDefenseOptions(s,{meeple:m}).length);s=applyOfficialSheepFollower(s,'p1',{meeple:m,siegeDefense:{post:'knight',slot:'farmers'}});assert.ok(s.siege.posts.knight.farmers.includes('p1'));
+s=fresh();s.board['20,20']={x:20,y:20,tileId:'B',rotation:0,meeple:null};s.sheep.shepherds=[{id:'one',playerId:'p1',x:20,y:20,segmentId:'f1',tokens:[2],createdTurn:0}];s.players[0].shepherdLeft=0;s.sheep.bag.splice(s.sheep.bag.indexOf(2),1);s.siege.posts.knight.catapult=true;let next=beginSiegeDraw(s,['knight']);assert.equal(next.siege.pending,null);assert.deepEqual(next.sheep,s.sheep);
+console.log('Shepherd never invests or becomes siege victim; ordinary staged farmer may invest.');

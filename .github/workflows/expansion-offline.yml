@@ -104,6 +104,7 @@ jobs:
       - run: node tests/sheep-civic-interactions.test.mjs
       - run: node tests/sheep-count-interactions.test.mjs
       - run: node tests/sheep-joust-interactions.test.mjs
+      - run: node tests/sheep-siege-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -606,3 +607,18 @@ jobs:
         with:
           node-version: '24'
       - run: SH_JOUST=1 SH_START=${{ matrix.start }} SH_LIMIT=12 node tests/sheep-game.test.mjs
+
+  sheep-siege-matrix:
+    if: github.ref_name == 'expansions/sheep-siege-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 24, 48, 72, 96, 120, 144, 168, 192, 216, 240, 264, 288, 312, 336, 360, 384, 408, 432, 456, 480, 504, 528, 552, 576, 600, 624, 648, 672, 696, 720, 744, 768, 792, 816, 840]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: SH_SIEGE=1 SH_START=${{ matrix.start }} SH_LIMIT=24 node tests/sheep-game.test.mjs
