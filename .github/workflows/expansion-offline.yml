@@ -71,6 +71,8 @@ jobs:
       - run: node tests/siege-manifest.test.mjs
       - run: node tests/modern-siege-phase.test.mjs
       - run: SIEGE_LIMIT=4 node tests/modern-siege-game.test.mjs
+      - run: node tests/modern-siege-combined-phase.test.mjs
+      - run: SIEGE_LIMIT=4 node tests/modern-siege-combined-game.test.mjs
       - run: JC_LIMIT=4 node tests/modern-joust-civic-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
       - run: node tests/modern-joust-game.test.mjs
@@ -203,3 +205,17 @@ jobs:
         with:
           node-version: '24'
       - run: SIEGE_START=${{ matrix.start }} SIEGE_LIMIT=48 node tests/modern-siege-game.test.mjs
+  modern-siege-combined:
+    if: github.ref_name == 'expansions/modern-siege-combined-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0,48,96,144,192,240,288,336,384]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: SIEGE_START=${{ matrix.start }} SIEGE_LIMIT=48 node tests/modern-siege-combined-game.test.mjs

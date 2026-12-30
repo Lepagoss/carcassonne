@@ -28,6 +28,7 @@ export function joustRiverInsertionOptions(state,bendId,defs){
   const away=dirs[(3+rotation)%4];
   for(let turn=0;turn<4;turn++){
    const edges=getRotatedEdges(tile,turn);if(edges[oppositeDir(exit.direction)]!=='W'||edges[away]!=='W')continue;
+   if(state.river.siegeFirst&&tip.x===3&&tip.y===2&&away!=="E")continue;
    const bend={...bendPos,rotation:turn},future=getNeighbor(bend.x,bend.y,away);if(board[coordKey(future.x,future.y)]||others.some(p=>same(p,future)))continue;
    let valid=true;for(const d of dirs){const neighbor=getNeighbor(bend.x,bend.y,d),old=board[coordKey(neighbor.x,neighbor.y)];if(old&&getRotatedEdges(defs.get(old.tileId),old.rotation)[oppositeDir(d)]!==edges[d]){valid=false;break;}}
    if(valid)result.push({board:placement,bend,continuation:{x:bend.x,y:bend.y,direction:away},straightTip:{x:exit.x,y:exit.y,direction:exit.direction,...(state.river.double?{axis:tip.axis,lastBend:tip.lastBend}:{})},...(state.river.double?{originalTip:{x:tip.x,y:tip.y,direction:tip.direction}}:{})});

@@ -1,3 +1,4 @@
+import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
 import {MODERN_JOUSTS_LAND} from "../../data/tiles-jousts.js";
 // Two-tip river rules from the 2025 Dragon & Fairy pp. 1–2, base river rules.
 import {MODERN_RIVER} from "../../data/tiles-river.js";
@@ -11,7 +12,7 @@ import {tileDefinition,tileDefinitions} from "./tile-registry.js";
 import {shuffle,seededRandom} from "./deck.js";
 import {canPlaceFootprint,footprintCells,putFootprint} from "./multi-tile-placement.js";
 const dirs=["N","E","S","W"];
-export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts}){
+export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,siege}){
  const random=seed===undefined?Math.random:seededRandom("double-river:"+seed);
  // The ordinary lake is shuffled into the other cards, not fixed at the end.
  const middle=MODERN_RIVER.slice(1).map(t=>t.id);
@@ -20,9 +21,12 @@ export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts}){
  if(tower)middle.push(...MODERN_TOWERS_THIEVES.filter(t=>t.expansion==="river").map(t=>t.id));
  if(jousts)middle.push(...MODERN_JOUSTS_LAND.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
- const tips=[{x:0,y:0,direction:"S",axis:"S",lastBend:null},{x:1,y:0,direction:"N",axis:"N",lastBend:null}];
- return {board:putFootprint({},tileDefinitions(state),sourceFootprint,{x:0,y:0,rotation:0},{setup:true,cardKey:"double-source"}),
-  river:{double:true,tips,tip:tips[0],lastBend:null,deck:[DOUBLE_LAKE_A,...shuffle(middle,random)]}};
+ if(siege)middle.push(...MODERN_SIEGE_TILES.filter(t=>t.deckGroup==="river").map(t=>t.id));
+ // Replace the source attached to the north fortress port with the double
+ // physical source. The other source exit is a separate outward river tip.
+ const tips=siege?[{x:3,y:2,direction:"S",axis:"S",lastBend:null},{x:4,y:-1,direction:"N",axis:"N",lastBend:null}]:[{x:0,y:0,direction:"S",axis:"S",lastBend:null},{x:1,y:0,direction:"N",axis:"N",lastBend:null}];
+ return {board:putFootprint(siege?state.board:{},tileDefinitions(state),sourceFootprint,siege?{x:3,y:-1,rotation:0}:{x:0,y:0,rotation:0},{setup:!siege,cardKey:"double-source"}),
+  river:{double:true,tips,tip:tips[0],lastBend:null,...(siege?{siegeFirst:true}:{}),deck:[DOUBLE_LAKE_A,...shuffle(middle,random)]}};
 }
 function bendAllowed(tip,direction){
  if(direction===oppositeDir(tip.axis))return false;
@@ -63,6 +67,7 @@ export function doubleRiverStep(state,tileId,move){
  if(tileId==="MR12")return exits.length===0?updated(state.river.tips,tip,null):null;
  if(exits.length!==1)return null;
  const direction=exits[0],bend=bendAllowed(tip,direction);
+ if(state.river.siegeFirst&&!state.joust?.requiredBend&&tip.x===3&&tip.y===2&&bend&&direction!=="E")return null;
  if(bend===false)return null;
  const target=getNeighbor(x,y,direction);
  if(state.board[coordKey(target.x,target.y)])return null;

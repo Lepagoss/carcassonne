@@ -9,8 +9,8 @@ import {seededRandom} from '../src/engine/deck.js';
 import {canRecallAbbot} from '../src/engine/game.js';
 const profiles=enumerateModernSiegeCandidates();assert.equal(profiles.length,432);assert.equal(new Set(await Promise.all(profiles.map(profileDigest))).size,432);
 assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['sieges-defenders']}));
-assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['sieges-defenders','dragon-fairy','river'],experimentalSiege:true,experimentalDoubleRiver:true}));
-assert.throws(()=>offlineProfile({...profiles[0],expansions:['sieges-defenders','dragon-fairy','river'],experimentalDoubleRiver:true}));
+assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['sieges-defenders','jousts-crests'],experimentalSiege:true,experimentalJousts:true}));
+assert.throws(()=>offlineProfile({...profiles[0],expansions:['sieges-defenders','jousts-crests'],experimentalJousts:true}));
 function conserve(s){
  const defs=tileDefinitions(s),counts=new Map([...defs.values()].filter(t=>t.deckGroup!=='setup'&&!t.personal).map(t=>[t.id,t.count]));counts.set('D',counts.get('D')-1);
  for(const id of [...s.deck,...(s.towerDeck??[]),...(s.tower?.stolen?[s.tower.stolen.tileId]:[]),...(s.river?.deck??[]),...(s.hiddenRemoved??[]),...s.discardedTiles,...Object.values(s.board).map(c=>c.tileId),...(s.currentTileId?[s.currentTileId]:[])]){
