@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,enumerateFlyingTowerProfiles,enumerateFlyingCivicProfiles,enumerateFlyingCountProfiles,enumerateFlyingJoustProfiles,enumerateFlyingSiegeProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,enumerateFlyingTowerProfiles,enumerateFlyingCivicProfiles,enumerateFlyingCountProfiles,enumerateFlyingJoustProfiles,enumerateFlyingSiegeProfiles,enumerateFlyingBuildingProfiles,enumerateFlyingBuildingDraftProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
 import {createOfficialBaseGame,applyMove,getOfficialFlightOptions,previewOfficialPlacement,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getOfficialCountOptions,getOfficialJoustNominationOptions,getOfficialJoustRiverOptions,getOfficialSiegeDefenseOptions} from "../src/engine/game.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
 import {getValidPlacements} from "../src/engine/placements.js";
@@ -8,18 +8,24 @@ import {tileDefinitions} from "../src/engine/tile-registry.js";
 import {getValidSpecialSpots} from "../src/engine/traders.js";
 import {followersAt,specialsAt} from "../src/engine/pieces.js";
 import {seededRandom} from "../src/engine/deck.js";
+import {getOfficialBuildingOptions} from "../src/engine/building-stage.js";
 import {joustRevealOptions} from "../src/engine/joust-protocol.js";
 import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {flightLandingOptions,blockedFlightLandings} from "../src/engine/flying-rules.js";
 assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["flying-machines"]}));
-assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","castles-bridges"],experimentalFlying:true}));
-const profiles=process.env.FLY_SIEGE?enumerateFlyingSiegeProfiles():process.env.FLY_JOUST?enumerateFlyingJoustProfiles():process.env.FLY_COUNT?enumerateFlyingCountProfiles():process.env.FLY_CIVIC?enumerateFlyingCivicProfiles():process.env.FLY_TOWER?enumerateFlyingTowerProfiles():process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
-assert.equal(profiles.length,process.env.FLY_SIEGE?864:process.env.FLY_JOUST?576:process.env.FLY_COUNT?6336:process.env.FLY_CIVIC?576:process.env.FLY_TOWER?288:process.env.FLY_DRAGON?144:72);
+assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","sheep-shepherds"],experimentalFlying:true}));
+const profiles=process.env.FLY_DRAFT?enumerateFlyingBuildingDraftProfiles():process.env.FLY_BUILD?enumerateFlyingBuildingProfiles():process.env.FLY_SIEGE?enumerateFlyingSiegeProfiles():process.env.FLY_JOUST?enumerateFlyingJoustProfiles():process.env.FLY_COUNT?enumerateFlyingCountProfiles():process.env.FLY_CIVIC?enumerateFlyingCivicProfiles():process.env.FLY_TOWER?enumerateFlyingTowerProfiles():process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
+assert.equal(profiles.length,process.env.FLY_DRAFT?576:process.env.FLY_BUILD?1152:process.env.FLY_SIEGE?864:process.env.FLY_JOUST?576:process.env.FLY_COUNT?6336:process.env.FLY_CIVIC?576:process.env.FLY_TOWER?288:process.env.FLY_DRAGON?144:72);
 const selected=profiles.slice(Number(process.env.FLY_START??0),Number(process.env.FLY_START??0)+Number(process.env.FLY_LIMIT??profiles.length));
 const keys=new Set();
 for(const p of (process.env.FLY_PROFILE_ONLY?profiles:selected)){const key=await profileDigest(p);assert.ok(!keys.has(key));keys.add(key);}
 if(process.env.FLY_PROFILE_ONLY){assert.equal(keys.size,profiles.length);console.log(JSON.stringify({profileIdentities:keys.size}));process.exit(0);}
-let games=0,steps=0,rolls=0,landings=0,misses=0,big=0,occupied=0,pigChoices=0,specials=0,bonusTurns=0,dragonSteps=0,fairies=0,portals=0,floorActions=0,watchmen=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0,nominations=0,joustReveals=0,joustPrizes=0,riverInsertions=0,siegeInvestments=0,siegeVictims=0;
+function optionalBuilding(o,f,rand,choose){
+ if(o?.castles?.length&&rand()<.55){const c=choose(o.castles);f.building={kind:"castle",target:c.cells[0]};return true;}
+ if(o?.barns?.length&&rand()<.55){const b=choose(o.barns),m=choose(b.farmers);f.building={kind:"barn",vertex:{x:b.x,y:b.y},farmer:{x:m.x,y:m.y,segmentId:m.segmentId,...(m.uid?{uid:m.uid}:{})}};return true;}
+ return false;
+}
+let games=0,steps=0,rolls=0,landings=0,misses=0,big=0,occupied=0,pigChoices=0,specials=0,bonusTurns=0,dragonSteps=0,fairies=0,portals=0,floorActions=0,watchmen=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0,nominations=0,joustReveals=0,joustPrizes=0,riverInsertions=0,siegeInvestments=0,siegeVictims=0,bridges=0,builtCastles=0,builtBarns=0,maidens=0,bazaars=0;
 for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(process.env.FLY_START??0)+Number(process.env.FLY_LIMIT??profiles.length))){
  assert.equal(offlineProfile(profile).trainingEligible,false);
  const seed="flying:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
@@ -29,7 +35,7 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   assert.ok(++steps<600000);
   const defs=tileDefinitions(s);
   for(const player of s.players){
-   const onBoard=[...Object.values(s.board).flatMap(followersAt),...Object.values(s.count?.districts??{}).flat(),...(s.count?.pending?.released??[])].filter(m=>m.playerId===player.id);
+   const onBoard=[...Object.values(s.board).flatMap(followersAt),...Object.values(s.count?.districts??{}).flat(),...(s.buildings?.castles??[]).map(c=>c.figure).filter(Boolean),...(s.count?.pending?.released??[])].filter(m=>m.playerId===player.id);
    for(const [piece,key,count] of [["normal","meeplesLeft",s.siege?9:7],["big","bigLeft",1],["abbot","abbotLeft",1]]){
     if(player[key]===undefined)continue;
     const reserve=s.flying.pending?.actorId===player.id&&s.flying.pending.piece===piece?1:0;
@@ -39,6 +45,8 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   if(s.ruleset.expansions.includes("traders-builders"))for(const p of s.players){const pieces=Object.values(s.board).flatMap(specialsAt).filter(m=>m.playerId===p.id);assert.equal(p.pigLeft+pieces.filter(m=>m.type==="pig").length,1);assert.equal(p.builderLeft+pieces.filter(m=>m.type==="builder").length+(s.pendingBuilder&&s.players[s.currentPlayerIndex].id===p.id?1:0)+(s.joust?.returnBuilderTo===p.id?1:0),1);}
   const obs=publicOfficialState(session,actor);
   assert.ok(!Object.hasOwn(obs.flying,"seed"));assert.ok(!Object.hasOwn(obs.flying,"nextUid"));
+  if(s.buildings?.pending){const q=s.buildings.pending;const action={castleAction:q.kind==="classic-castle"?{build:true}:{featureKey:choose(q.options).key}};if(action.castleAction.build)builtCastles++;session=submitOfficialMove(session,obs.decisionActorId,action);continue;}
+  if(s.bazaar?.pending){const q=s.bazaar.pending;const action={bazaarAction:q.kind==="draft"?{cardId:choose(q.options).cardId}:q.kind==="choose"?{cardId:choose(q.options).cardId,bid:Math.floor(rand()*3)}:q.kind==="bid"?{bid:rand()<.4?q.bid+1:null}:{buy:rand()<.5}};session=submitOfficialMove(session,obs.decisionActorId,action);bazaars++;continue;}
   if(s.siege?.pending){const q=s.siege.pending;const action={siegeAction:q.kind==="choose-post"?{post:choose(q.options)}:{victim:choose(q.options)}};if(q.kind!=="choose-post")siegeVictims++;session=submitOfficialMove(session,obs.decisionActorId,action);continue;}
   if(s.joust?.riverPending){const o=getOfficialJoustRiverOptions(s,obs.decisionActorId),choice=choose(o.options),opts=choice.nominationOptions??[],nom=opts.length?choose(opts):null;session=submitOfficialMove(session,obs.decisionActorId,{joustRiverInsertion:{choice,nomination:nom?{...nom,emblem:choose(nom.emblems)}:null}});riverInsertions++;if(nom)nominations++;continue;}
   if(s.joust?.pending){const o=joustRevealOptions(s,obs.decisionActorId);session=submitOfficialMove(session,obs.decisionActorId,{joustReveal:choose(o.options)});joustReveals++;continue;}
@@ -58,12 +66,14 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
    else if(q.kind==="transfer"){action={civicTransfer:rand()<.8?choose(q.options):null};civicTransfers++;}
    else if(q.kind==="follower"){
     const o=getOfficialCivicOptions(s),f={};
-    if(o.flying?.length){f.fly=o.flying.includes("big")&&(!o.flying.includes("normal")||rand()<.5)?"big":"normal";rolls++;if(f.fly==="big")big++;assert.deepEqual(getOfficialFlightOptions(s),o.flying);}
+    if(o.flying?.length){if(optionalBuilding(o.buildings,f,rand,choose)){if(f.building.kind==="castle")builtCastles++;else builtBarns++;}f.fly=o.flying.includes("big")&&(!o.flying.includes("normal")||rand()<.5)?"big":"normal";rolls++;if(f.fly==="big")big++;assert.deepEqual(getOfficialFlightOptions(s),o.flying);}
+    else if(optionalBuilding(o.buildings,f,rand,choose)){if(f.building.kind==="castle"){builtCastles++;if(!o.buildings.castles.find(c=>c.cells.some(q=>q.x===f.building.target.x&&q.y===f.building.target.y&&q.segmentId===f.building.target.segmentId))?.figure&&s.players[s.currentPlayerIndex].meeplesLeft>0&&rand()<.4){f.maiden="place";maidens++;}}else builtBarns++;}
+    else if(o.buildings?.redeemMaidens?.length&&rand()<.3){f.maiden={redeemCastleId:choose(o.buildings.redeemMaidens)};maidens++;}
     else if(o.tower?.watchmen?.length&&rand()<.35){f.towerAction={kind:"watch",...choose(o.tower.watchmen)};watchmen++;}
     else if(o.fantasy?.portal?.length&&rand()<.5){f.portalMeeple=choose(o.fantasy.portal);portals++;}
     else if(o.meeples.length&&rand()<.8)f.meeple=choose(o.meeples);
     else if(o.recallAbbot&&rand()<.4)f.recallAbbot=true;
-    const sp=getOfficialCivicOptions(s,f).specials;if(f.fly)assert.deepEqual(sp,[]);if(sp.length&&rand()<.8){f.special=choose(sp);specials++;}
+    const sp=f.maiden?[]:getOfficialCivicOptions(s,f).specials;if(f.fly)assert.deepEqual(sp,[]);if(sp.length&&rand()<.8){f.special=choose(sp);specials++;}
     if(s.siege){const def=getOfficialSiegeDefenseOptions(s,f);if(f.fly)assert.deepEqual(def,[]);if(def.length&&rand()<.8){f.siegeDefense=choose(def);siegeInvestments++;}}action={civicFollower:f};
    }else throw new Error("Unknown Civic decision");
    const next=submitOfficialMove(session,obs.decisionActorId,action);if(action.civicFollower?.fly&&!next.state.flying.pending)misses++;session=next;continue;
@@ -106,7 +116,7 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
     if(options.length){
      const ranked=placements.map(a=>{const b={...s.board,[a.x+","+a.y]:{...a,tileId:t.id,meeple:null}};return [a,[1,2,3].reduce((n,d)=>n+flightLandingOptions(b,a,d,defs,blockedFlightLandings(s)).spots.length,0)]}).sort((a,b)=>b[1]-a[1]);
      pick=ranked[0][0];const piece=options.includes("big")&&(!options.includes("normal")||rand()<.5)?"big":"normal";
-     move={...pick,fly:piece};rolls++;if(piece==="big")big++;
+     move={...pick,fly:piece};if(s.buildings&&!pick.bridge&&optionalBuilding(getOfficialBuildingOptions(s,pick),move,rand,choose)){if(move.building.kind==="castle")builtCastles++;else builtBarns++;}rolls++;if(piece==="big")big++;
      assert.throws(()=>previewOfficialPlacement(s,move));assert.throws(()=>applyMove(s,{...move,fly:"abbot"}));
      assert.throws(()=>applyMove(s,{...move,flightLanding:{}}));
      assert.throws(()=>applyMove(s,{...move,recallAbbot:true}));assert.deepEqual(getValidSpecialSpots(s,move),[]);
@@ -114,16 +124,18 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
    }
    if(!move){
     const f=s.fantasy?getClassicFantasyOptions(s,pick):{},t=s.tower?getOfficialTowerOptions(s,pick):{},c=s.civic?getOfficialCivicOptions(s,pick):{};
-    if(c.barns?.length&&rand()<.4){move={...pick,barn:choose(c.barns)};classicBarns++;}
+    if(s.buildings&&!pick.bridge&&optionalBuilding(getOfficialBuildingOptions(s,pick),pick,rand,choose)){move={...pick};if(move.building.kind==="castle"){builtCastles++;if(!getOfficialBuildingOptions(s,pick).castles.find(c=>c.cells.some(q=>q.x===move.building.target.x&&q.y===move.building.target.y&&q.segmentId===move.building.target.segmentId))?.figure&&p.meeplesLeft>0&&rand()<.4){move.maiden="place";maidens++;}}else builtBarns++;}
+    else if(c.barns?.length&&rand()<.4){move={...pick,barn:choose(c.barns)};classicBarns++;}
     else if(t.floors?.length&&rand()<.35){const q=choose(t.floors),capture=q.captures?.find(m=>m.uid?.startsWith("flight-"))??(q.captures?.length&&rand()<.8?choose(q.captures):null);move={...pick,towerAction:{kind:"floor",x:q.x,y:q.y,...(capture?{capture}:{})}};floorActions++;if(capture)captures++;}
     else if(t.watchmen?.length&&rand()<.35){move={...pick,towerAction:{kind:"watch",...choose(t.watchmen)}};watchmen++;}
     else if(f.portal?.length&&rand()<.6){move={...pick,portalMeeple:choose(f.portal)};portals++;}
     else if(f.princess?.length&&rand()<.5)move={...pick,princessRemoval:choose(f.princess)};
     else if(f.fairy?.length&&rand()<.25)move={...pick,fairyTarget:choose(f.fairy)};
     else{const spots=getValidMeepleSpots(s,pick);move={...pick,meeple:spots.length&&rand()<.85?choose(spots):null};}
-    const sp=getValidSpecialSpots(s,move);if(sp.length&&rand()<.8){move.special=choose(sp);specials++;}
+    const sp=move.maiden?[]:getValidSpecialSpots(s,move);if(sp.length&&rand()<.8){move.special=choose(sp);specials++;}
    }
   }
+  if(move.bridge)bridges++;
   if(s.joust&&!s.flying.pending){const nom=getOfficialJoustNominationOptions(s,{x:move.x,y:move.y,rotation:move.rotation,...(move.flip!==undefined?{flip:move.flip}:{})},actor);if(nom.length&&rand()<.8){const q=choose(nom);move={...move,joustNomination:{...q,emblem:choose(q.emblems)}};nominations++;}}
   if(s.siege&&!s.flying.pending){const def=getOfficialSiegeDefenseOptions(s,move);if(move.fly)assert.deepEqual(def,[]);if(def.length&&rand()<.8){move.siegeDefense=choose(def);siegeInvestments++;}}
   const next=submitOfficialMove(session,actor,move);
@@ -132,10 +144,10 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   session=next;
  }
  const final=session.state;assert.equal(final.flying.pending,null);
- for(const p of final.players){const on=[...Object.values(final.board).flatMap(followersAt),...Object.values(final.count?.districts??{}).flat()].filter(m=>m.playerId===p.id);const pr=(final.tower?.prisoners??[]).filter(q=>q.ownerId===p.id);assert.equal(p.meeplesLeft+on.filter(m=>!m.piece).length+pr.filter(q=>q.piece==="normal").length+Object.values(final.siege?.posts??{}).flatMap(q=>[...q.row,...q.farmers]).filter(id=>id===p.id).length,final.siege?9:7);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+on.filter(m=>m.piece==="big").length+pr.filter(q=>q.piece==="big").length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+on.filter(m=>m.piece==="abbot").length+pr.filter(q=>q.piece==="abbot").length,1);}
+ for(const p of final.players){const on=[...Object.values(final.board).flatMap(followersAt),...Object.values(final.count?.districts??{}).flat(),...(final.buildings?.castles??[]).map(c=>c.figure).filter(Boolean)].filter(m=>m.playerId===p.id);const pr=(final.tower?.prisoners??[]).filter(q=>q.ownerId===p.id);assert.equal(p.meeplesLeft+on.filter(m=>!m.piece).length+pr.filter(q=>q.piece==="normal").length+Object.values(final.siege?.posts??{}).flatMap(q=>[...q.row,...q.farmers]).filter(id=>id===p.id).length,final.siege?9:7);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+on.filter(m=>m.piece==="big").length+pr.filter(q=>q.piece==="big").length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+on.filter(m=>m.piece==="abbot").length+pr.filter(q=>q.piece==="abbot").length,1);}
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,final);
  assert.equal(Object.values(final.board).filter(t=>tileDefinitions(final).get(t.tileId)?.flightDirection).length+final.discardedTiles.filter(t=>tileDefinitions(final).get(t)?.flightDirection).length+(final.hiddenRemoved??[]).filter(t=>tileDefinitions(final).get(t)?.flightDirection).length,8);
  games++;console.log("passed",profile.edition,profile.playerCount,profile.expansions.join("+"));
 }
 assert.equal(rolls,landings+misses);
-console.log(JSON.stringify({games,steps,rolls,landings,misses,big,occupied,pigChoices,specials,bonusTurns,dragonSteps,fairies,portals,floorActions,watchmen,ransoms,captures,personal,civicEnclosures,civicTransfers,classicBarns,countEntries,countReleases,marketReleases,nominations,joustReveals,joustPrizes,riverInsertions,siegeInvestments,siegeVictims}));
+console.log(JSON.stringify({games,steps,rolls,landings,misses,big,occupied,pigChoices,specials,bonusTurns,dragonSteps,fairies,portals,floorActions,watchmen,ransoms,captures,personal,civicEnclosures,civicTransfers,classicBarns,countEntries,countReleases,marketReleases,nominations,joustReveals,joustPrizes,riverInsertions,siegeInvestments,siegeVictims,bridges,builtCastles,builtBarns,maidens,bazaars}));

@@ -191,3 +191,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #1 + modern #6 Jousts: 576 candidate profiles, targeted actual tournament chart threshold includes all eight additional land cards; prize placement rejects flight. Representative complete games/replays cover River insertion, dragon, towers and civic staged placement. Full matrix configured, no production or training.
 
 - Mini #1 + 2025 Siege: 20/20 representative full sessions/replays, including Joust/River and complex six-player profiles. Actual nine ordinary followers, fortress landing prohibition, and provisional exclusive defender/flight choice verified. 864 additional candidate profiles, full CI configured. No production or training.
+
+- Mini #1 + Buildings/Bridges/Bazaars: 28/28 standard +4/4 draft representative full games/replays, 7526 decisions, 105 flights, 248 bridges, 34 castles. Targeted actual bridge/flight in both editions and maiden exclusion pass. 1152 standard +576 draft candidate profiles, full CI configured. No production or training. Sheep next.
