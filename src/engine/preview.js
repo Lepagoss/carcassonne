@@ -55,6 +55,7 @@ export function previewMove(state, move) {
     events: next.lastEvents.filter(e => e.type !== "tile_returned_to_deck" && e.type!=="tile_discarded"),
     winnerIds: next.winnerIds,
     finalBreakdown: next.finalBreakdown,
+    ...(state.buildings?{buildings:next.buildings}:{}),
     ...(state.civic?{civic:next.civic}:{}),
     ...(["cultists","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{shrineChallenges:currentShrineChallenges(next)}:{}),
     ...(state.count?{count:next.count}:{}),

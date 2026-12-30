@@ -17,49 +17,10 @@ export function initBuildings(s){
 }
 const canBuild=(s,kind,id=actor(s))=>!!s.buildings&&(classic(s)?(player(s,id)?.[kind+'sLeft']??0)>0:id===actor(s)&&s.buildings.lastBuildTurn!==s.turnNumber&&(s.buildings[kind+'sLeft']??0)>0);
 function charge(s,kind,id=actor(s)){if(!canBuild(s,kind,id))fail();if(classic(s))player(s,id)[kind+'sLeft']--;else{s.buildings[kind+'sLeft']--;s.buildings.lastBuildTurn=s.turnNumber;}}
-const endDirs=axis=>axis==='NS'?['N','S']:axis==='EW'?['E','W']:null;
-// Overlay road is separate from original fields and roads. Local (unrotated)
-// axis is part of an alias; physical inventory remains the underlying card.
-export function bridgeVariant(tile,axis){
- const ends=endDirs(axis);if(!tile||!ends||tile.bridgeAxis||tile.deckGroup==='setup'||tile.personal||ends.some(d=>tile.edges[d]!=='F'))fail();
- const edges={...tile.edges,...Object.fromEntries(ends.map(d=>[d,'R']))};
- return {...tile,id:tile.id+'~bridge-'+axis,aliasOf:tile.aliasOf??tile.id,count:0,isStart:false,deckGroup:'overlay',bridgeAxis:axis,edges,
-   roads:[...tile.roads,{id:'bridge',edges:ends,ends:[],bridge:true}]};
-}
-export function bridgeVariantsFor(tiles){return tiles.flatMap(t=>['NS','EW'].filter(a=>!t.bridgeAxis&&t.deckGroup!=='setup'&&!t.personal&&endDirs(a).every(d=>t.edges[d]==='F')).map(a=>bridgeVariant(t,a)));}
 const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
-export function bridgePlacementOptions(s,placement,defs=tileDefinitions(s)){
- if(!canBuild(s,'bridge')||!placement||!Number.isInteger(placement.rotation)||placement.rotation<0||placement.rotation>3||at(s,placement))return [];
- const initial=defs.get(s.currentTileId);if(!initial||initial.deckGroup==='setup'||initial.personal)return [];
- const board={...s.board,[coordKey(placement.x,placement.y)]:{...placement,tileId:initial.id}};
- if(!Object.values(s.board).some(c=>adjacent(c,placement)))return [];
- const candidates=classic(s)?Object.values(board).filter(c=>c.x===placement.x&&c.y===placement.y||adjacent(c,placement)):[board[coordKey(placement.x,placement.y)]];
- const result=[];
- for(const cell of candidates){const original=defs.get(cell.tileId);if(!original||original.bridgeAxis||original.deckGroup==='setup'||original.personal)continue;
-  for(const axis of ['NS','EW']){
-   if(!endDirs(axis).every(d=>original.edges[d]==='F'))continue;
-   const overlay=bridgeVariant(original,axis),world=endDirs(axis).map(d=>rotateDir(d,cell.rotation));
-   // In modern edition a bridge is mandatory precisely when joining an open
-   // road at an otherwise field edge, and bridges cannot meet end to end.
-   let continued=false,bridgeTouch=false,valid=true;
-   for(const d of world){const n=getNeighbor(cell.x,cell.y,d),nb=board[coordKey(n.x,n.y)];if(!nb)continue;const nd=defs.get(nb.tileId),edges=getRotatedEdges(nd,nb.rotation);if(edges[oppositeDir(d)]==='R')continued=true;
-    if(nd.bridgeAxis&&endDirs(nd.bridgeAxis).map(e=>rotateDir(e,nb.rotation)).includes(oppositeDir(d)))bridgeTouch=true;
-   }
-   if(!classic(s)&&(!continued||bridgeTouch))continue;
-   const affected=[board[coordKey(placement.x,placement.y)],cell];
-   for(const c of affected){const dfn=c.x===cell.x&&c.y===cell.y?overlay:defs.get(c.tileId),edges=getRotatedEdges(dfn,c.rotation);
-    for(const dir of dirs){const n=getNeighbor(c.x,c.y,dir),nb=board[coordKey(n.x,n.y)];if(!nb)continue;const d2=nb.x===cell.x&&nb.y===cell.y?overlay:defs.get(nb.tileId),e2=getRotatedEdges(d2,nb.rotation);if(edges[dir]!==e2[oppositeDir(dir)])valid=false;}
-   }
-   if(valid)result.push({x:cell.x,y:cell.y,axis,variantId:overlay.id});
-  }
- }
- return result;
-}
-export function bridgeRoadPoints(feature,board,defs,complete,modern){
- const regular=new Set(),bridges=new Set();
- for(const p of feature.segments){const cell=board[coordKey(p.x,p.y)],t=defs.get(cell.tileId),part=t.roads.find(r=>r.id===p.segmentId),k=coordKey(p.x,p.y);if(part?.bridge)bridges.add(k);else regular.add(k);}
- return modern?regular.size+bridges.size*(complete?3:1):new Set([...regular,...bridges]).size;
-}
+export {bridgeVariant,bridgeVariantsFor,bridgeRoadPoints} from './bridge-overlay.js';
+import {bridgePlacementOptions as bridgeOptions} from './bridge-overlay.js';
+export function bridgePlacementOptions(s,p,defs=tileDefinitions(s)){return bridgeOptions(s,p,defs);}
 function cityCandidates(s,placed,defs=tileDefinitions(s)){
  if(classic(s)?!s.players.some(p=>canBuild(s,'castle',p.id)):!canBuild(s,'castle'))return [];
  const index=buildFeatures(s.board,defs),seen=new Set(),out=[];

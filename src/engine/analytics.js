@@ -3,13 +3,13 @@ import { tileDefinitions } from "./tile-registry.js";
 import { inspectFeatures, getScores } from "./scoring.js";
 
 export function getRemainingTiles(state) {
-  const counts = Object.fromEntries([...tileDefinitions(state).values()].map(t => [t.id, t.count]));
+  const counts = Object.fromEntries([...tileDefinitions(state).values()].filter(t=>t.deckGroup!=="overlay").map(t => [t.id, t.count]));
   if(state.civic)for(const t of tileDefinitions(state).values())if(t.personal)counts[t.id]=state.players.length;
   if(state.river||state.ruleset?.start==="count-city"||state.joust||state.siege)counts.D--;
   for(const id of state.discardedTiles??[])counts[id]--;
   if(state.tower?.stolen)counts[state.tower.stolen.tileId]--;
   for (const tile of Object.values(state.board)) if(!tile.setup||tileDefinitions(state).get(tile.tileId)?.deckGroup!=="setup")counts[tileDefinitions(state).get(tile.tileId)?.aliasOf??tile.tileId]--;
-  if (state.currentTileId) {counts[state.currentTileId]--;if(state.currentTileId===DOUBLE_LAKE_A)counts[DOUBLE_LAKE_B]--;}
+  if (state.currentTileId) {counts[tileDefinitions(state).get(state.currentTileId)?.aliasOf??state.currentTileId]--;if(state.currentTileId===DOUBLE_LAKE_A)counts[DOUBLE_LAKE_B]--;}
   return counts;
 }
 

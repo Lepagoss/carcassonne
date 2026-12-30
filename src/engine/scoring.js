@@ -1,3 +1,4 @@
+import {bridgeRoadPoints} from "./bridge-overlay.js";
 import {statueBonus} from "./joust-rules.js";
 // @ts-check
 import { tileDefinitions } from "./tile-registry.js";
@@ -22,7 +23,7 @@ function* objects(board, { features }, tiles, abbot, classic) {
     const complete = type !== "field" && openEdges === 0;
     let points = 0;
     let shields = 0;
-    let hasInn=false,hasCathedral=false;
+    let hasInn=false,hasCathedral=false,hasBridge=false;
     if (type === "field") {
       for (const city of cities) if (features.get(city)?.openEdges === 0) points += 3;
     } else {
@@ -36,9 +37,9 @@ function* objects(board, { features }, tiles, abbot, classic) {
           shields+=city?.shieldCount??(city?.shield?1:0);
           if(city?.cathedral)hasCathedral=true;
         }
-        if(type==="road"&&tile?.roads.some(r=>r.id===segmentId&&r.inn))hasInn=true;
+        if(type==="road"){const road=tile?.roads.find(r=>r.id===segmentId);if(road?.inn)hasInn=true;if(road?.bridge)hasBridge=true;}
       }
-      points += cells.size + shields;
+      points += (type==="road"&&!classic&&hasBridge?bridgeRoadPoints({segments},board,tiles,complete,true):cells.size) + shields;
       if(complete && type==="city")points*=hasCathedral?3:2;
       if(complete && type==="road" && hasInn)points*=2;
       if(!complete && classic && (hasInn||hasCathedral))points=0;

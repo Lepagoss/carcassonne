@@ -1,3 +1,5 @@
+import {initBuildings} from "./buildings-rules.js";
+import {prepareBridgeMove} from "./bridge-overlay.js";
 import {siegeFortressCells,FORTRESS_SOURCE,FORTRESS_LAKE,FORTRESS_RIVER_TIP} from "../../data/siege-setup-graph.js";
 import {initSiegeState,beginSiegeDraw,chooseSiegePost,removeSiegeVictim,defensePostOptions,investDefender,resolveCounterAttack,finalSiegeScoring} from "./siege-rules.js";
 import {joustRiverInsertionOptions,stageJoustRiverInsertion} from "./joust-river-placement.js";
@@ -252,10 +254,11 @@ export function createGame(options = {}) {
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
+  if(experimentalBridgeOnly&&(ruleset.start!=="standard"||ruleset.expansions.some(x=>!["abbot","traders-builders"].includes(x))))throw new RangeError("Bridge-only sandbox supports base, Abbot and Traders only");
   if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")&&!ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
-  return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
+  return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,experimentalBridgeOnly}, ruleset);
 }
 
 /** @param {{players?:PlayerInput[],seed?:string|number,shuffleFn?:(items:string[])=>string[]}} options
@@ -274,6 +277,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
   if (ruleset) {
     state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start,...(ruleset.start==="count-city"?{classicCountFlags:ruleset.classicCountFlags}:{}),...(ruleset.classicSixMode?{classicSixMode:ruleset.classicSixMode}:{}), unplaceableTile:"discard" };
     state.discardedTiles = [];
+    if(options.experimentalBridgeOnly){Object.assign(state,initBuildings(state));state.buildings.experimentalBridgeOnly=true;}
     if(ruleset.start==="count-city")state.board=classicCountBoard({flags:ruleset.classicCountFlags});
     if(["king-robber","king-robber-cultists"].includes(ruleset.classicSixMode)||ruleset.start==="count-city"&&ruleset.classicCountFlags)Object.assign(state,initCountState(state,{cityEnabled:ruleset.start==="count-city"&&ruleset.classicCountFlags}));
     if(ruleset.expansions.some(id=>id==="princess-dragon"||id==="dragon-fairy")){
@@ -288,7 +292,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
       Object.assign(state,initTowerState(state,{towerDeck,experimentalSupply:options.experimentalTowerSupply===true}));
     }
     if(ruleset.expansions.includes("sieges-defenders")){Object.assign(state,initSiegeState(state));state.board=siegeFortressCells();if(!(ruleset.start==="river-i"&&ruleset.expansions.includes("dragon-fairy")))state.board[coordKey(FORTRESS_SOURCE.x,FORTRESS_SOURCE.y)]={...FORTRESS_SOURCE};if(ruleset.start!=="river-i")state.board[coordKey(FORTRESS_LAKE.x,FORTRESS_LAKE.y)]={...FORTRESS_LAKE};}
-    state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"),options);
+    state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"&&t.deckGroup!=="overlay"),options);
     if(state.fantasy&&!isClassic(state)){
       const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
     }
@@ -313,7 +317,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
 }
 
 /** @param {State} state @param {import("./types.js").Move} move */
-export function applyMove(state, move) { if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,true);return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,true); }
+export function applyMove(state, move) { if(move&&Object.hasOwn(move,"bridge")&&!state.buildings?.experimentalBridgeOnly)throw new EngineError("INVALID_BUILDING_ACTION");if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,true);return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,true); }
 
 // An abbot about to complete its feature must be scored normally in 3.1.
 export function canRecallAbbot(state,move){
@@ -333,6 +337,7 @@ export function canRecallAbbot(state,move){
 // Speculative move: no future draw, no final-scoring claim based on hidden cards.
 export function previewOfficialPlacement(state,move){
   if(state.version!==2)throw new RangeError("Official preview expects v2");
+  if(move&&Object.hasOwn(move,"bridge")&&!state.buildings?.experimentalBridgeOnly)throw new EngineError("INVALID_BUILDING_ACTION");
   if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");
   if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");
   if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,false);
@@ -398,6 +403,11 @@ export function applyOfficialCivicEnclosure(state,id,selection){
 }
 
 function resolveMove(state, move, advance) {
+  let bridgeRecord=null;
+  if(move&&Object.hasOwn(move,"bridge")){
+    const prepared=prepareBridgeMove(state,move,tileDefinitions(state));
+    state=prepared.state;move=prepared.move;bridgeRecord=prepared.record;
+  }
   if(state.siege?.pending)throw new EngineError("SIEGE_DECISION_REQUIRED");
   if(state.tower?.pending||state.pendingRansom)throw new EngineError("TOWER_DECISION_REQUIRED");
   if(state.fantasy?.pending||state.pendingFairy)throw new EngineError("DRAGON_DECISION_REQUIRED");
@@ -438,6 +448,7 @@ function resolveMove(state, move, advance) {
   }else next.board[coordKey(x, y)] = { ...placement, meeple: assignedMeeple };
   next.lastMove = { ...placement, playerId, meeple,...(double?{flip:move.flip}:{}) };
   next.lastEvents = [{ type:"tile_placed",playerId,...placement,...(double?{cardKey:"double-lake",flip:move.flip}:{}) }];
+  if(bridgeRecord){next.lastMove.bridge=structuredClone(bridgeRecord);next.lastEvents.push({type:"bridge_built",...bridgeRecord});}
   if(double){
     const lake=Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B);
     next.lastMove.footprint=[{x,y,tileId:placement.tileId,rotation},{x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation}];

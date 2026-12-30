@@ -27,7 +27,7 @@ export function seededRandom(seed) {
 export function createDeck(options = {}) { return createLandDeck(BASE_TILES,options); }
 
 export function createLandDeck(tiles,{ seed, shuffleFn } = {}) {
-  const deck = tiles.flatMap(tile =>
+  const deck = tiles.filter(tile=>tile.deckGroup!=="overlay").flatMap(tile =>
     Array(tile.count - (tile.isStart ? 1 : 0)).fill(tile.id)
   );
   if (shuffleFn) {

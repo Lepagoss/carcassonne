@@ -1,3 +1,4 @@
+import {prepareBridgeMove} from "./bridge-overlay.js";
 import { DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP } from "../../data/tiles-dragon-river.js";
 import { putDoubleLake } from "./double-river.js";
 import {civicPlacementOptions,barnsIn} from "./civic-rules.js";
@@ -46,6 +47,7 @@ function candidates(state, move) {
 
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 export function getValidMeepleSpots(state, move) {
+  if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getValidMeepleSpots(prepared.state,prepared.move);}
   validatePlacement(state, move);
   const p=state.players[state.currentPlayerIndex];
   return candidates(state, move).free.filter(s=>p[followerSupplyKey(s.piece)]>0);
@@ -53,6 +55,7 @@ export function getValidMeepleSpots(state, move) {
 
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 export function validateMove(state, move) {
+  if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return validateMove(prepared.state,prepared.move);}
   validatePlacement(state, move);
   const choice = move.meeple;
   if (choice == null) return null;
@@ -68,6 +71,7 @@ export function validateMove(state, move) {
 
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 export function getMeepleRestrictions(state, move) {
+  if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getMeepleRestrictions(prepared.state,prepared.move);}
   validatePlacement(state, move);
   const { spots, free } = candidates(state, move);
   const p=state.players[state.currentPlayerIndex];

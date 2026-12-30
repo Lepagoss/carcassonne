@@ -1,3 +1,4 @@
+import {bridgeActionsEnabled,bridgePlacementOptions,prepareBridgeMove} from "./bridge-overlay.js";
 import {validShrineAdjacency} from "./count-rules.js";
 // @ts-check
 
@@ -55,6 +56,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
   }
 
   const placements = [];
+  const bridges=bridgeActionsEnabled(state);
   for (const { x, y } of cells.values()) {
     const required = constraints(state.board, x, y, definitions);
     if(!validShrineAdjacency(state,{x,y},definitions.get(tileId),definitions))continue;
@@ -62,6 +64,9 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
       if (directions.every(dir => !required[dir] || required[dir]==="*" || required[dir] === edges[rotation][dir]) &&
           (!state.river?.tip || riverStep(state,tileId,{x,y,rotation}))) {
         placements.push({ x, y, rotation });
+      }
+      if(bridges)for(const opt of bridgePlacementOptions(state,{x,y,rotation},definitions,tileId)){
+        placements.push({x,y,rotation,bridge:{x:opt.x,y:opt.y,axis:opt.axis}});
       }
     }
   }
@@ -73,6 +78,10 @@ export function validatePlacement(state, placement) {
   if(state.siege?.pending||state.joust?.riverPending||state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending)throw new EngineError("DECISION_REQUIRED");
   if (state.phase !== "playing") throw new EngineError(ERROR_CODES.GAME_FINISHED);
   if (placement == null) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
+  if(Object.hasOwn(placement,"bridge")){
+    const prepared=prepareBridgeMove(state,placement,tileDefinitions(state));
+    return validatePlacement(prepared.state,prepared.move);
+  }
   const { x, y, rotation, tileId = state.currentTileId } = placement;
   if (tileId !== state.currentTileId) throw new EngineError(ERROR_CODES.INVALID_TILE);
   if(tileId===DOUBLE_LAKE_A&&state.river?.double){
