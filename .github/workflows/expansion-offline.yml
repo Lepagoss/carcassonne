@@ -48,6 +48,19 @@ jobs:
       - run: node tests/modern-civic-phase.test.mjs
       - run: node tests/expansion-six-primitives.test.mjs
       - run: node tests/expansion-six-manifest.test.mjs
+  classic-king-robber:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 72, 144, 216, 288, 360, 432, 504]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: KING_START=${{ matrix.start }} KING_LIMIT=72 node tests/classic-king-robber-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

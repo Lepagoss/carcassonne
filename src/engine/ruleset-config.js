@@ -37,7 +37,7 @@ export function expansionCatalog(edition){
 }
 export function normalizeRuleset(input){
   if(!input||typeof input!=="object")throw new TypeError("Required ruleset");
-  const {edition,playerCount,expansions=[],classicStart="standard"}=input;
+  const {edition,playerCount,expansions=[],classicStart="standard",classicSixMode=null}=input;
   const catalog=expansionCatalog(edition), ids=new Set(catalog.map(x=>x.id));
   if(!Number.isInteger(playerCount)||playerCount<2||playerCount>6)throw new RangeError("Player count 2–6");
   if(!Array.isArray(expansions)||expansions.some(id=>typeof id!=="string"||!ids.has(id)))throw new RangeError("Unknown or wrong-edition module");
@@ -50,15 +50,16 @@ export function normalizeRuleset(input){
     if(classicStart==="river-i-ii"&&!selected.has("river"))throw new RangeError("Combined Rivers requires River I");
     if(classicStart!=="river-i-ii"&&selected.has("river"))throw new RangeError("Use combined River I+II profile or remove River I; Count city excludes rivers");
   }
+  if(classicSixMode!==null&&(classicSixMode!=="king-robber"||edition!=="classic-2.1"||!selected.has("count-king-robber")||classicStart!=="standard"))throw new RangeError("Unsupported classic #6 submodule selection");
   // Design only: no combination is enabled for real online rooms until explicitly verified.
   const sorted=catalog.filter(x=>selected.has(x.id)).map(x=>x.id);
   return Object.freeze({schema:"tilearena-ruleset-v2-draft",edition,playerCount,expansions:Object.freeze(sorted),
     start:classicStart!=="standard"?classicStart:selected.has("river")?"river-i":"standard",
-    farmers:true,unplaceableTile:"discard",status:"planned",playable:false});
+    ...(classicSixMode?{classicSixMode}:{}),farmers:true,unplaceableTile:"discard",status:"planned",playable:false});
 }
 export function rulesetKey(selection){
   const s=normalizeRuleset(selection);
-  return [s.schema,s.edition,s.playerCount,s.start,s.expansions.join("+")||"base"].join(":");
+  return [s.schema,s.edition,s.playerCount,s.start,...(s.classicSixMode?[s.classicSixMode]:[]),s.expansions.join("+")||"base"].join(":");
 }
 export function initialCurriculum(edition,{sixthPlayer=false}={}){
   expansionCatalog(edition);

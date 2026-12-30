@@ -55,6 +55,7 @@ export function previewMove(state, move) {
     winnerIds: next.winnerIds,
     finalBreakdown: next.finalBreakdown,
     ...(state.civic?{civic:next.civic}:{}),
+    ...(state.ruleset?.classicSixMode==="king-robber"?{count:next.count}:{}),
     ...(state.tower?{tower:next.tower,pendingRansom:next.pendingRansom}:{}),
     ...(state.fantasy?{fantasy:next.fantasy,pendingFairy:next.pendingFairy}:{}),
     ...(state.ruleset?.expansions.includes("traders-builders")?{pendingPigChoices:next.pendingPigChoices,bonusTurn:next.bonusTurn,pendingBonus:next.pendingBonus}:{})

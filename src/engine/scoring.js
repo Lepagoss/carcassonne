@@ -6,6 +6,7 @@ import { followersAt,removeFollower,identityFields,matchesFollowerReference,retu
 import {watchmenFinalBonus} from "./tower-rules.js";
 import { fairyScoreBonus,fairyFinalBonus } from "./dragon-rules.js";
 import {civicMajority,barnFinalBonus} from "./civic-rules.js";
+import {kingRobberBonus} from "./count-rules.js";
 import { coordKey } from "./geometry.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -105,7 +106,7 @@ export function scoreCompleted(draft) {
 export function getScores(state) {
   const isFinal = state.phase === "finished";
   const byPlayer = Object.fromEntries(state.players.map(({ id, score }) => [id, {
-    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}) },
+    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}),...(state.ruleset?.classicSixMode==="king-robber"?{king:0,robber:0}:{}) },
   }]));
   if (!isFinal) {
     const index=buildFeatures(state.board,tileDefinitions(state));
@@ -126,6 +127,9 @@ export function getScores(state) {
       const points=fairyFinalBonus(state,player.id);
       byPlayer[player.id].pending.fairy=points;
       byPlayer[player.id].total+=points;
+    }
+    if(state.ruleset?.classicSixMode==="king-robber")for(const player of state.players){
+      const bonus=kingRobberBonus(state,player.id);Object.assign(byPlayer[player.id].pending,bonus);byPlayer[player.id].total+=bonus.king+bonus.robber;
     }
     if(hasTraders(state))for(const player of state.players){
       const points=goodsBonus(state,player);

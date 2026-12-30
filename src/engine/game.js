@@ -8,6 +8,7 @@ import { EngineError } from "./errors.js";
 import { coordKey,getNeighbor,rotateDir } from "./geometry.js";
 import { validateMove,getValidMeepleSpots } from "./meeples.js";
 import { inspectFeatures,scoreCompleted, finishGame } from "./scoring.js";
+import {initCountState,updateKingRobber} from "./count-rules.js";
 import { normalizeRuleset } from "./ruleset-config.js";
 import { createRiver, riverStep } from "./river.js";
 import { getValidPlacements,validatePlacement } from "./placements.js";
@@ -206,9 +207,9 @@ export function createGame(options = {}) {
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
-  const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if((ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+  const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode});
+  if((ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&classicSixMode!=="king-robber")||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
 }
 
@@ -226,8 +227,9 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     finalBreakdown: null, winnerIds: [], lastMove: null, lastEvents: [],
   };
   if (ruleset) {
-    state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start, unplaceableTile:"discard" };
+    state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start,...(ruleset.classicSixMode?{classicSixMode:ruleset.classicSixMode}:{}), unplaceableTile:"discard" };
     state.discardedTiles = [];
+    if(ruleset.classicSixMode==="king-robber")Object.assign(state,initCountState(state));
     if(ruleset.expansions.some(id=>id==="princess-dragon"||id==="dragon-fairy")){
       Object.assign(state,initDragonState(state));
       if(isClassic(state))state.deferredDragonTiles=[];
@@ -380,6 +382,7 @@ function resolveMove(state, move, advance) {
     next.lastMove.footprint=[{x,y,tileId:placement.tileId,rotation},{x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation}];
     next.lastEvents.push({type:"tile_placed",playerId,x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation,cardKey:"double-lake"});
   }
+  if(next.ruleset?.classicSixMode==="king-robber"){const records=updateKingRobber(state,next,playerId);next.count=records.count;next.lastEvents=records.lastEvents;}
   const stagedTrigger=next.civic?.stagedBuilderTriggered;
   if(next.civic)delete next.civic.stagedBuilderTriggered;
   const triggered=stagedTrigger===undefined?detectBuilderTrigger(state,next,next.board[coordKey(x,y)]):stagedTrigger;

@@ -1,3 +1,4 @@
+import {CLASSIC_KING_ROBBER} from "../../data/tiles-count.js";
 import {CLASSIC_CIVIC,MODERN_CIVIC,ABBEY_TILE,TOWN_HALL_TILE} from "../../data/tiles-civic.js";
 import {withMessengerEnds} from "../../data/road-ends-civic.js";
 import { BASE_TILES } from "../../data/tiles-base.js";
@@ -20,15 +21,16 @@ export function tileDefinitions(state) {
   const dragon=modules.includes("princess-dragon")||modules.includes("dragon-fairy");
   const tower=modules.includes("tower")||modules.includes("towers-thieves");
   const civic=modules.includes("abbey-mayor")||modules.includes("messengers-mayors");
-  const edition=river||inns||traders||dragon||tower||civic?state.ruleset.edition:"base";
-  const key=edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic;
+  const king=modules.includes("count-king-robber")&&state.ruleset.classicSixMode==="king-robber";
+  const edition=river||inns||traders||dragon||tower||civic||king?state.ruleset.edition:"base";
+  const key=edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic+":"+king;
   if(!maps.has(key)){
     const baseLand=abbot?BASE_WITH_GARDENS:BASE_TILES;
     const land=baseLand;
     const riverTiles=river?(edition==="classic-2.1"?CLASSIC_RIVER:dragon?[...MODERN_RIVER.slice(1),...MODERN_DRAGON_RIVER]:MODERN_RIVER):[];
     const innsTiles=inns?(edition==="classic-2.1"?CLASSIC_INNS:MODERN_INNS.filter(t=>river||t.expansion!=="river")):[];
     const tradersTiles=traders?(edition==="classic-2.1"?CLASSIC_TRADERS:MODERN_TRADERS.filter(t=>river||t.expansion!=="river")):[];
-    maps.set(key,new Map([...land,...riverTiles,...innsTiles,...tradersTiles,...(tower?(edition==="classic-2.1"?CLASSIC_TOWER:MODERN_TOWERS_THIEVES.filter(t=>river||t.expansion!=="river")):[]),...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[]),...(civic?(edition==="classic-2.1"?[...CLASSIC_CIVIC,ABBEY_TILE]:[...MODERN_CIVIC.filter(t=>river||t.expansion!=="river"),TOWN_HALL_TILE]):[])].map(t=>civic&&edition==="modern-2025"?withMessengerEnds(t):t).map(t=>[t.id,t])));
+    maps.set(key,new Map([...land,...(king?CLASSIC_KING_ROBBER:[]),...riverTiles,...innsTiles,...tradersTiles,...(tower?(edition==="classic-2.1"?CLASSIC_TOWER:MODERN_TOWERS_THIEVES.filter(t=>river||t.expansion!=="river")):[]),...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[]),...(civic?(edition==="classic-2.1"?[...CLASSIC_CIVIC,ABBEY_TILE]:[...MODERN_CIVIC.filter(t=>river||t.expansion!=="river"),TOWN_HALL_TILE]):[])].map(t=>civic&&edition==="modern-2025"?withMessengerEnds(t):t).map(t=>[t.id,t])));
   }
   return maps.get(key);
 }
