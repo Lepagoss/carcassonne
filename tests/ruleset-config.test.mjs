@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { expansionCatalog, normalizeRuleset, rulesetKey, initialCurriculum } from "../src/engine/ruleset-config.js";
 const c="classic-2.1",m="modern-2025";
-assert.equal(expansionCatalog(c).length,12);
-assert.equal(expansionCatalog(m).length,13);
+assert.equal(expansionCatalog(c).length,13);
+assert.equal(expansionCatalog(m).length,14);
 assert.ok([c,m].every(edition=>expansionCatalog(edition).some(x=>x.id==="flying-machines"&&x.status==="planned")));
 assert.ok(!expansionCatalog(c).some(x=>x.id==="sieges-defenders"));
 assert.ok(!expansionCatalog(m).some(x=>x.id==="count-king-robber"));

@@ -1,3 +1,4 @@
+import {finalizeMessageMini} from "./message-mini.js";
 import {ringmasterBonus,finishCircus} from "./circus-rules.js";
 import {hillTieWinners,vineyardBonus} from "./sheep-rules.js";
 import {classicCastleFarmBonus,finalizeClassicCastles} from "./buildings-rules.js";
@@ -168,6 +169,7 @@ export function finishGame(draft) {
   }));
   const best = Math.max(...draft.players.map(p => p.score));
   draft.winnerIds = draft.players.filter(p => p.score === best).map(p => p.id);
+  if(draft.messages)finalizeMessageMini(draft);
   draft.phase = "finished";
   draft.lastEvents.push({ type: "game_finished" });
 }

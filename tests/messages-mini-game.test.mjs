@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import {enumerateMessageProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {createOfficialBaseGame,getOfficialMessageOptions,canRecallAbbot,applyMove} from "../src/engine/game.js";
+import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
+import {getValidPlacements} from "../src/engine/placements.js";
+import {getValidMeepleSpots} from "../src/engine/meeples.js";
+import {followersAt} from "../src/engine/pieces.js";
+import {seededRandom} from "../src/engine/deck.js";
+import {previewMove} from "../src/engine/preview.js";
+assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["messages-mini"]}));
+assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["messages-mini","traders-builders"],experimentalMessages:true}));
+const profiles=enumerateMessageProfiles();assert.equal(profiles.length,72);
+const selected=profiles.slice(Number(process.env.MSG_START??0),Number(process.env.MSG_START??0)+Number(process.env.MSG_LIMIT??profiles.length));
+const keys=new Set();for(const p of selected){const k=await profileDigest(p);assert.ok(!keys.has(k));keys.add(k);assert.equal(offlineProfile(p).trainingEligible,false);}
+let games=0,steps=0,allocations=0,draws=0,extraTurns=0,returned=0,chains=0,previews=0,minority=0;const cardCounts={};
+for(const profile of selected){
+ const seed="messages:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
+ let session=createOfficialSession({...profile,seed,players:Array.from({length:profile.playerCount},(_,i)=>({id:"p"+i,name:"P"+i}))});
+ while(session.state.phase==="playing"){
+  const s=session.state,p=s.players[s.currentPlayerIndex];if(++steps>30000)throw new Error("Unbounded game");
+  const obs=publicOfficialState(session);assert.equal(obs.messages.cardCount,8);assert.ok(!Object.hasOwn(obs.messages,"deck"));assert.ok(!Object.hasOwn(obs.messages,"stage"));
+  assert.equal(new Set([...s.messages.deck,...(s.messages.stage?.activeCard?[s.messages.stage.activeCard]:[])]).size,8);
+  for(const player of s.players){const marker=s.messages.markers[player.id];const unallocated=(s.messages.stage?.queue??[]).filter(a=>a.playerId===player.id).reduce((n,a)=>n+a.points,0);assert.equal(marker.main+marker.courier+unallocated,player.score);
+   const on=Object.values(s.board).flatMap(followersAt).filter(m=>m.playerId===player.id);
+   assert.equal(player.meeplesLeft+on.filter(m=>!m.piece).length,7);if(player.bigLeft!==undefined)assert.equal(player.bigLeft+on.filter(m=>m.piece==="big").length,1);if(player.abbotLeft!==undefined)assert.equal(player.abbotLeft+on.filter(m=>m.piece==="abbot").length,1);
+  }
+  const msg=getOfficialMessageOptions(s);
+  if(msg){
+   assert.deepEqual(obs.messages.pending,msg);assert.equal(obs.decisionActorId,msg.actorId);
+   assert.throws(()=>submitOfficialMove(session,"wrong",{messageAction:{kind:"fallback"}}));
+   assert.throws(()=>applyMove(s,{x:999,y:999,rotation:0,meeple:null}));
+   let action;
+   if(msg.kind==="allocate"){
+    const markers=obs.messages.markers[msg.actorId];
+    const can=m=>{const target=markers[m]+msg.points;return target%5===0&&(profile.edition!=="classic-2.1"||!s.players.some(pl=>pl.id!==msg.actorId&&Object.values(obs.messages.markers[pl.id]).some(v=>v%50===target%50)));};
+    action={kind:"allocate",marker:msg.actorId===p.id?msg.markers.find(can)??choose(msg.markers):choose(msg.markers)};allocations++;
+   }else{
+    draws++;cardCounts[profile.edition+":"+msg.card]=(cardCounts[profile.edition+":"+msg.card]??0)+1;
+    const usable=msg.options.filter(o=>o.kind!=="fallback"&&(o.points??3)>=2);
+    action=usable.length&&rand()<.8?choose(usable):msg.card===8&&msg.options.some(o=>o.kind==="return-only")&&rand()<.5?choose(msg.options.filter(o=>o.kind==="return-only")):{kind:"fallback"};
+    if(action.kind==="extra-turn")extraTurns++;
+    if(action.kind==="return-only"||action.kind==="score-return"){returned++;if(action.kind==="return-only")minority++;}
+    if(s.messages.stage.reward)chains++;
+   }
+   session=submitOfficialMove(session,msg.actorId,{messageAction:action});continue;
+  }
+  const choices=getValidPlacements(s);assert.ok(choices.length);
+  const compact=choices.filter(q=>Math.abs(q.x)+Math.abs(q.y)<9),pool=compact.length&&rand()<.8?compact:choices;
+  // Sample visible placement previews only; prefer a completed own feature.
+  let pick=choose(pool);if(rand()<.7){let best=-1;for(const q of Array.from({length:Math.min(10,pool.length)},()=>choose(pool))){const z=previewMove(obs,{...q,meeple:null}).scoreDelta[p.id];if(z>best){best=z;pick=q;}}}
+  const spots=getValidMeepleSpots(s,pick);
+  let move={...pick,meeple:spots.length&&rand()<.85?choose(spots):null};if(!move.meeple&&canRecallAbbot(s,pick)&&rand()<.6)move.recallAbbot=true;
+  if(steps%17===0){const alt=structuredClone(s);alt.messages.deck.reverse();assert.deepEqual(previewMove(s,move),previewMove(alt,move));assert.deepEqual(previewMove(s,move),previewMove(obs,move));previews++;}
+  session=submitOfficialMove(session,p.id,move);
+ }
+ const final=session.state;assert.equal(final.messages.finalized,true);assert.equal(final.messages.pending,null);
+ for(const p of final.players){assert.deepEqual(final.messages.markers[p.id],{main:p.score,courier:0});}
+ assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,final);games++;console.log("passed",profile.edition,profile.playerCount,profile.expansions.join("+"));
+}
+console.log(JSON.stringify({games,steps,allocations,draws,extraTurns,returned,chains,previews,minority,cardCounts}));

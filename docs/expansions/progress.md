@@ -201,3 +201,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #1 complex unions: all 50/50 representative endpoint games passed exact replay (19282 decisions,192 flights,161 landings,288 shepherds,210 acrobats,512 defenders,378 Bazaar decisions). 99,072 normalized candidate keys, exhaustive verification not yet run. The separate manual full matrix workflow is configured with bounded concurrency. No production or training. Next: Mini #2, Messages.
 
 - Mini #2 Messages foundations: both distinct eight-card inventories and score-marker/hidden draw kernel tested in isolation. Classic per-award split, other-player collision and reward chain versus modern single-marker/one-message rule; exact figure return and final consolidation. No authoritative session or training admission yet.
+
+- Mini #2 Messages + early modules: 72/72 seeded sessions and exact replay through base, Abbot, River and Inns, including six players. Hidden message deck never enters public observation; targeted authoritative city completion/marker decision/reveal/extra turn in both editions. No training or production. Flying and Traders next.

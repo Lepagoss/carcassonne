@@ -32,3 +32,5 @@ export {getOfficialSheepOptions,applyOfficialSheepChoice,applyOfficialSheepFollo
 export {getOfficialCircusOptions} from "./game.js";
 
 export {getOfficialFlightOptions,applyOfficialFlightLanding} from "./game.js";
+
+export {getOfficialMessageOptions,applyOfficialMessageDecision} from "./game.js";

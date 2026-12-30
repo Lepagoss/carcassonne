@@ -132,6 +132,7 @@ jobs:
       - run: node tests/flying-circus-interactions.test.mjs
       - run: node tests/flying-complex-profiles.test.mjs
       - run: node tests/message-mini-rules.test.mjs
+      - run: node tests/messages-mini-phase.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1170,3 +1171,18 @@ jobs:
           n=$(GROUP="$group" node --input-type=module -e 'import {FLYING_COMPLEX_GROUPS as m} from "./src/engine/official-profile.js";console.log(m[process.env.GROUP])')
           FLY_COMPLEX="$group" FLY_LIMIT=1 node tests/flying-game.test.mjs
           FLY_COMPLEX="$group" FLY_START=$((n-1)) FLY_LIMIT=1 node tests/flying-game.test.mjs
+
+  messages-base-matrix:
+    if: github.ref_name == 'expansions/messages-mini-base-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 12, 24, 36, 48, 60]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: MSG_START=${{ matrix.start }} MSG_LIMIT=12 node tests/messages-mini-game.test.mjs
