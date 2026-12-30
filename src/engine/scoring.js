@@ -105,7 +105,7 @@ export function scoreCompleted(draft) {
     for(const f of followers){
       const cell=draft.board[coordKey(f.x,f.y)],m=followersAt(cell).find(x=>matchesFollowerReference(x,f));
       if(draft.fantasy)fairyScoreBonus(draft,cell,m);
-      if(draft.circus&&m.piece==="ringmaster"){const n=ringmasterBonus(draft,cell);draft.players.find(p=>p.id===m.playerId).score+=n;draft.lastEvents.push({type:"ringmaster_scored",playerId:m.playerId,x:cell.x,y:cell.y,points:n});}
+      if(draft.circus&&m.piece==="ringmaster"){const n=ringmasterBonus(draft,cell);draft.players.find(p=>p.id===m.playerId).score+=n;recordMessageAward(draft,m.playerId,n);draft.lastEvents.push({type:"ringmaster_scored",playerId:m.playerId,x:cell.x,y:cell.y,points:n});}
       if(draft.civic&&(m.piece==="wagon"||(m.piece==="messenger"&&type==="road")))draft.civic.transfers.push({piece:{...m},origin:{x:f.x,y:f.y},segments:structuredClone(segments)});
       removeFollower(cell,m);
     }

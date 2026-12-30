@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import {enumerateMessageProfiles,enumerateMessageFlyingProfiles,enumerateMessageTraderProfiles,enumerateMessageDragonProfiles,enumerateMessageModernTowerProfiles,enumerateMessageCivicProfiles,enumerateMessageCountProfiles,enumerateMessageJoustProfiles,enumerateMessageSiegeProfiles,enumerateMessageModernBuildingProfiles,enumerateMessageClassicDraftProfiles,enumerateMessageBuildingComplexProfiles,enumerateMessageSheepProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
-import {createOfficialBaseGame,getOfficialMessageOptions,canRecallAbbot,applyMove,getOfficialFlightOptions,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getOfficialCountOptions,getOfficialJoustNominationOptions,getOfficialJoustRiverOptions,getOfficialSiegeDefenseOptions,getOfficialSheepOptions} from "../src/engine/game.js";
+import {enumerateMessageProfiles,enumerateMessageFlyingProfiles,enumerateMessageTraderProfiles,enumerateMessageDragonProfiles,enumerateMessageModernTowerProfiles,enumerateMessageCivicProfiles,enumerateMessageCountProfiles,enumerateMessageJoustProfiles,enumerateMessageSiegeProfiles,enumerateMessageModernBuildingProfiles,enumerateMessageClassicDraftProfiles,enumerateMessageBuildingComplexProfiles,enumerateMessageSheepProfiles,enumerateMessageCircusProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {createOfficialBaseGame,getOfficialMessageOptions,canRecallAbbot,applyMove,getOfficialFlightOptions,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getOfficialCountOptions,getOfficialJoustNominationOptions,getOfficialJoustRiverOptions,getOfficialSiegeDefenseOptions,getOfficialSheepOptions,getOfficialCircusOptions} from "../src/engine/game.js";
 import {getOfficialBuildingOptions} from "../src/engine/building-stage.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
 import {getValidPlacements} from "../src/engine/placements.js";
 import {getValidMeepleSpots} from "../src/engine/meeples.js";
 import {joustRevealOptions} from "../src/engine/joust-protocol.js";
+import {PERFORMANCE_INVENTORY} from "../src/engine/circus-rules.js";
 import {FLOCK_INVENTORY} from "../src/engine/sheep-rules.js";
 import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {getValidSpecialSpots} from "../src/engine/traders.js";
@@ -14,10 +15,10 @@ import {seededRandom} from "../src/engine/deck.js";
 import {previewMove} from "../src/engine/preview.js";
 assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["messages-mini"]}));
 assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["messages-mini","tower"],experimentalMessages:true}));
-const profiles=process.env.MSG_SHEEP?enumerateMessageSheepProfiles():process.env.MSG_COMPLEX_BUILD?enumerateMessageBuildingComplexProfiles(process.env.MSG_COMPLEX_BUILD):process.env.MSG_DRAFT?enumerateMessageClassicDraftProfiles():process.env.MSG_BUILD?enumerateMessageModernBuildingProfiles():process.env.MSG_SIEGE?enumerateMessageSiegeProfiles():process.env.MSG_JOUST?enumerateMessageJoustProfiles():process.env.MSG_COUNT?enumerateMessageCountProfiles():process.env.MSG_CIVIC?enumerateMessageCivicProfiles():process.env.MSG_TOWER?enumerateMessageModernTowerProfiles():process.env.MSG_DRAGON?enumerateMessageDragonProfiles():process.env.MSG_TRADERS?enumerateMessageTraderProfiles():process.env.MSG_FLY?enumerateMessageFlyingProfiles():enumerateMessageProfiles();assert.equal(profiles.length,process.env.MSG_SHEEP?1728:process.env.MSG_COMPLEX_BUILD?({BC:6336,BJ:1152,BS:1728}[process.env.MSG_COMPLEX_BUILD]):process.env.MSG_DRAFT?576:process.env.MSG_BUILD?1152:process.env.MSG_SIEGE?1728:process.env.MSG_JOUST?1152:process.env.MSG_COUNT?6336:process.env.MSG_CIVIC?864:process.env.MSG_TOWER?288:process.env.MSG_DRAGON?288:process.env.MSG_TRADERS?144:72);
+const profiles=process.env.MSG_CIRCUS?enumerateMessageCircusProfiles():process.env.MSG_SHEEP?enumerateMessageSheepProfiles():process.env.MSG_COMPLEX_BUILD?enumerateMessageBuildingComplexProfiles(process.env.MSG_COMPLEX_BUILD):process.env.MSG_DRAFT?enumerateMessageClassicDraftProfiles():process.env.MSG_BUILD?enumerateMessageModernBuildingProfiles():process.env.MSG_SIEGE?enumerateMessageSiegeProfiles():process.env.MSG_JOUST?enumerateMessageJoustProfiles():process.env.MSG_COUNT?enumerateMessageCountProfiles():process.env.MSG_CIVIC?enumerateMessageCivicProfiles():process.env.MSG_TOWER?enumerateMessageModernTowerProfiles():process.env.MSG_DRAGON?enumerateMessageDragonProfiles():process.env.MSG_TRADERS?enumerateMessageTraderProfiles():process.env.MSG_FLY?enumerateMessageFlyingProfiles():enumerateMessageProfiles();assert.equal(profiles.length,process.env.MSG_CIRCUS?1728:process.env.MSG_SHEEP?1728:process.env.MSG_COMPLEX_BUILD?({BC:6336,BJ:1152,BS:1728}[process.env.MSG_COMPLEX_BUILD]):process.env.MSG_DRAFT?576:process.env.MSG_BUILD?1152:process.env.MSG_SIEGE?1728:process.env.MSG_JOUST?1152:process.env.MSG_COUNT?6336:process.env.MSG_CIVIC?864:process.env.MSG_TOWER?288:process.env.MSG_DRAGON?288:process.env.MSG_TRADERS?144:72);
 const selected=profiles.slice(Number(process.env.MSG_START??0),Number(process.env.MSG_START??0)+Number(process.env.MSG_LIMIT??profiles.length));
 const keys=new Set();for(const p of selected){const k=await profileDigest(p);assert.ok(!keys.has(k));keys.add(k);assert.equal(offlineProfile(p).trainingEligible,false);}
-let games=0,steps=0,allocations=0,draws=0,extraTurns=0,returned=0,chains=0,previews=0,minority=0,flights=0,landings=0,pigChoices=0,specials=0,builderTurns=0,dragonSteps=0,fairies=0,portals=0,watchmen=0,towerGrowths=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0,nominations=0,joustReveals=0,joustPrizes=0,riverInsertions=0,siegeInvestments=0,siegeVictims=0,builtCastles=0,builtBarns=0,maidens=0,bazaars=0,shepherds=0,grows=0,herds=0;const cardCounts={};
+let games=0,steps=0,allocations=0,draws=0,extraTurns=0,returned=0,chains=0,previews=0,minority=0,flights=0,landings=0,pigChoices=0,specials=0,builderTurns=0,dragonSteps=0,fairies=0,portals=0,watchmen=0,towerGrowths=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0,nominations=0,joustReveals=0,joustPrizes=0,riverInsertions=0,siegeInvestments=0,siegeVictims=0,builtCastles=0,builtBarns=0,maidens=0,bazaars=0,shepherds=0,grows=0,herds=0,acrobats=0,pyramids=0;const cardCounts={};
 function optionalBuilding(o,f,rand,choose){
  if(o?.castles?.length&&rand()<.55){const c=choose(o.castles);f.building={kind:"castle",target:c.cells[0]};builtCastles++;if(!c.figure&&rand()<.4){f.maiden="place";maidens++;}return true;}
  if(o?.barns?.length&&rand()<.55){const b=choose(o.barns),m=choose(b.farmers);f.building={kind:"barn",vertex:{x:b.x,y:b.y},farmer:{x:m.x,y:m.y,segmentId:m.segmentId,...(m.uid?{uid:m.uid}:{})}};builtBarns++;return true;}
@@ -28,13 +29,14 @@ for(const profile of selected){
  let session=createOfficialSession({...profile,seed,players:Array.from({length:profile.playerCount},(_,i)=>({id:"p"+i,name:"P"+i}))});
  while(session.state.phase==="playing"){
   const s=session.state,p=s.players[s.currentPlayerIndex];if(++steps>30000)throw new Error("Unbounded game");
-  const obs=publicOfficialState(session);if(s.sheep){assert.deepEqual([...s.sheep.bag,...s.sheep.shepherds.flatMap(h=>h.tokens)].sort((a,b)=>a-b),FLOCK_INVENTORY.slice().sort((a,b)=>a-b));assert.equal(obs.sheep.bag,undefined);assert.equal(obs.sheep.seed,undefined);assert.equal(obs.sheep.coveredHillCards,undefined);}assert.equal(obs.messages.cardCount,8);assert.ok(!Object.hasOwn(obs.messages,"deck"));assert.ok(!Object.hasOwn(obs.messages,"stage"));
+  const obs=publicOfficialState(session);if(s.circus){assert.deepEqual([...s.circus.deck,...(s.circus.active?[s.circus.active.value]:[]),...s.circus.revealed.map(r=>r.value)].sort((a,b)=>a-b),PERFORMANCE_INVENTORY.slice().sort((a,b)=>a-b));assert.equal(obs.circus.deck,undefined);assert.equal(obs.circus.active?.value,undefined);}if(s.sheep){assert.deepEqual([...s.sheep.bag,...s.sheep.shepherds.flatMap(h=>h.tokens)].sort((a,b)=>a-b),FLOCK_INVENTORY.slice().sort((a,b)=>a-b));assert.equal(obs.sheep.bag,undefined);assert.equal(obs.sheep.seed,undefined);assert.equal(obs.sheep.coveredHillCards,undefined);}assert.equal(obs.messages.cardCount,8);assert.ok(!Object.hasOwn(obs.messages,"deck"));assert.ok(!Object.hasOwn(obs.messages,"stage"));
   assert.equal(new Set([...s.messages.deck,...(s.messages.stage?.activeCard?[s.messages.stage.activeCard]:[])]).size,8);
   for(const player of s.players){const marker=s.messages.markers[player.id];const unallocated=(s.messages.stage?.queue??[]).filter(a=>a.playerId===player.id).reduce((n,a)=>n+a.points,0);assert.equal(marker.main+marker.courier+unallocated+s.messages.awards.filter(a=>a.playerId===player.id).reduce((n,a)=>n+a.points,0),player.score);
    const on=[...Object.values(s.board).flatMap(followersAt),...(s.buildings?.castles??[]).map(c=>c.figure).filter(Boolean),...Object.values(s.count?.districts??{}).flat(),...(s.count?.pending?.released??[])].filter(m=>m.playerId===player.id);
-   assert.equal(player.meeplesLeft+on.filter(m=>!m.piece).length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="normal"?1:0)+Object.values(s.siege?.posts??{}).flatMap(q=>[...q.row,...q.farmers]).filter(id=>id===player.id).length,s.siege?9:7);if(player.bigLeft!==undefined)assert.equal(player.bigLeft+on.filter(m=>m.piece==="big").length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="big"?1:0),1);if(player.abbotLeft!==undefined)assert.equal(player.abbotLeft+on.filter(m=>m.piece==="abbot").length,1);
+   assert.equal(player.meeplesLeft+on.filter(m=>!m.piece).length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="normal"?1:0)+Object.values(s.siege?.posts??{}).flatMap(q=>[...q.row,...q.farmers]).filter(id=>id===player.id).length+(s.circus?.acrobats??[]).filter(q=>q.playerId===player.id).length,7+(s.siege?2:0)+(s.circus&&profile.edition==="modern-2025"?2:0));if(player.bigLeft!==undefined)assert.equal(player.bigLeft+on.filter(m=>m.piece==="big").length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="big"?1:0),1);if(player.abbotLeft!==undefined)assert.equal(player.abbotLeft+on.filter(m=>m.piece==="abbot").length,1);
    const transfers=[...(s.civic?.transfers??[]).map(t=>t.piece),...(s.civic?.pending?.kind==="transfer"?[s.civic.pending.piece]:[])].filter(q=>q.playerId===player.id);
    for(const piece of ["mayor","wagon","messenger","scarecrow"])if(player[piece+"Left"]!==undefined)assert.equal(player[piece+"Left"]+on.filter(m=>m.piece===piece).length+transfers.filter(q=>q.piece===piece).length,1,piece);
+   if(player.ringmasterLeft!==undefined)assert.equal(player.ringmasterLeft+on.filter(m=>m.piece==="ringmaster").length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="ringmaster"?1:0),1);
    if(s.sheep)assert.equal(player.shepherdLeft+s.sheep.shepherds.filter(h=>h.playerId===player.id).length,1);
    if(player.barnLeft!==undefined)assert.equal(player.barnLeft+s.civic.barns.filter(b=>b.playerId===player.id).length,1);
   }
@@ -43,6 +45,9 @@ for(const profile of selected){
   if(so?.kind==="follower"){const f={};
    if(s.buildings&&p.meeplesLeft>0&&optionalBuilding(so.buildings,f,rand,choose)){}
    else if(so.flying?.length&&rand()<.8){f.fly=choose(so.flying);flights++;}
+   else if(so.circus?.pyramids?.length&&rand()<.8){f.scorePyramid=choose(so.circus.pyramids);pyramids++;}
+   else if(so.circus?.portalAcrobats?.length&&rand()<.6){f.portalAcrobat=choose(so.circus.portalAcrobats);acrobats++;}
+   else if(so.circus?.acrobats?.length&&rand()<.65){f.acrobat=choose(so.circus.acrobats);acrobats++;}
    else if(so.portalShepherds?.length&&rand()<.4){f.portalShepherd=choose(so.portalShepherds);shepherds++;}
    else if(so.shepherds.length&&rand()<.6){f.shepherd=choose(so.shepherds);shepherds++;}
    else if(so.barns?.length&&rand()<.4){f.barn=choose(so.barns);classicBarns++;}
@@ -75,6 +80,9 @@ for(const profile of selected){
    else if(q.kind==="transfer"){action={civicTransfer:rand()<.8?choose(q.options):null};civicTransfers++;}
    else if(q.kind==="follower"){const o=getOfficialCivicOptions(s),f={};
     if(s.buildings&&s.players[s.currentPlayerIndex].meeplesLeft>0&&optionalBuilding(o.buildings,f,rand,choose)){}
+    else if(o.circus?.pyramids?.length&&rand()<.8){f.scorePyramid=choose(o.circus.pyramids);pyramids++;}
+    else if(o.circus?.portalAcrobats?.length&&rand()<.6){f.portalAcrobat=choose(o.circus.portalAcrobats);acrobats++;}
+    else if(o.circus?.acrobats?.length&&rand()<.65){f.acrobat=choose(o.circus.acrobats);acrobats++;}
     else if(o.flying?.length&&rand()<.8){f.fly=choose(o.flying);flights++;}
     else if(o.tower?.watchmen?.length&&rand()<.55){f.towerAction={kind:"watch",...choose(o.tower.watchmen)};watchmen++;}
     else if(o.fantasy?.portal?.length&&rand()<.5){f.portalMeeple=choose(o.fantasy.portal);portals++;}
@@ -113,24 +121,25 @@ for(const profile of selected){
   const choices=getValidPlacements(s);assert.ok(choices.length);
   const compact=choices.filter(q=>Math.abs(q.x)+Math.abs(q.y)<9),pool=compact.length&&rand()<.8?compact:choices;
   // Sample visible placement previews only; prefer a completed own feature.
-  let pick=choose(pool);if(!s.civic&&!s.joust&&!s.siege&&!s.buildings&&!s.sheep&&rand()<.7){let best=-1;for(const q of Array.from({length:Math.min(10,pool.length)},()=>choose(pool))){const z=previewMove(obs,{...q,meeple:null}).scoreDelta[p.id];if(z>best){best=z;pick=q;}}}
+  let pick=choose(pool);if(!s.civic&&!s.joust&&!s.siege&&!s.buildings&&!s.sheep&&!s.circus&&rand()<.7){let best=-1;for(const q of Array.from({length:Math.min(10,pool.length)},()=>choose(pool))){const z=previewMove(obs,{...q,meeple:null}).scoreDelta[p.id];if(z>best){best=z;pick=q;}}}
   const nomination=move=>{if(!s.joust)return move;const opts=getOfficialJoustNominationOptions(s,{x:move.x,y:move.y,rotation:move.rotation,...(move.flip!==undefined?{flip:move.flip}:{})},p.id);if(opts.length&&rand()<.8){const q=choose(opts);nominations++;return {...move,joustNomination:{...q,emblem:choose(q.emblems)}};}return move;};
   if(s.joust?.prizeActive){session=submitOfficialMove(session,p.id,nomination({...pick,meeple:null}));joustPrizes++;continue;}
   if(s.sheep||s.civic&&profile.edition==="modern-2025"){session=submitOfficialMove(session,p.id,nomination(pick));continue;}
   const spots=getValidMeepleSpots(s,pick);
   let move={...pick,meeple:spots.length&&rand()<.85?choose(spots):null};if(!move.meeple&&canRecallAbbot(s,pick)&&rand()<.6)move.recallAbbot=true;
   if(s.buildings&&p.meeplesLeft>0){const f={...pick};if(optionalBuilding(getOfficialBuildingOptions(s,pick),f,rand,choose)){session=submitOfficialMove(session,p.id,nomination(f));continue;}}
+  if(s.circus){const o=getOfficialCircusOptions(s,pick);let f=null;if(o.pyramids?.length&&rand()<.8){f={...pick,scorePyramid:choose(o.pyramids)};pyramids++;}else if(o.portalAcrobats?.length&&rand()<.6){f={...pick,portalAcrobat:choose(o.portalAcrobats)};acrobats++;}else if(o.acrobats?.length&&rand()<.65){f={...pick,acrobat:choose(o.acrobats)};acrobats++;}if(f){session=submitOfficialMove(session,p.id,nomination(f));continue;}}
   if(s.flying){const opts=getOfficialFlightOptions(s,pick);if(opts.length&&rand()<.8){move={...pick,fly:choose(opts)};flights++;session=submitOfficialMove(session,p.id,nomination(move));continue;}}
   if(s.fantasy){const opts=getClassicFantasyOptions(s,pick);if(opts.portal?.length&&rand()<.6){move={...pick,portalMeeple:choose(opts.portal)};portals++;}else if(opts.princess?.length&&rand()<.5)move={...pick,princessRemoval:choose(opts.princess)};else if(opts.fairy?.length&&rand()<.25)move={...pick,fairyTarget:choose(opts.fairy)};}
   if(s.tower&&rand()<.55){const opts=getOfficialTowerOptions(s,pick);if(opts.watchmen?.length){move={...pick,towerAction:{kind:"watch",...choose(opts.watchmen)}};watchmen++;}}
   if(s.civic&&profile.edition==="classic-2.1"&&rand()<.45){const opts=getOfficialCivicOptions(s,pick).barns;if(opts?.length){move={...pick,barn:choose(opts)};classicBarns++;}}
   if(s.ruleset.expansions.includes("traders-builders")&&rand()<.8){const opts=getValidSpecialSpots(s,move);if(opts.length){move.special=choose(opts);specials++;}}
   if(s.siege){const def=getOfficialSiegeDefenseOptions(s,move);if(def.length&&rand()<.8){move.siegeDefense=choose(def);siegeInvestments++;}}
-  if(!s.civic&&!s.joust&&!s.siege&&!s.buildings&&!s.sheep&&steps%17===0){const alt=structuredClone(s);alt.messages.deck.reverse();assert.deepEqual(previewMove(s,move),previewMove(alt,move));assert.deepEqual(previewMove(s,move),previewMove(obs,move));previews++;}
+  if(!s.civic&&!s.joust&&!s.siege&&!s.buildings&&!s.sheep&&!s.circus&&steps%17===0){const alt=structuredClone(s);alt.messages.deck.reverse();assert.deepEqual(previewMove(s,move),previewMove(alt,move));assert.deepEqual(previewMove(s,move),previewMove(obs,move));previews++;}
   session=submitOfficialMove(session,p.id,nomination(move));
  }
  const final=session.state;assert.equal(final.messages.finalized,true);assert.equal(final.messages.pending,null);
  for(const p of final.players){assert.deepEqual(final.messages.markers[p.id],{main:p.score,courier:0});}
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,final);games++;console.log("passed",profile.edition,profile.playerCount,profile.expansions.join("+"));
 }
-console.log(JSON.stringify({games,steps,allocations,draws,extraTurns,returned,chains,previews,minority,cardCounts,flights,landings,pigChoices,specials,builderTurns,dragonSteps,fairies,portals,watchmen,towerGrowths,personal,civicEnclosures,civicTransfers,classicBarns,countEntries,countReleases,marketReleases,nominations,joustReveals,joustPrizes,riverInsertions,siegeInvestments,siegeVictims,builtCastles,builtBarns,maidens,bazaars,shepherds,grows,herds}));
+console.log(JSON.stringify({games,steps,allocations,draws,extraTurns,returned,chains,previews,minority,cardCounts,flights,landings,pigChoices,specials,builderTurns,dragonSteps,fairies,portals,watchmen,towerGrowths,personal,civicEnclosures,civicTransfers,classicBarns,countEntries,countReleases,marketReleases,nominations,joustReveals,joustPrizes,riverInsertions,siegeInvestments,siegeVictims,builtCastles,builtBarns,maidens,bazaars,shepherds,grows,herds,acrobats,pyramids}));

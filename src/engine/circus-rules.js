@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 // #10 primitives. No official profile or live admission until the manifest,
 // turn protocol and all cross-expansion interactions have independent review.
 import {coordKey} from './geometry.js';
@@ -39,7 +40,7 @@ export function circusAudience(s,site){
 function reveal(next){
  const c=next.circus,r=c.active;if(!r)return;
  const audience=circusAudience(next,r),points=Object.fromEntries(Object.entries(audience).map(([id,n])=>[id,n*r.value]));
- for(const [id,n] of Object.entries(points))player(next,id).score+=n;
+ for(const [id,n] of Object.entries(points)){player(next,id).score+=n;recordMessageAward(next,id,n);}
  c.revealed.push({x:r.x,y:r.y,value:r.value});c.active=null;
  next.lastEvents.push({type:'circus_scored',x:r.x,y:r.y,value:r.value,audience,points});
 }
@@ -74,7 +75,7 @@ export function pyramidScoreOptions(s,id){
 }
 export function scorePyramid(s,id,target){
  if(!pyramidScoreOptions(s,id).some(p=>same(p,target)))fail();
- const next=structuredClone(s),members=stack(next,target);for(const q of members){player(next,q.playerId).score+=5;player(next,q.playerId).meeplesLeft++;}
+ const next=structuredClone(s),members=stack(next,target);for(const q of members){player(next,q.playerId).score+=5;recordMessageAward(next,q.playerId,5);player(next,q.playerId).meeplesLeft++;}
  next.circus.acrobats=next.circus.acrobats.filter(q=>!same(q,target));next.lastEvents.push({type:'pyramid_scored',x:target.x,y:target.y,players:members.map(p=>p.playerId),pointsPerMeeple:5});
  if(next.fantasy?.fairy?.acrobatUid&&members.some(a=>a.uid===next.fantasy.fairy.acrobatUid)||classic(next)&&next.fantasy?.fairy?.acrobatPyramid&&same(next.fantasy.fairy,target))next.fantasy.fairy=classic(next)?{x:target.x,y:target.y}:null;
  return next;

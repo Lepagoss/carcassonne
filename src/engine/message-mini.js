@@ -1,3 +1,4 @@
+import {removeAcrobat,ringmasterBonus} from "./circus-rules.js";
 import {removeShepherd} from "./sheep-rules.js";
 // Mini #2, isolated rule kernel. Authoritative turn integration lives outside
 // this module; never admit a profile just because the kernel tests pass.
@@ -17,7 +18,7 @@ const current=s=>s.players[s.currentPlayerIndex].id;
 const own=(f,id)=>f.followers.filter(q=>q.playerId===id);
 const featureId=f=>f.segments.map(p=>[p.x,p.y,p.segmentId].join(",")).sort().join("|");
 const ref=f=>({x:f.x,y:f.y,segmentId:f.segmentId,...(f.piece?{piece:f.piece}:{}),...identityFields(f)});
-const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y&&a?.segmentId===b?.segmentId&&a?.uid===b?.uid&&a?.piece===b?.piece&&a?.castleId===b?.castleId&&a?.shepherdId===b?.shepherdId;
+const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y&&a?.segmentId===b?.segmentId&&a?.uid===b?.uid&&a?.piece===b?.piece&&a?.castleId===b?.castleId&&a?.shepherdId===b?.shepherdId&&a?.acrobatUid===b?.acrobatUid;
 export function initMessageMini(s,{seed}={}){
  const next=structuredClone(s);
  next.messages={deck:shuffle(messageCards(s.ruleset.edition).map(c=>c.id),seededRandom("messages:"+String(seed??"default"))),
@@ -44,7 +45,7 @@ export function messageActionOptions(s,id,cardId){
  }else if(card.action==="coat-of-arms"||card.action==="knights"||card.action==="farmers"){
   let points=0;
   if(card.action==="coat-of-arms")points=2*mine.filter(f=>f.type==="city").reduce((n,f)=>n+f.shields,0);
-  else points=2*mine.filter(f=>f.type===(card.action==="knights"?"city":"field")).reduce((n,f)=>n+own(f,id).filter(m=>m.piece!=="scarecrow"||m.lying===true).length,0);
+  else points=2*mine.filter(f=>f.type===(card.action==="knights"?"city":"field")).reduce((n,f)=>n+own(f,id).filter(m=>(m.piece!=="scarecrow"||m.lying===true)&&!(card.action==="farmers"&&!classic(s)&&m.piece==="ringmaster")).length,0);
   options.push({kind:"score-count",points});
  }else if(card.action==="score-return"){
   // A feature can contain multiple followers owned by this player. Return
@@ -52,7 +53,7 @@ export function messageActionOptions(s,id,cardId){
   const allowed=mine.filter(f=>["road","city","monastery","field",...(classic(s)?["garden"]:[])].includes(f.type));
   const nonMajority=allowed.some(f=>!f.playerIds.includes(id));
   const graph=classic(s)&&s.ruleset.expansions.includes("traders-builders")?buildFeatures(s.board,tileDefinitions(s)):null;
-  const returnPoints=(f,m)=>f.points+(graph?classicPigBonus(s,f,id,graph):0)+(s.fantasy?.fairy?.x===m.x&&s.fantasy?.fairy?.y===m.y&&matchesFollowerReference(m,s.fantasy.fairy)?3:0);
+  const returnPoints=(f,m)=>f.points+(m.piece==="ringmaster"?ringmasterBonus(s,m):0)+(graph?classicPigBonus(s,f,id,graph):0)+(s.fantasy?.fairy?.x===m.x&&s.fantasy?.fairy?.y===m.y&&matchesFollowerReference(m,s.fantasy.fairy)?3:0);
   for(const f of allowed)for(const m of own(f,id)){
    if(classic(s)||f.playerIds.includes(id))options.push({kind:"score-return",target:ref(m),feature:featureId(f),points:returnPoints(f,m)});
    if(classic(s)||nonMajority)options.push({kind:"return-only",target:ref(m),feature:featureId(f),points:0});
@@ -63,6 +64,7 @@ export function messageActionOptions(s,id,cardId){
    // Watchmen are not represented in inspectFeatures, but are ordinary meeples.
    if(s.tower)for(const c of Object.values(s.board))for(const m of followersAt(c).filter(q=>q.playerId===id&&q.type==="tower"))
     options.push({kind:"return-only",target:ref({...m,x:c.x,y:c.y}),feature:`tower:${c.x},${c.y}`,points:0});
+   if(s.circus)for(const a of s.circus.acrobats.filter(a=>a.playerId===id))options.push({kind:"return-only",target:{acrobatUid:a.uid},feature:`acrobat:${a.uid}`,points:0});
    if(s.sheep)for(const h of s.sheep.shepherds.filter(h=>h.playerId===id))options.push({kind:"return-only",target:{shepherdId:h.id},feature:`shepherd:${h.id}`,points:0});
    if(s.buildings)for(const castle of s.buildings.castles.filter(c=>c.figure?.playerId===id))
     options.push({kind:"return-only",target:{castleId:castle.id},feature:`castle:${castle.id}`,points:0});
@@ -112,18 +114,18 @@ export function allocateMessageScore(s,id,marker){
  finishAllocation(next);return next;
 }
 function chooseOption(s,id,choice){
- const p=s.messages?.pending;if(p?.kind!=="message"||id!==p.actorId||!choice||typeof choice!=="object"||Array.isArray(choice)||Object.keys(choice).some(k=>!["kind","feature","target","points"].includes(k))||choice.target&&Object.keys(choice.target).some(k=>!["x","y","segmentId","piece","uid","castleId","shepherdId"].includes(k)))fail();
+ const p=s.messages?.pending;if(p?.kind!=="message"||id!==p.actorId||!choice||typeof choice!=="object"||Array.isArray(choice)||Object.keys(choice).some(k=>!["kind","feature","target","points"].includes(k))||choice.target&&Object.keys(choice.target).some(k=>!["x","y","segmentId","piece","uid","castleId","shepherdId","acrobatUid"].includes(k)))fail();
  return messageActionOptions(s,id,p.card).find(o=>o.kind===choice.kind&&o.feature===choice.feature&&(choice.points===undefined||o.points===choice.points)&&(o.target?same(o.target,choice.target):choice.target===undefined));
 }
 export function resolveMessageAction(s,id,choice){
  const option=chooseOption(s,id,choice);if(!option)fail();
- let next=structuredClone(s);if(option.target?.shepherdId)next=removeShepherd(next,option.target.shepherdId);const m=next.messages,stage=m.stage,card=stage.activeCard;
+ let next=structuredClone(s);if(option.target?.acrobatUid)next=removeAcrobat(next,option.target.acrobatUid);if(option.target?.shepherdId)next=removeShepherd(next,option.target.shepherdId);const m=next.messages,stage=m.stage,card=stage.activeCard;
  let points=option.kind==="fallback"?2:option.points??0;
  if(option.target?.castleId){
   const castle=next.buildings?.castles.find(c=>c.id===option.target.castleId);
   if(!castle?.figure||castle.figure.playerId!==id||classic(next))fail();
   returnFollowerToSupply(player(next,id),castle.figure.piece);castle.figure=null;
- }else if(option.target&&!option.target.shepherdId){
+ }else if(option.target&&!option.target.shepherdId&&!option.target.acrobatUid){
   const cell=next.board[coordKey(option.target.x,option.target.y)],piece=followersAt(cell).find(q=>matchesFollowerReference(q,{...option.target,playerId:id}));
   if(!piece)fail();if(next.fantasy?.fairy?.x===cell.x&&next.fantasy?.fairy?.y===cell.y&&matchesFollowerReference(piece,next.fantasy.fairy)){
     // Card 8 values the exact returned figure as in final scoring; the
