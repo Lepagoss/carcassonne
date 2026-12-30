@@ -114,11 +114,11 @@ export function choosePrisonerExchange(s,id,prisonerId){
  const next=structuredClone(s);releasePrisoner(next,prisonerId);next.tower.pending.returned++;progressExchange(next);return next;
 }
 export function ransomPrisoner(s,prisonerId){
- const id=actor(s),p=player(s,id),prisoner=s.tower.prisoners.find(x=>x.id===prisonerId);
- if(!classic(s)||s.tower.pending||s.tower.lastRansomTurn===s.turnNumber||!prisoner||prisoner.ownerId!==id||p.score<3)fail("INVALID_PRISONER_RANSOM");
+ const id=actor(s),p=player(s,id),prisoner=s.tower.prisoners.find(x=>x.id===prisonerId),turn=s.turnNumber-(s.bonusTurn?1:0);
+ if(!classic(s)||s.tower.pending||s.tower.lastRansomTurn===turn||!prisoner||prisoner.ownerId!==id||p.score<3)fail("INVALID_PRISONER_RANSOM");
  const next=structuredClone(s);
  player(next,id).score-=3;player(next,prisoner.captorId).score+=3;releasePrisoner(next,prisonerId);
- next.tower.lastRansomTurn=next.turnNumber;
+ next.tower.lastRansomTurn=turn;
  next.lastEvents.push({type:"tower_ransom",playerId:id,captorId:prisoner.captorId,points:3});
  return next;
 }

@@ -23,6 +23,8 @@ const big=classicCaptureOptions(s,{x:0,y:0})[0];assert.equal(big.playerId,"p2");
 assert.equal(s.players[1].bigLeft,0);assert.equal(s.tower.prisoners[0].piece,"big");assert.equal(s.players[0].towerFloorsLeft,7);
 s.currentPlayerIndex=1;s.players[1].score=2;assert.throws(()=>ransomPrisoner(s,1),{code:"INVALID_PRISONER_RANSOM"});
 s.players[1].score=3;s=ransomPrisoner(s,1);assert.equal(s.players[1].bigLeft,1);assert.equal(s.players[1].score,0);assert.equal(s.players[0].score,3);
+const again=structuredClone(s);again.players[1].score=3;again.tower.prisoners.push({id:9,ownerId:"p2",captorId:"p1",piece:"normal"});again.turnNumber++;again.bonusTurn=true;
+assert.throws(()=>ransomPrisoner(again,9),{code:"INVALID_PRISONER_RANSOM"});
 s.currentPlayerIndex=0;s=placeTowerWatch(s,{x:99,y:99},{x:0,y:0,piece:"big"});assert.equal(s.players[0].bigLeft,0);assert.equal(classicFloorOptions(s).length,0);
 // Capturing a watcher reopens a tower, even if a fairy protected its tile from dragon.
 s.board["2,0"].meeple=null;s=registerTowerFoundation(s,{x:2,y:0});
