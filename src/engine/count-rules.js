@@ -76,7 +76,7 @@ export function releaseCountFigures(s,id,role,uids){
  const available=countReleaseOptions(s,role,id);
  if(uids.some(x=>!available.some(m=>m.uid===x)))fail("COUNT_INVALID_RELEASE");
  const next=structuredClone(s),district=districts.find(d=>districtRoles[d]===(role==="shrine"?"monastery":role));
- const figures=available.filter(m=>uids.includes(m.uid)).map(m=>({...m,type:role}));
+ const figures=available.filter(m=>uids.includes(m.uid)).map(m=>({...m,type:role==="shrine"?"monastery":role}));
  if(district)next.count.districts[district]=next.count.districts[district].filter(m=>!uids.includes(m.uid));
  return {state:next,figures};
 }

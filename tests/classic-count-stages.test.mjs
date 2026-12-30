@@ -20,3 +20,10 @@ console.log('Count staged protocol: completion without claimant, reserved UID/ta
 // Multiple newly completed features require an explicit ordering choice.
 let a=setup(),b=structuredClone(a);b.board['0,3']={x:0,y:3,rotation:0,tileId:'E',meeple:null};b.board['4,2']={x:4,y:2,rotation:3,tileId:'E',meeple:null};
 let plan=beginCountScoringPlan(a,b,'p1',defs),opts=countScoreOptions(plan);assert.equal(opts.kind,'feature-order');assert.equal(opts.options.length,2);assert.throws(()=>selectCountScoreFeature(plan,'p2',opts.options[0].key),{code:'COUNT_INVALID_SCORING_CHOICE'});plan=selectCountScoreFeature(plan,'p1',opts.options[1].key);assert.equal(countScoreOptions(plan).kind,'release');
+
+// Shrine release uses cathedral and the same follower token as the monastery API.
+import {CLASSIC_CULTISTS} from '../data/tiles-count.js';
+const shrineDefs=new Map([...defs,...CLASSIC_CULTISTS.map(t=>[t.id,t])]);let shrine=setup();shrine.board={};shrine.count.location='castle';
+for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)if(x||y)if(x!==1||y!==1)shrine.board[x+','+y]={x,y,rotation:0,tileId:'B',meeple:null};
+shrine.board['0,0']={x:0,y:0,rotation:0,tileId:'CUE',meeple:null};shrine.players[1].abbotLeft=1;shrine=placeCountFigure(shrine,'p2',{district:'cathedral',piece:'abbot'},[{playerId:'p1',points:4,completedFeature:true}]);let complete=structuredClone(shrine);complete.board['1,1']={x:1,y:1,rotation:0,tileId:'B',meeple:null};
+let p=beginCountScoringPlan(shrine,complete,'p1',shrineDefs);let v=countScoreOptions(p);assert.equal(v.role,'shrine');p=submitCountScoreRelease(p,'p2',[{uid:v.figures[0].uid,target:v.targets[0]}]);p=submitCountScoreRelease(p,'p1',[]);assert.equal(countScoreOptions(p).released[0].type,'monastery');
