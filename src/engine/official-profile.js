@@ -308,3 +308,9 @@ export function enumerateMessageSiegeProfiles(){return [...enumerateModernSiegeC
 export function enumerateMessageModernBuildingProfiles(){return [...enumerateBuildingsProfiles(),...enumerateBuildingsDragonProfiles(),...enumerateBuildingsDoubleRiverProfiles(),...enumerateBuildingsTowerProfiles(),...enumerateBuildingsCivicProfiles()].filter(p=>p.edition==="modern-2025").flatMap(p=>[{...p,expansions:[...p.expansions,"messages-mini"],experimentalMessages:true},{...p,expansions:[...p.expansions,"messages-mini","flying-machines"],experimentalMessages:true,experimentalFlying:true}]);}
 
 export function enumerateMessageClassicDraftProfiles(){return enumerateBuildingsBazaarDraftProfiles().filter(p=>!p.expansions.includes("tower")).flatMap(p=>[{...p,expansions:[...p.expansions,"messages-mini"],experimentalMessages:true},{...p,expansions:[...p.expansions,"messages-mini","flying-machines"],experimentalMessages:true,experimentalFlying:true}]);}
+
+export function enumerateMessageBuildingComplexProfiles(group){
+ const rows=group==="BC"?enumerateBuildingsCountProfiles().filter(p=>!p.expansions.includes("tower")).map(p=>({...p,classicBazaarMode:"draft"})):group==="BJ"?enumerateBuildingsJoustProfiles():group==="BS"?enumerateBuildingsSiegeProfiles():null;
+ if(!rows)throw new RangeError("Unknown Message Buildings complex group");
+ return rows.flatMap(p=>[{...p,expansions:[...p.expansions,"messages-mini"],experimentalMessages:true},{...p,expansions:[...p.expansions,"messages-mini","flying-machines"],experimentalMessages:true,experimentalFlying:true}]);
+}

@@ -225,3 +225,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + modern Buildings: 1,152 distinct early-module candidates, 14/14 representative full sessions and exact replay, 4059 decisions, 24 castles, 4 barns, 25 maiden actions. Targeted maiden/barn score ledger and exact minority return. Full matrix configured, no production or training.
 
 - Mini #2 Messages + classical Buildings no-payment Bazaar draft: 576 distinct early-module candidates, 15/15 representative complete matches/exact replay, 3041 decisions, 356 draft choices. Targeted queue isolation for host and award recipients. Classical payment auction and Tower remain gated. Full matrix configured, no production or training.
+
+- Mini #2 Messages + complex Building unions: 9216 distinct candidate keys across BC/BJ/BS; 14/14 representative complete games and exact replay including six-seat combined Siege/Joust. Separate full manual matrix, no release or training.
