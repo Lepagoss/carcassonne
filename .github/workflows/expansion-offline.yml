@@ -66,6 +66,8 @@ jobs:
       - run: node tests/modern-joust-tower-phase.test.mjs
       - run: JT_LIMIT=4 node tests/modern-joust-tower-game.test.mjs
       - run: node tests/modern-joust-civic-phase.test.mjs
+      - run: node tests/siege-rules.test.mjs
+      - run: node tests/siege-inventory-audit.test.mjs
       - run: JC_LIMIT=4 node tests/modern-joust-civic-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
       - run: node tests/modern-joust-game.test.mjs
