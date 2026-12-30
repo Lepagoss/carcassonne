@@ -46,3 +46,16 @@ for(const cfg of civicCandidates){
 }
 assert.equal(hashes.size,864);
 console.log("288 provisional classic Abbey candidates, 864 distinct including all previous profiles.");
+
+import {enumerateModernCivicCandidates} from "../src/engine/official-profile.js";
+const modernCivic=enumerateModernCivicCandidates();assert.equal(modernCivic.length,288);
+assert.throws(()=>offlineProfile({edition:"modern-2025",expansions:["messengers-mayors"],playerCount:2}));
+for(const cfg of modernCivic){
+ const spec=offlineProfile(cfg);assert.equal(spec.trainingEligible,false);assert.match(spec.reason,/Provisional/);
+ const r=cfg.expansions.includes("river"),d=cfg.expansions.includes("dragon-fairy");
+ const expected=72+(r?12:11)+(r?(d?15:12):0)+(d?26:0)+(cfg.expansions.includes("towers-thieves")?(r?18:17):0)+(cfg.expansions.includes("inns-cathedrals")?(r?24:23):0)+(cfg.expansions.includes("traders-builders")?(r?24:23):0);
+ assert.equal(spec.tileManifest.reduce((n,t)=>n+t.count,0),expected);
+ assert.equal(spec.tileManifest.find(t=>t.id==="CIV-TOWN-HALL").personal,true);
+ const digest=await profileDigest(cfg);assert.ok(!hashes.has(digest));hashes.add(digest);
+}
+assert.equal(hashes.size,1152);console.log("288 provisional modern civic candidates; 1152 total profiles including prior candidates.");

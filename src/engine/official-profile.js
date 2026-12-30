@@ -2,17 +2,17 @@
 import { normalizeRuleset } from "./ruleset-config.js";
 import { tileDefinitions } from "./tile-registry.js";
 const modules=["river","abbot","inns-cathedrals","traders-builders"];
-export const OFFLINE_ENGINE_VERSION="official-offline-v2.8";
+export const OFFLINE_ENGINE_VERSION="official-offline-v2.9";
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?
   Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export function offlineProfile(selection){
  const profile=normalizeRuleset(selection);
- if(profile.expansions.some(x=>!modules.includes(x)&&!((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1")&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||!["standard","river-i"].includes(profile.start))
+ if(profile.expansions.some(x=>!modules.includes(x)&&!((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1")&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="messengers-mayors"&&profile.edition==="modern-2025"&&selection.experimentalModernCivic)&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||!["standard","river-i"].includes(profile.start))
    throw new RangeError("Ruleset not implemented in the offline engine");
  const tiles=[...tileDefinitions({version:2,ruleset:profile}).values()].sort((a,b)=>a.id.localeCompare(b.id,"en"));
  const tileManifest=canonical(tiles);
  return {profile,engine:OFFLINE_ENGINE_VERSION,tileManifest,trainingEligible:false,
-   reason:profile.expansions.includes("abbey-mayor")?"Provisional 2024 final Abbey round, physical and interaction review":profile.expansions.includes("towers-thieves")?"Provisional mandatory foundation with depleted shared supply requires official ruling":profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")?"Provisional river-discard/end handling requires official interaction review":"Physical tile/interaction review and signed-off per-profile evidence are not complete"};
+   reason:profile.expansions.includes("messengers-mayors")?"Provisional modern civic interactions and independent endpoint/physical review":profile.expansions.includes("abbey-mayor")?"Provisional 2024 final Abbey round, physical and interaction review":profile.expansions.includes("towers-thieves")?"Provisional mandatory foundation with depleted shared supply requires official ruling":profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")?"Provisional river-discard/end handling requires official interaction review":"Physical tile/interaction review and signed-off per-profile evidence are not complete"};
 }
 export async function profileDigest(selection){
  const spec=offlineProfile(selection);
@@ -53,5 +53,12 @@ export function enumerateClassicAbbeyCandidates(){
  const result=[];for(let mask=0;mask<64;mask++){
  const expansions=["abbey-mayor",...[...modules,"princess-dragon","tower"].filter((_,i)=>mask&(1<<i))];
  for(let playerCount=2;playerCount<=(expansions.includes("inns-cathedrals")?6:5);playerCount++)result.push({edition:"classic-2.1",expansions,playerCount,experimentalClassicAbbeyEnd:true});
+ }return result;
+}
+
+export function enumerateModernCivicCandidates(){
+ const result=[];for(let mask=0;mask<64;mask++){
+ const expansions=["messengers-mayors",...[...modules,"dragon-fairy","towers-thieves"].filter((_,i)=>mask&(1<<i))];
+ for(let playerCount=2;playerCount<=(expansions.includes("inns-cathedrals")?6:5);playerCount++)result.push({edition:"modern-2025",expansions,playerCount,experimentalModernCivic:true,...(expansions.includes("dragon-fairy")&&expansions.includes("river")?{experimentalDoubleRiver:true}:{}),...(expansions.includes("towers-thieves")?{experimentalTowerSupply:true}:{})});
  }return result;
 }

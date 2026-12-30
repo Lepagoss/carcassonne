@@ -40,7 +40,7 @@ function consume(next,pos){
  // specials, and hands the dragon to this player until their next turn.
  const protectedPiece=!classic(next)&&followersAt(cell).find(m=>assignedFairy(next,cell,m));
  for(const m of followersAt(cell))if(m!==protectedPiece)removeDragonFollower(next,cell,m);
- for(const special of specialsAt(cell))if(!protectedPiece||special.playerId!==protectedPiece.playerId||special.segmentId!==protectedPiece.segmentId)
+ for(const special of specialsAt(cell))if(!protectedPiece||special.playerId!==protectedPiece.playerId||special.segmentId!==protectedPiece.segmentId||(special.followerUid&&special.followerUid!==protectedPiece.uid))
    removeSpecial(next,cell,special);
  cleanupSpecials(next);
  if(protectedPiece){
@@ -198,7 +198,13 @@ export function remotePortalOptions(state){
    for(const [role,parts] of [["road",tile.roads],["city",tile.cities],["field",tile.fields]]){
      for(const part of parts){
        const root=index.bySegment.get(segmentKey(cell.x,cell.y,part.id)),feature=index.features.get(root);
-       if(occupied.has(root)||!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
+       if(!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
+       if(state.civic&&!classic(state)){
+         if(role==="city"&&player.mayorLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"mayor"});
+         if(role==="field"&&player.scarecrowLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"scarecrow"});
+         if(role==="road"&&player.messengerLeft>0&&!occupied.has(root))options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"messenger"});
+       }
+       if(occupied.has(root))continue;
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"big"});
        if(state.civic&&classic(state)){

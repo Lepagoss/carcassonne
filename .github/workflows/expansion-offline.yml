@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +44,8 @@ jobs:
       - run: node tests/civic-rules.test.mjs
       - run: node tests/civic-manifest.test.mjs
       - run: node tests/classic-civic-game.test.mjs
+      - run: node tests/modern-civic-game.test.mjs
+      - run: node tests/modern-civic-phase.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

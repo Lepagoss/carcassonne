@@ -58,7 +58,7 @@ export function placePersonalTile(s,where){
  // The modern hall calls the four adjacent mayors to a meeting, no influence.
  if(!isClassic)for(const d of dirs){
   const cell=at(next,getNeighbor(where.x,where.y,d));
-  for(const m of followersAt(cell))if(m.piece==="mayor")removePiece(next,cell,m);
+  for(const m of followersAt(cell))if(m.piece==="mayor"){removePiece(next,cell,m);next.lastEvents.push({type:"mayor_crisis_return",playerId:m.playerId,x:cell.x,y:cell.y});}
  }
  next.lastEvents.push({type:"personal_tile_placed",playerId:id,...pos(where),tileId:card.id});return next;
 }
@@ -209,8 +209,9 @@ export function modernEnclosureDecisions(s,defs=tileDefinitions(s)){
  const distance=id=>(s.players.findIndex(p=>p.id===id)-s.currentPlayerIndex+s.players.length)%s.players.length;
  return out.sort((a,b)=>distance(a.actorId)-distance(b.actorId)||a.source.y-b.source.y||a.source.x-b.source.x);
 }
-export function activateModernCivic(s,actorId,choice,defs=tileDefinitions(s)){
- const decision=modernEnclosureDecisions(s,defs)[0];
+export function activateModernCivic(s,actorId,choice,defs=tileDefinitions(s),source){
+ const decisions=modernEnclosureDecisions(s,defs);
+ const decision=source?decisions.find(d=>d.actorId===decisions[0]?.actorId&&same(d.source,source)&&owns(d.source,source)):decisions[0];
  if(!decision||decision.actorId!==actorId)fail("INVALID_CIVIC_ACTIVATION");
  const next=structuredClone(s),cell=at(next,decision.source),m=followersAt(cell).find(x=>owns(x,decision.source)),p=player(next,actorId);
  if(decision.kind==="mayor"){
@@ -220,6 +221,7 @@ export function activateModernCivic(s,actorId,choice,defs=tileDefinitions(s)){
    p.meeplesLeft--;addFollower(dest,{playerId:actorId,type:"city",segmentId:choice.segmentId,uid:uid(next)},{allowOccupied:true});
   }
   removePiece(next,cell,m);
+  next.lastEvents.push({type:"mayor_activated",playerId:actorId,source:decision.source,choice});
  }else{
   if(!decision.options.includes(choice))fail("INVALID_SCARECROW_CHOICE");
   if(choice==="lie")m.lying=true;
@@ -227,6 +229,7 @@ export function activateModernCivic(s,actorId,choice,defs=tileDefinitions(s)){
    removePiece(next,cell,m);
    if(choice==="replace"){p.meeplesLeft--;addFollower(cell,{playerId:actorId,type:"field",segmentId:m.segmentId,uid:uid(next)},{allowOccupied:true});}
   }
+  next.lastEvents.push({type:"scarecrow_activated",playerId:actorId,source:decision.source,choice});
  }
  return next;
 }

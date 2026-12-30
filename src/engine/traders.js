@@ -1,7 +1,7 @@
 import { buildFeatures,segmentKey } from "./dsu.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
 import { coordKey,getNeighbor,rotateDir } from "./geometry.js";
-import { followersAt,specialsAt,addSpecial,removeSpecialPiece,removeFollower } from "./pieces.js";
+import { followersAt,specialsAt,addSpecial,removeSpecialPiece,removeFollower,matchesFollowerReference,returnFollowerToSupply } from "./pieces.js";
 import { EngineError } from "./errors.js";
 import { validateMove } from "./meeples.js";
 
@@ -72,6 +72,7 @@ export function detectBuilderTrigger(state,next,newCell){
 export function placeSpecial(next,cell,special){
  if(!special)return;
  const player=next.players.find(p=>p.id===special.playerId);
+ if(!isClassic(next)&&next.civic){const linked=followersAt(cell).find(m=>m.playerId===special.playerId&&m.segmentId===special.segmentId&&(!m.piece||m.piece==="big"));if(!linked?.uid)throw new EngineError("INVALID_SPECIAL_PIECE");special={...special,followerUid:linked.uid};}
  addSpecial(cell,special);player[special.type+"Left"]=0;
  next.lastEvents.push({type:"special_placed",specialType:special.type,playerId:special.playerId,segmentId:special.segmentId,x:cell.x,y:cell.y});
 }
@@ -81,7 +82,7 @@ export function cleanupSpecials(next){
  for(const cell of Object.values(next.board))for(const special of specialsAt(cell)){
   const {playerId,segmentId,type}=special;
   const connected=isClassic(next)?ownsMeeple(next.board,index,component(index,cell,segmentId),playerId):
-    followersAt(cell).some(m=>m.playerId===playerId&&m.segmentId===segmentId);
+    followersAt(cell).some(m=>m.playerId===playerId&&m.segmentId===segmentId&&(!special.followerUid||m.uid===special.followerUid));
   if(!connected){
    next.players.find(p=>p.id===playerId)[type+"Left"]=1;
    removeSpecialPiece(cell,special);
@@ -120,7 +121,7 @@ export function scoreGoodsAndPigs(next,newCell){
    const field=index.features.get(component(index,cell,pig.segmentId));
    let points=0;
    for(const city of field.cities)if(index.features.get(city)?.openEdges===0)points+=3;
-   next.pendingPigChoices.push({actorId:player.id,x:cell.x,y:cell.y,segmentId:pig.segmentId,points});
+   next.pendingPigChoices.push({actorId:player.id,x:cell.x,y:cell.y,segmentId:pig.segmentId,points,...(pig.followerUid?{followerUid:pig.followerUid}:{})});
    // The pig stays reserved until its owner resolves the required choice.
  }
  scorePendingPig(next);
@@ -136,12 +137,12 @@ export function resolvePigChoice(next,actorId,returnFarmer){
  if(!pending||pending.actorId!==actorId||typeof returnFarmer!=="boolean")throw new EngineError("INVALID_PIG_CHOICE");
  const cell=next.board[coordKey(pending.x,pending.y)],player=next.players.find(p=>p.id===actorId);
  const pig=specialsAt(cell).find(s=>s.type==="pig"&&s.playerId===actorId&&s.segmentId===pending.segmentId);
- const farmer=followersAt(cell).find(m=>m.playerId===actorId&&m.type==="field"&&m.segmentId===pending.segmentId);
+ const farmer=followersAt(cell).find(m=>m.playerId===actorId&&m.type==="field"&&m.segmentId===pending.segmentId&&(!pending.followerUid||m.uid===pending.followerUid));
  if(!pig||!farmer)throw new EngineError("INVALID_PIG_STATE");
  removeSpecialPiece(cell,pig);player.pigLeft=1;
  if(returnFarmer){
-   if(farmer.piece==="big")player.bigLeft=1;else player.meeplesLeft++;
-   if(next.fantasy?.fairy?.playerId===player.id&&next.fantasy.fairy.segmentId===farmer.segmentId&&next.fantasy.fairy.x===cell.x&&next.fantasy.fairy.y===cell.y)
+   returnFollowerToSupply(player,farmer.piece);
+   if(matchesFollowerReference(farmer,next.fantasy?.fairy)&&next.fantasy.fairy.x===cell.x&&next.fantasy.fairy.y===cell.y)
       next.fantasy.fairy=null;
    removeFollower(cell,farmer);
  }

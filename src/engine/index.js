@@ -10,5 +10,5 @@ export { createSession, openGame, submitCommand, getGameHistory, getPublicState,
   saveGame, replayGame, CommandError } from "./session.js";
 
 export { getValidSpecialSpots } from "./traders.js";
-export { applyOfficialDragonDecision,getClassicFantasyOptions,getOfficialTowerOptions,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyModernFairyChoice,applyPigChoice,getOfficialCivicOptions,applyOfficialPersonalChoice,applyOfficialCivicTransfer } from "./game.js";
+export { applyOfficialDragonDecision,getClassicFantasyOptions,getOfficialTowerOptions,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyModernFairyChoice,applyPigChoice,getOfficialCivicOptions,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure } from "./game.js";
 export { dragonDecision } from "./dragon-rules.js";

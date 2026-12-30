@@ -88,12 +88,12 @@ export function scoreCompleted(draft) {
   for (const { type, segments, points, followers, playerIds } of inspectFeatures(draft, true)) {
     for (const p of draft.players) {
       if (playerIds.includes(p.id)) p.score += points;
-      for(const follower of followers)if(follower.playerId===p.id&&!(draft.civic&&follower.piece==="wagon"))returnFollowerToSupply(p,follower.piece);
+      for(const follower of followers)if(follower.playerId===p.id&&!(draft.civic&&(follower.piece==="wagon"||(follower.piece==="messenger"&&type==="road"))))returnFollowerToSupply(p,follower.piece);
     }
     for(const f of followers){
       const cell=draft.board[coordKey(f.x,f.y)],m=followersAt(cell).find(x=>matchesFollowerReference(x,f));
       if(draft.fantasy)fairyScoreBonus(draft,cell,m);
-      if(draft.civic&&m.piece==="wagon")draft.civic.transfers.push({piece:{...m},origin:{x:f.x,y:f.y},segments:structuredClone(segments)});
+      if(draft.civic&&(m.piece==="wagon"||(m.piece==="messenger"&&type==="road")))draft.civic.transfers.push({piece:{...m},origin:{x:f.x,y:f.y},segments:structuredClone(segments)});
       removeFollower(cell,m);
     }
     draft.lastEvents.push({ type: "feature_scored", featureType: type, points,
