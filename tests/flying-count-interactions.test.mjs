@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import {createOfficialBaseGame,applyMove,applyOfficialFlightLanding} from "../src/engine/game.js";
+import {seededRandom} from "../src/engine/deck.js";
+import {rollFlightDistance,flightLandingOptions} from "../src/engine/flying-rules.js";
+import {tileDefinitions} from "../src/engine/tile-registry.js";
+import {currentShrineChallenges} from "../src/engine/count-rules.js";
+import {classicCountBoard} from "../data/count-city-graph.js";
+import {followersAt} from "../src/engine/pieces.js";
+const seed=Array.from({length:100},(_,i)=>"fixture-"+i).find(x=>rollFlightDistance(seededRandom("flight:"+x+":0"))===1);
+let s=createOfficialBaseGame({edition:"classic-2.1",expansions:["flying-machines","count-king-robber"],classicSixMode:"cultists",experimentalFlying:true,seed,shuffleFn:items=>[...items.filter(t=>t!=="CFLYG"),"CFLYG"]});
+const [actor,other]=s.players;
+s.board={"0,0":{x:0,y:0,tileId:"CUE",rotation:0,meeple:{type:"monastery",segmentId:"monastery",playerId:other.id}},
+ "0,1":{x:0,y:1,tileId:"B",rotation:0,meeple:{type:"monastery",segmentId:"monastery",playerId:actor.id}}};
+actor.meeplesLeft--;other.meeplesLeft--;
+let next=applyMove(s,{x:1,y:0,rotation:0,fly:"normal"});
+assert.equal(next.flying.pending.spots[0].type,"monastery");next=applyOfficialFlightLanding(next,actor.id,next.flying.pending.spots[0]);
+assert.equal(followersAt(next.board["0,0"]).length,2);assert.equal(currentShrineChallenges(next).length,1);
+s=createOfficialBaseGame({edition:"classic-2.1",expansions:["flying-machines","count-king-robber"],classicSixMode:"count-city-only",classicStart:"count-city",experimentalClassicCountCity:true,experimentalFlying:true,seed});
+const board=classicCountBoard();board["4,1"]={x:4,y:1,tileId:"CFLYG",rotation:0};
+const spots=flightLandingOptions(board,{x:4,y:1},1,tileDefinitions(s)).spots;
+assert.ok(!spots.some(x=>x.segmentId==="core"));
+console.log("Flying + Count/Cultists: provisional shrine landing uses ordinary monastic UID and challenge; synthetic closed Count core excluded.");

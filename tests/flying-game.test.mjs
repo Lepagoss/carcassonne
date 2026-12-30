@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,enumerateFlyingTowerProfiles,enumerateFlyingCivicProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
-import {createOfficialBaseGame,applyMove,getOfficialFlightOptions,previewOfficialPlacement,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions} from "../src/engine/game.js";
+import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,enumerateFlyingTowerProfiles,enumerateFlyingCivicProfiles,enumerateFlyingCountProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {createOfficialBaseGame,applyMove,getOfficialFlightOptions,previewOfficialPlacement,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getOfficialCountOptions} from "../src/engine/game.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
 import {getValidPlacements} from "../src/engine/placements.js";
 import {getValidMeepleSpots} from "../src/engine/meeples.js";
@@ -12,11 +12,13 @@ import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {flightLandingOptions,blockedFlightLandings} from "../src/engine/flying-rules.js";
 assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["flying-machines"]}));
 assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","sieges-defenders"],experimentalFlying:true}));
-const profiles=process.env.FLY_CIVIC?enumerateFlyingCivicProfiles():process.env.FLY_TOWER?enumerateFlyingTowerProfiles():process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
-assert.equal(profiles.length,process.env.FLY_CIVIC?576:process.env.FLY_TOWER?288:process.env.FLY_DRAGON?144:72);
+const profiles=process.env.FLY_COUNT?enumerateFlyingCountProfiles():process.env.FLY_CIVIC?enumerateFlyingCivicProfiles():process.env.FLY_TOWER?enumerateFlyingTowerProfiles():process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
+assert.equal(profiles.length,process.env.FLY_COUNT?6336:process.env.FLY_CIVIC?576:process.env.FLY_TOWER?288:process.env.FLY_DRAGON?144:72);
+const selected=profiles.slice(Number(process.env.FLY_START??0),Number(process.env.FLY_START??0)+Number(process.env.FLY_LIMIT??profiles.length));
 const keys=new Set();
-for(const p of profiles){const key=await profileDigest(p);assert.ok(!keys.has(key));keys.add(key);}
-let games=0,steps=0,rolls=0,landings=0,misses=0,big=0,occupied=0,pigChoices=0,specials=0,bonusTurns=0,dragonSteps=0,fairies=0,portals=0,floorActions=0,watchmen=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0;
+for(const p of (process.env.FLY_PROFILE_ONLY?profiles:selected)){const key=await profileDigest(p);assert.ok(!keys.has(key));keys.add(key);}
+if(process.env.FLY_PROFILE_ONLY){assert.equal(keys.size,profiles.length);console.log(JSON.stringify({profileIdentities:keys.size}));process.exit(0);}
+let games=0,steps=0,rolls=0,landings=0,misses=0,big=0,occupied=0,pigChoices=0,specials=0,bonusTurns=0,dragonSteps=0,fairies=0,portals=0,floorActions=0,watchmen=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0;
 for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(process.env.FLY_START??0)+Number(process.env.FLY_LIMIT??profiles.length))){
  assert.equal(offlineProfile(profile).trainingEligible,false);
  const seed="flying:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
@@ -26,7 +28,7 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   assert.ok(++steps<600000);
   const defs=tileDefinitions(s);
   for(const player of s.players){
-   const onBoard=Object.values(s.board).flatMap(followersAt).filter(m=>m.playerId===player.id);
+   const onBoard=[...Object.values(s.board).flatMap(followersAt),...Object.values(s.count?.districts??{}).flat(),...(s.count?.pending?.released??[])].filter(m=>m.playerId===player.id);
    for(const [piece,key,count] of [["normal","meeplesLeft",7],["big","bigLeft",1],["abbot","abbotLeft",1]]){
     if(player[key]===undefined)continue;
     const reserve=s.flying.pending?.actorId===player.id&&s.flying.pending.piece===piece?1:0;
@@ -36,6 +38,15 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   if(s.ruleset.expansions.includes("traders-builders"))for(const p of s.players){const pieces=Object.values(s.board).flatMap(specialsAt).filter(m=>m.playerId===p.id);assert.equal(p.pigLeft+pieces.filter(m=>m.type==="pig").length,1);assert.equal(p.builderLeft+pieces.filter(m=>m.type==="builder").length+(s.pendingBuilder&&s.players[s.currentPlayerIndex].id===p.id?1:0),1);}
   const obs=publicOfficialState(session,actor);
   assert.ok(!Object.hasOwn(obs.flying,"seed"));assert.ok(!Object.hasOwn(obs.flying,"nextUid"));
+  if(getOfficialCountOptions(s)){
+   const c=getOfficialCountOptions(s);let action;
+   if(c.kind==="entry"){const o=rand()<.9?choose(c.options):null;action={countAction:{kind:"entry",choice:o?{...o,moveCountTo:choose(c.districts)}:null}};if(o)countEntries++;}
+   else if(c.kind==="feature-order")action={countAction:{kind:"feature-order",key:choose(c.options).key}};
+   else if(c.kind==="release"){const choices=c.figures.filter(()=>rand()<.8).map(f=>({uid:f.uid,target:choose(c.targets)}));action={countAction:{kind:"release",choices}};countReleases+=choices.length;}
+   else if(c.kind==="market-release"){action={countAction:{kind:"market-release",choice:{uid:choose(c.figures).uid,target:choose(c.targets)}}};marketReleases++;}
+   else throw new Error("Unknown Count decision");
+   session=submitOfficialMove(session,obs.decisionActorId,action);continue;
+  }
   if(s.civic?.pending){
    const q=s.civic.pending;let action;
    if(q.kind==="personal"){action={usePersonal:q.mustPlace||rand()<.25};if(action.usePersonal)personal++;}
@@ -113,10 +124,10 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   session=next;
  }
  const final=session.state;assert.equal(final.flying.pending,null);
- for(const p of final.players){const on=Object.values(final.board).flatMap(followersAt).filter(m=>m.playerId===p.id);const pr=(final.tower?.prisoners??[]).filter(q=>q.ownerId===p.id);assert.equal(p.meeplesLeft+on.filter(m=>!m.piece).length+pr.filter(q=>q.piece==="normal").length,7);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+on.filter(m=>m.piece==="big").length+pr.filter(q=>q.piece==="big").length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+on.filter(m=>m.piece==="abbot").length+pr.filter(q=>q.piece==="abbot").length,1);}
+ for(const p of final.players){const on=[...Object.values(final.board).flatMap(followersAt),...Object.values(final.count?.districts??{}).flat()].filter(m=>m.playerId===p.id);const pr=(final.tower?.prisoners??[]).filter(q=>q.ownerId===p.id);assert.equal(p.meeplesLeft+on.filter(m=>!m.piece).length+pr.filter(q=>q.piece==="normal").length,7);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+on.filter(m=>m.piece==="big").length+pr.filter(q=>q.piece==="big").length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+on.filter(m=>m.piece==="abbot").length+pr.filter(q=>q.piece==="abbot").length,1);}
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,final);
  assert.equal(Object.values(final.board).filter(t=>tileDefinitions(final).get(t.tileId)?.flightDirection).length+final.discardedTiles.filter(t=>tileDefinitions(final).get(t)?.flightDirection).length+(final.hiddenRemoved??[]).filter(t=>tileDefinitions(final).get(t)?.flightDirection).length,8);
  games++;console.log("passed",profile.edition,profile.playerCount,profile.expansions.join("+"));
 }
 assert.equal(rolls,landings+misses);
-console.log(JSON.stringify({games,steps,rolls,landings,misses,big,occupied,pigChoices,specials,bonusTurns,dragonSteps,fairies,portals,floorActions,watchmen,ransoms,captures,personal,civicEnclosures,civicTransfers,classicBarns}));
+console.log(JSON.stringify({games,steps,rolls,landings,misses,big,occupied,pigChoices,specials,bonusTurns,dragonSteps,fairies,portals,floorActions,watchmen,ransoms,captures,personal,civicEnclosures,civicTransfers,classicBarns,countEntries,countReleases,marketReleases}));

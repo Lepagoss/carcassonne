@@ -36,7 +36,7 @@ export function flightLandingOptions(board,origin,distance,definitions=tileDefin
    if(part.placeable!==false&&f?.openEdges>0)spots.push({type,segmentId:part.id,...target});
   }
  }
- if(tile.monastery){
+ if(tile.monastery||tile.shrine){
   let count=0;for(let x=cell.x-1;x<=cell.x+1;x++)for(let y=cell.y-1;y<=cell.y+1;y++)if(board[coordKey(x,y)])count++;
   if(count<9)spots.push({type:"monastery",segmentId:"monastery",...target});
  }

@@ -124,6 +124,7 @@ jobs:
       - run: node tests/flying-dragon-interactions.test.mjs
       - run: node tests/flying-tower-interactions.test.mjs
       - run: node tests/flying-civic-interactions.test.mjs
+      - run: node tests/flying-count-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1031,3 +1032,18 @@ jobs:
         with:
           node-version: '24'
       - run: FLY_CIVIC=1 FLY_START=${{ matrix.start }} FLY_LIMIT=48 node tests/flying-game.test.mjs
+
+  flying-count-smoke:
+    if: github.ref_name == 'expansions/flying-machines-count-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 574, 576, 1726, 1728, 4030, 4032, 5182, 5184, 6334]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FLY_COUNT=1 FLY_START=${{ matrix.start }} FLY_LIMIT=2 node tests/flying-game.test.mjs
