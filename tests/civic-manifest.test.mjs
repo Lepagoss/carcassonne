@@ -61,3 +61,15 @@ assert.deepEqual(modernDefs.get("L").roads[0].ends.map(e=>e.segmentId),["r2","r3
 assert.deepEqual(modernDefs.get("T").roads[0].ends,[{type:"city",segmentId:"c1"}]);
 assert.deepEqual(modernDefs.get("J").roads[0].ends,[]);
 console.log("Base messenger road endpoint table covers all road cards without changing legacy definitions.");
+const fullModern={version:2,ruleset:{edition:"modern-2025",expansions:["river","abbot","inns-cathedrals","traders-builders","dragon-fairy","towers-thieves","messengers-mayors"]}};
+const allModern=tileDefinitions(fullModern);
+for(const t of allModern.values())for(const r of t.roads){
+ assert.ok(Array.isArray(r.ends),t.id);
+ for(const e of r.ends)assert.ok((e.type==="road"?t.roads:t.cities).some(p=>p.id===e.segmentId),t.id);
+}
+assert.deepEqual(allModern.get("MIV").roads[2].ends,[{type:"city",segmentId:"c1"}]);
+assert.deepEqual(allModern.get("MII").roads.find(r=>r.id==="r3").ends.map(e=>e.segmentId),["r1","r2","r4","c1"]);
+assert.deepEqual(allModern.get("MTC").roads[1].ends,[]);
+assert.deepEqual(allModern.get("MTB").roads.map(r=>r.ends),[[],[]]);
+assert.deepEqual(allModern.get("MTWH").roads[0].ends.map(e=>e.segmentId),["r2","r3"]);
+console.log("All prior modern expansion road IDs carry explicit messenger metadata; bridge, city and junction distinctions checked.");
