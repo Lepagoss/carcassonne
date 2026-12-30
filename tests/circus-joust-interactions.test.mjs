@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame,getOfficialCircusOptions,getValidPlacements} from '../src/engine/index.js';
+import {tournamentSetup,nominationOptions} from '../src/engine/joust-rules.js';
+import {tileDefinitions} from '../src/engine/tile-registry.js';
+const fresh=expansions=>createOfficialBaseGame({edition:'modern-2025',expansions:['circus-artists','jousts-crests',...expansions],experimentalCircus:true,experimentalJousts:true,players:[{name:'a'},{name:'b'},{name:'c'}],seed:1});
+let s=fresh(['inns-cathedrals','traders-builders']);
+const defs=[...tileDefinitions(s).values()],count=defs.filter(d=>['inns-cathedrals','traders-builders','circus-artists'].includes(d.expansion)&&d.deckGroup!=='river'&&d.deckGroup!=='tower'&&!d.personal).reduce((n,t)=>n+t.count,0);
+assert.equal(defs.filter(d=>d.expansion==='circus-artists').reduce((n,t)=>n+t.count,0),19);
+assert.equal(s.joust.stacks.length,tournamentSetup(3,count).stacks);
+assert.equal(s.joust.crownRole,tournamentSetup(3,count).crownRole);
+const model=fresh([]);model.board={'0,0':{x:0,y:0,tileId:'B',rotation:0,meeple:{playerId:'p1',type:'field',segmentId:'f1',piece:'ringmaster'}}};model.players[0].ringmasterLeft=0;
+const after=structuredClone(model);after.board['1,0']={x:1,y:0,tileId:'B',rotation:0,meeple:null};assert.deepEqual(nominationOptions(model,after,[{x:1,y:0}],'p1'),[]);
+model.board['0,0'].meeple={playerId:'p1',type:'field',segmentId:'f1'};assert.ok(nominationOptions(model,after,[{x:1,y:0}],'p1').length);
+s.joust.prizeActive=true;assert.deepEqual(getOfficialCircusOptions(s,getValidPlacements(s)[0]),{acrobats:[],pyramids:[],portalAcrobats:[]});
+console.log('Modern 19-card tournament chart, ringmistress nomination exclusion and prize-stage circus exclusion verified.');

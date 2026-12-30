@@ -158,3 +158,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 - #10 + classic #6 Count, King/Robber, Cultists and River II: 6,336 distinct candidate identities verified, representative complete games/replays and targeted ringmaster district custody. Full CI configured; Count/performance scoring order remains provisional. Corrected classic Barn special-option exclusivity discovered in full #5 testing. No training or production.
   Local sample final result: 26/26, including the corrected complex shard.
+
+- #10 + modern #6 Jousts: 20/20 representative complete games/replays, 576 candidate identities. Correct tournament chart includes 19 Circus land cards; ringmistress nomination and prize-stage exclusivity verified. Full CI configured. No training or production. Next Siege.
