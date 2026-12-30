@@ -1,6 +1,6 @@
 # Digital Carcassonne
 
-Browser-based Carcassonne for 2–5 players. The original catalogue is `index.html`; local pass-and-play is `game.html`. Online mode is served by the included Node server, opening the lobby at `/`.
+Browser-based Carcassonne for 2–5 players. The original catalogue is `tile-preview.html`; local pass-and-play is `game.html`. Online mode is served by the included Node server, opening the lobby at `/`.
 
 ## Run locally
 Requires Node 24 (no application package installation).
