@@ -205,3 +205,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + early modules: 72/72 seeded sessions and exact replay through base, Abbot, River and Inns, including six players. Hidden message deck never enters public observation; targeted authoritative city completion/marker decision/reveal/extra turn in both editions. No training or production. Flying and Traders next.
 
 - Mini #2 Messages + Flying: 72/72 additional seeded complete sessions and exact replay; targeted actual flight onto a monastery, ordinary road scoring, then card 8 return of the exact flown figure UID. Flight commitment, privacy and marker choice kept separate. Traders/Builders next; no training or production.
+
+- Mini #2 Messages + Traders/Builders: 144/144 seeded complete games and exact replay, with or without Flying. 19,168 decisions, 366 messages, 229 pig decisions, 205 builder-turn observations. Actual three consecutive turns and persistent multi-owner score ledger verified. No production or training; Dragon/Fairy next.

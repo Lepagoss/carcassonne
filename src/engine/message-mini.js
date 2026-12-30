@@ -1,5 +1,6 @@
 // Mini #2, isolated rule kernel. Authoritative turn integration lives outside
 // this module; never admit a profile just because the kernel tests pass.
+import {cleanupSpecials} from "./traders.js";
 import {messageCards} from "../../data/message-mini-cards.js";
 import {seededRandom,shuffle} from "./deck.js";
 import {inspectFeatures} from "./scoring.js";
@@ -17,7 +18,7 @@ const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y&&a?.segmentId===b?.segmentId&&a?.uid=
 export function initMessageMini(s,{seed}={}){
  const next=structuredClone(s);
  next.messages={deck:shuffle(messageCards(s.ruleset.edition).map(c=>c.id),seededRandom("messages:"+String(seed??"default"))),
-  markers:Object.fromEntries(s.players.map(p=>[p.id,{main:p.score,courier:0}])),pending:null,stage:null,turnExtra:false,finalized:false};
+  markers:Object.fromEntries(s.players.map(p=>[p.id,{main:p.score,courier:0}])),pending:null,stage:null,turnExtra:false,queuedExtra:0,awards:[],finalized:false};
  return next;
 }
 export function publicMessageMini(s){
@@ -78,7 +79,7 @@ export function beginMessageScoring(s,awards){
  const expected=Object.fromEntries(next.players.map(p=>[p.id,p.score-m.markers[p.id].main-m.markers[p.id].courier]));
  for(const p of next.players)if(expected[p.id]!==positive.filter(a=>a.playerId===p.id).reduce((n,a)=>n+a.points,0))fail();
  const queue=classic(next)?positive:next.players.filter(p=>expected[p.id]>0).map(p=>({playerId:p.id,points:expected[p.id]}));
- m.stage={actorId:id,queue:structuredClone(queue),triggered:false,baseDrawn:false,activeCard:null,chosenMarker:null,reward:false};
+ m.awards=[];m.stage={actorId:id,queue:structuredClone(queue),triggered:false,baseDrawn:false,activeCard:null,chosenMarker:null,reward:false};
  finishAllocation(next);return next;
 }
 export function allocateMessageScore(s,id,marker){
@@ -106,9 +107,9 @@ export function resolveMessageAction(s,id,choice){
  let points=option.kind==="fallback"?2:option.points??0;
  if(option.target){
   const cell=next.board[coordKey(option.target.x,option.target.y)],piece=followersAt(cell).find(q=>matchesFollowerReference(q,{...option.target,playerId:id}));
-  if(!piece)fail();removeFollower(cell,piece);returnFollowerToSupply(player(next,id),piece.piece);
+  if(!piece)fail();removeFollower(cell,piece);returnFollowerToSupply(player(next,id),piece.piece);cleanupSpecials(next);
  }
- if(option.kind==="extra-turn")m.turnExtra=true;
+ if(option.kind==="extra-turn"){m.queuedExtra=(m.queuedExtra??0)+1;m.turnExtra=true;}
  player(next,id).score+=points;
  next.lastEvents.push({type:"message_resolved",playerId:id,card,action:option.kind,points,...(option.target?{target:option.target}:{})});
  m.deck.push(card);stage.activeCard=null;
@@ -124,5 +125,5 @@ export function finalizeMessageMini(s){
  if(!s.messages)return s;
  if(s.messages.pending||s.messages.stage)fail();
  for(const p of s.players)s.messages.markers[p.id]={main:p.score,courier:0};
- s.messages.finalized=true;s.messages.turnExtra=false;return s;
+ s.messages.finalized=true;s.messages.turnExtra=false;s.messages.queuedExtra=0;s.messages.awards=[];return s;
 }

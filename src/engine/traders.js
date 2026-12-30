@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 import {castleCoversFeature} from "./buildings-rules.js";
 import {prepareBridgeMove} from "./bridge-overlay.js";
 import { buildFeatures,segmentKey } from "./dsu.js";
@@ -136,7 +137,7 @@ export function scoreGoodsAndPigs(next,newCell){
 function scorePendingPig(next){
  const pending=next.pendingPigChoices[0];
  if(!pending)return;
- next.players.find(p=>p.id===pending.actorId).score+=pending.points;
+ next.players.find(p=>p.id===pending.actorId).score+=pending.points;recordMessageAward(next,pending.actorId,pending.points);
  next.lastEvents.push({type:"pig_scored",playerId:pending.actorId,points:pending.points,x:pending.x,y:pending.y});
 }
 export function resolvePigChoice(next,actorId,returnFarmer){

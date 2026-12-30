@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 import {initMessageMini,beginMessageScoring,allocateMessageScore,resolveMessageAction} from "./message-mini.js";
 import {flightLandingOptions,rollFlightDistance,blockedFlightLandings} from "./flying-rules.js";
 import {initCircus,acrobatPlacementOptions,pyramidScoreOptions,placeAcrobat,scorePyramid,moveBigTop} from "./circus-rules.js";
@@ -265,7 +266,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false,experimentalCircus=false,experimentalFlying=false,experimentalMessages=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
-  if(ruleset.expansions.includes("messages-mini")&&(!experimentalMessages||ruleset.expansions.some(x=>!["messages-mini","abbot","river","inns-cathedrals","flying-machines"].includes(x))))throw new RangeError("Messages mini experiment incomplete");
+  if(ruleset.expansions.includes("messages-mini")&&(!experimentalMessages||ruleset.expansions.some(x=>!["messages-mini","abbot","river","inns-cathedrals","flying-machines","traders-builders"].includes(x))))throw new RangeError("Messages mini experiment incomplete");
   if(experimentalMessages&&!ruleset.expansions.includes("messages-mini"))throw new RangeError("Messages mini required");
   if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","bridges-castles-bazaars","castles-bridges","hills-sheep","sheep-shepherds","under-big-top","circus-artists",...(experimentalMessages?["messages-mini"]:[])].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
   if(experimentalFlying&&!ruleset.expansions.includes("flying-machines"))throw new RangeError("Flying Machines module required");
@@ -518,7 +519,7 @@ function resolveMove(state, move, advance) {
     if(next.fantasy?.fairy?.playerId===playerId&&next.fantasy.fairy.segmentId===abbot.segmentId&&next.fantasy.fairy.x===recalled.x&&next.fantasy.fairy.y===recalled.y)
       next.fantasy.fairy=isClassic(next)?{x:recalled.x,y:recalled.y}:null;
     if(next.sheep)points+=vineyardBonus(next,recalled,abbot.type,{recall:true});
-    player.abbotLeft=1; player.score+=points;
+    player.abbotLeft=1; player.score+=points;recordMessageAward(next,player.id,points);
     next.lastMove.recallAbbot=true;
     next.lastEvents.push({type:"abbot_recalled",playerId,x:recalled.x,y:recalled.y,points,featureType:abbot.type});
   }
@@ -831,8 +832,9 @@ function completeTurn(next,advance){
     next.bonusTurn=next.pendingBonus===true;
     next.pendingBonus=false;
   }
-  const messageExtra=next.messages?.turnExtra===true;
-  if(next.messages)next.messages.turnExtra=false;
+  const messageExtra=!next.bonusTurn&&!riverExtra&&(next.messages?.queuedExtra??0)>0;
+  if(messageExtra)next.messages.queuedExtra--;
+  if(next.messages)next.messages.turnExtra=next.messages.queuedExtra>0;
   next.turnNumber++;
   if(!next.bonusTurn&&!riverExtra&&!messageExtra)next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;
   if(advance)drawNext(next,{skipPersonal:riverExtra});
@@ -853,12 +855,7 @@ export function applyPigChoice(state,actorId,returnFarmer){
 // Optional fairy assignment happens after ALL scoring (including pig decisions).
 function afterScoring(next,advance){
   if(next.messages&&advance){
-    const awards=[];
-    for(const ev of next.lastEvents??[]){
-      if(ev.type==="feature_scored"&&ev.points>0)for(const playerId of ev.playerIds)awards.push({playerId,points:ev.points});
-      if(ev.type==="abbot_recalled"&&ev.points>0)awards.push({playerId:ev.playerId,points:ev.points});
-    }
-    next=beginMessageScoring(next,awards);
+    next=beginMessageScoring(next,next.messages.awards);
     if(next.messages.pending)return next;
   }
   if(next.circus&&next.lastMove&&tileDefinition(next,next.lastMove.tileId)?.circusSite&&next.circus.lastMoveTurn!==next.turnNumber){const {x,y}=next.lastMove;if(advance)next=moveBigTop(next,{x,y});else next.lastEvents.push({type:"circus_pending",x,y});next.circus.lastMoveTurn=next.turnNumber;}

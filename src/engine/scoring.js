@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 import {finalizeMessageMini} from "./message-mini.js";
 import {ringmasterBonus,finishCircus} from "./circus-rules.js";
 import {hillTieWinners,vineyardBonus} from "./sheep-rules.js";
@@ -98,7 +99,7 @@ export function scoreCompleted(draft) {
   if(["cultists","king-robber-cultists"].includes(draft.ruleset?.classicSixMode))resolveCompletedShrineChallenges(draft);
   for (const { type, segments, points, followers, playerIds } of inspectFeatures(draft, true)) {
     for (const p of draft.players) {
-      if (playerIds.includes(p.id)) p.score += points;
+      if (playerIds.includes(p.id)){p.score += points;recordMessageAward(draft,p.id,points);}
       for(const follower of followers)if(follower.playerId===p.id&&!(draft.civic&&(follower.piece==="wagon"||(follower.piece==="messenger"&&type==="road"))))returnFollowerToSupply(p,follower.piece);
     }
     for(const f of followers){

@@ -23,3 +23,8 @@ Local result: 72/72 sessions, 7187 decisions, 716 score-marker choices, 133 reve
 
 ## Flying Machines
 Flight roll/landing resolves before the ordinary score-marker allocation. A message can return the exact committed flown figure (including a UID-tagged occupant on a shared feature), with no change to the already-scored completed road. All 72 additional seeded sessions and exact replay pass in both editions, with 204 flight attempts, 43 landings and 138 revealed messages. Targeted actual staged road score and card 8 interaction passes. Later modules remain gated.
+
+## Traders & Builders
+An authoritative private score-award ledger persists through all pig decisions (the transient UI event list is not a ledger). Modern completed-feature and pig points aggregate once per player. Classical awards retain their individual order. Returning a figure using message 8 also removes a now-unlinked builder/pig. A separately queued message extra turn is not lost when the same placement triggers the builder; targeted actual three consecutive turns in both editions pass. Modern Big Box explicitly permits three turns in a row; the builder leg is consumed before the independent message leg, a sequencing choice for independent publisher review. A targeted actual city closure with two pig owners confirms that the 8 ordinary points and both three-point pig awards survive the required staged returns, with one marker allocation per player.
+
+Local matrix: 144/144 complete games/exact session replays in both editions, with and without Flying, 19168 decisions, 1865 marker allocations, 366 messages, 229 pig choices, 205 builder-turn observations and 975 privacy-invariant previews. Legacy 30 games/2130 moves regression passes.
