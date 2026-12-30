@@ -61,3 +61,14 @@ addFollower(z.board["0,0"],m("p1","field","f1",undefined,"converted"),{allowOccu
 z.board["0,0"].special={type:"pig",playerId:"p1",segmentId:"f1",followerUid:"original"};z.players[0].pigLeft=0;z.players[0].meeplesLeft=5;
 removeDragonFollower(z,z.board["0,0"],followersAt(z.board["0,0"])[0]);cleanupSpecials(z);assert.equal(z.players[0].pigLeft,1);assert.equal(followersAt(z.board["0,0"])[0].uid,"converted");
 console.log("Modern civic phase order, crisis, immediate scarecrow, road-to-road/city transfer, Hall goods and linked attachment identity passed.");
+// The Dragon & Fairy rulebook p3 prohibits moving a meeple onto any hoard,
+// including a Messenger transferring along a completed road.
+import {messengerDestinations} from "../src/engine/civic-rules.js";
+let blocked=initDragonState(fixture(["inns-cathedrals"]).state);
+blocked.board={"0,0":c(0,0,"MIV"),"1,0":c(1,0,"A",1),"0,-1":c(0,-1,"M",2)};
+const finishedRoad=[{x:0,y:0,segmentId:"r1"},{x:1,y:0,segmentId:"r1"}];
+assert.equal(messengerDestinations(blocked,finishedRoad).length,2);
+blocked.fantasy.hoards=[{x:0,y:0}];blocked.fantasy.dragon={x:0,y:-1};
+assert.equal(messengerDestinations(blocked,finishedRoad).length,0);
+blocked.fantasy.dragon=null;assert.deepEqual(messengerDestinations(blocked,finishedRoad).map(p=>[p.x,p.y]),[[0,-1]]);
+console.log("Messenger destination excludes both hoards and the occupied dragon tile.");

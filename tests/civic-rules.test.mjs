@@ -99,3 +99,6 @@ const cap=classicCaptureOptions(tc,{x:0,y:0})[0];assert.equal(cap.uid,"mp");
 tc=applyClassicTowerFloor(tc,{x:0,y:0},cap);assert.equal(tc.players[1].mayorLeft,0);assert.equal(tc.tower.prisoners[0].piece,"mayor");
 tc.currentPlayerIndex=1;tc.players[1].score=3;tc=ransomPrisoner(tc,tc.tower.prisoners[0].id);assert.equal(tc.players[1].mayorLeft,1);assert.equal(tc.players[1].meeplesLeft,7);
 console.log("Classical Tower captured mayor and ransom returned the correct special supply.");
+let wd=initDragonState(w);wd.fantasy.dragon={x:1,y:0};
+assert.ok(!wagonDestinations(wd,{x:0,y:0}).some(o=>o.x===1&&o.y===0));
+console.log("Wagon cannot relocate onto the occupied dragon tile.");

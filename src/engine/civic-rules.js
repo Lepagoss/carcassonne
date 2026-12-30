@@ -170,9 +170,12 @@ export function barnFinalBonus(s,id,defs=tileDefinitions(s)){
  }
  return n;
 }
+// Any relocation is a meeple placement: never the occupied dragon tile,
+// and 2025 rulebook p3 forbids moving a figure onto any dragon hoard.
+const safeDestination=(s,where)=>!same(s.fantasy?.dragon,where)&&(classic(s)||!s.fantasy?.hoards?.some(h=>same(h,where)));
 export function wagonDestinations(s,origin,defs=tileDefinitions(s)){
  const i=graph(s,defs),out=[];
- for(const cell of Object.values(s.board).filter(c=>Math.abs(c.x-origin.x)<=1&&Math.abs(c.y-origin.y)<=1)){
+ for(const cell of Object.values(s.board).filter(c=>Math.abs(c.x-origin.x)<=1&&Math.abs(c.y-origin.y)<=1&&safeDestination(s,c))){
   const t=defs.get(cell.tileId);if(!t||t.townHall)continue;
   for(const [role,parts] of [["city",t.cities],["road",t.roads]])for(const p of parts.filter(p=>p.placeable!==false)){
    const root=component(i,cell,p.id),feature=i.features.get(root);
@@ -195,7 +198,7 @@ export function messengerDestinations(s,completedRoadSegments,defs=tileDefinitio
    if(f&&f.type===end.type&&f.openEdges>0)roots.add(root);
   }
  }
- return [...roots].flatMap(root=>{const f=i.features.get(root);return f.segments.map(seg=>({...seg,type:f.type}));});
+ return [...roots].flatMap(root=>{const f=i.features.get(root);return f.segments.filter(seg=>safeDestination(s,seg)).map(seg=>({...seg,type:f.type}));});
 }
 export function modernEnclosureDecisions(s,defs=tileDefinitions(s)){
  if(classic(s))return [];
