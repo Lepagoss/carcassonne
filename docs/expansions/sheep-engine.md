@@ -1,6 +1,6 @@
 # #9 — Hills & Sheep / Sheep & Shepherds: isolated foundations
 
-Current status: no full manifest, no playable official profile, no training or production admission.
+Current status: full candidate physical manifest transcribed; independent geometry review and authoritative turn pipeline pending, no playable official profile, no training or production admission.
 
 ## Publisher sources
 
@@ -16,12 +16,16 @@ Current status: no full manifest, no playable official profile, no training or p
 
 `src/engine/dsu.js`: optional explicit city-edge seam ports with four logical lanes, normal city spans all lanes; no changes to ordinary geometry when no split city is present. C2 offset opposing seam joins all four city parts (or ordinary city joins both); C3.1 identical centered split seams keep two cities. Counts missing directions once per city segment. C2 counterpart special field seam opposite the city tip is F; top/bottom fields stay separate against an identical rotated tile. Explicit tests on both abstract and physical-evidence seam definitions.
 
-`data/tiles-sheep-evidence.js`: partial card evidence only; never imported into `tile-registry.js`. Four C2 faces E, K×2, L×2 and O (six physical cards) cross-checked against [C2 card catalogue](https://carcassonne.explain.games/items/shepherd?edition=C2&release=standard) where cached artwork exists and publisher p5. C3.1 p1/p5 establish four example faces including two centered split cities, separated fields/cities, and geese River bend with monastery. Labels deliberately provisional; do not extend inventory based on visual similarity. Complete physical images unavailable in the sources accessible so far; full atlas still needed. No scans or artworks included in repository.
+`data/tiles-sheep-evidence.js`: partial card evidence only; never imported into `tile-registry.js`. Four C2 faces E, K×2, L×2 and O (six physical cards) cross-checked against [C2 card catalogue](https://carcassonne.explain.games/items/shepherd?edition=C2&release=standard) where cached artwork exists and publisher p5. C3.1 p1/p5 establish four example faces including two centered split cities, separated fields/cities, and geese River bend with monastery. Labels deliberately provisional; do not extend inventory based on visual similarity. The same catalogue was then opened interactively and all remaining individual tile fronts inspected; see full manifest below. No scans or artworks included in repository.
 
 Targeted tests in `tests/sheep-rules.test.mjs`: both edition placement and merged flocks, visible token multiset and hidden order, grow/wolf/individual removal/cashout, classic/modern goose and closed-field differences, hidden hill card, vineyard timing, split-city and field seam, modern wolf/redeploy, classic follower-before-choice, failed repeated stage, and explicit rejection of official #9 profiles. Existing ordinary engine regression passed (30 seeded games, 2,130 moves).
 
+## Full candidate inventory
+
+All 16 C2 lettered faces and 18 C3.1 catalogue groups, including the two visually distinct L copies shown on publisher p5, reviewed via the [C2 tile inventory](https://carcassonne.explain.games/items/hills-sheep-land-tiles?edition=C2#tiles) and [C3.1 tile inventory](https://carcassonne.explain.games/items/hills-sheep-land-tiles?edition=C3.1#tiles). Both linked to original public physical fronts and match publisher counts. C2 18 cards = 8 hills, 8 vineyards, 2 monastery cards; two duplicate K/L counts. C3.1 19 cards = 9 normal geese + 8 vineyards + 1 ordinary monastery + 1 geese River bend. L-geese and L-vineyard are separate physical variants with centered seam. `data/tiles-sheep.js` records 35 unique faces, including explicit city half-edge lanes, separate village road ends and river banks. L is deliberately rotated 90° clockwise from thumbnail orientation in both editions (split edge E). `tests/sheep-manifest.test.mjs`: 140 rotations, 37 physical card counts, full terrain and segment/port coverage, connection rules and bridge alias identity, zero failures. Independent physical/rule interaction review still required.
+
 ## Remaining gates
 
-1. Confirm all 18/19 card fronts/counts, ports, symbols and exact orientations, especially city split and barn vertices; add full manifest and physical validator. Official source and independent check required.
+1. Independently validate the full 18/19 candidate manifest, especially city split, field separation, village roads, barn vertices and garden flags. Do not equate complete transcription with certified official rules.
 2. Connect separate stage to actual draw/placement/follower/score pipeline; hidden bag and hill cards must survive save/replay, and public unseen land sampler must cover hidden hill cards. Resolve last-hill / unplaceable-hill handling and newly placed shepherd on already enclosed modern field with publisher evidence; no guessed rule. Check grow/score with classic simultaneous enclosure, abbey wildcard and bridge, all River paths, tower/dragon/fairy/messenger/siege/joust/castle/farm interactions, final no sheep points. Ensure no training until verified.
 3. Full profile/sample matrix per edition (including optional classic submodule choices where supported); evaluate performance. Then #10 and mini-expansions.
