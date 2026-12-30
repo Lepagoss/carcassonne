@@ -1,20 +1,24 @@
 // @ts-check
-import { BASE_TILES } from "../../data/tiles-base.js";
+import { tileDefinitions } from "./tile-registry.js";
 import { buildFeatures } from "./dsu.js";
+import { hasTraders,classicPigBonus,goodsBonus } from "./traders.js";
+import { followersAt,removeFollower } from "./pieces.js";
+import { fairyScoreBonus,fairyFinalBonus } from "./dragon-rules.js";
 import { coordKey } from "./geometry.js";
 
 /** @typedef {import("./types.js").GameState} State */
-const tiles = new Map(BASE_TILES.map(t => [t.id, t]));
+
 const categories = /** @type {const} */ ({
-  city: "cities", field: "fields", road: "roads", monastery: "monasteries",
+  city: "cities", field: "fields", road: "roads", monastery: "monasteries", garden: "gardens",
 });
 
 /** @param {State["board"]} board */
-function* objects(board, { features } = buildFeatures(board)) {
+function* objects(board, { features }, tiles, abbot, classic) {
   for (const { type, segments, openEdges, cities } of features.values()) {
     const complete = type !== "field" && openEdges === 0;
     let points = 0;
     let shields = 0;
+    let hasInn=false,hasCathedral=false;
     if (type === "field") {
       for (const city of cities) if (features.get(city)?.openEdges === 0) points += 3;
     } else {
@@ -22,16 +26,25 @@ function* objects(board, { features } = buildFeatures(board)) {
       for (const { x, y, segmentId } of segments) {
         const key = coordKey(x, y);
         cells.add(key);
-        if (type === "city" && tiles.get(board[key].tileId)?.cities.some(
-          c => c.id === segmentId && c.shield)) shields++;
+        const tile=tiles.get(board[key].tileId);
+        if(type==="city"){
+          const city=tile?.cities.find(c=>c.id===segmentId);
+          if(city?.shield)shields++;
+          if(city?.cathedral)hasCathedral=true;
+        }
+        if(type==="road"&&tile?.roads.some(r=>r.id===segmentId&&r.inn))hasInn=true;
       }
       points += cells.size + shields;
-      if (complete && type === "city") points *= 2;
+      if(complete && type==="city")points*=hasCathedral?3:2;
+      if(complete && type==="road" && hasInn)points*=2;
+      if(!complete && classic && (hasInn||hasCathedral))points=0;
     }
     yield { type, segments, complete, points, shields, openEdges, cities };
   }
   for (const { x, y, tileId } of Object.values(board)) {
-    if (!tiles.get(tileId)?.monastery) continue;
+    const tile=tiles.get(tileId);
+    const types=[...(tile?.monastery?["monastery"]:[]),...(abbot&&tile?.garden?["garden"]:[])];
+    if(!types.length)continue;
     const missing = [];
     let points = 0;
     for (let i = x - 1; i <= x + 1; i++) {
@@ -40,23 +53,23 @@ function* objects(board, { features } = buildFeatures(board)) {
         else missing.push({ x: i, y: j });
       }
     }
-    yield { type: /** @type {const} */ ("monastery"), missing, segments: [{ x, y, segmentId: "monastery" }],
-      complete: points === 9, points };
+    for(const type of types)yield { type, missing, segments: [{ x, y, segmentId:type }],complete: points === 9, points };
   }
 }
 
 /** @param {State} state @param {boolean} [completed] */
-export function* inspectFeatures(state, completed, index = buildFeatures(state.board)) {
-  for (const object of objects(state.board, index)) {
+export function* inspectFeatures(state, completed, index = buildFeatures(state.board,tileDefinitions(state))) {
+  for (const object of objects(state.board, index,tileDefinitions(state),state.ruleset?.expansions.includes("abbot"),state.ruleset?.edition==="classic-2.1")) {
     if (completed !== undefined && object.complete !== completed) continue;
     const counts = new Map();
     const followers = [];
     for (const segment of object.segments) {
       const { x, y, segmentId } = segment;
-      const m = state.board[coordKey(x, y)].meeple;
-      if (!m || m.segmentId !== segmentId || m.type !== object.type) continue;
-      counts.set(m.playerId, (counts.get(m.playerId) ?? 0) + 1);
-      followers.push({ ...segment, playerId: m.playerId, featureType: m.type });
+      for(const m of followersAt(state.board[coordKey(x,y)])){
+        if(m.segmentId!==segmentId||m.type!==object.type)continue;
+        counts.set(m.playerId,(counts.get(m.playerId)??0)+(m.piece==="big"?2:1));
+        followers.push({...segment,playerId:m.playerId,featureType:m.type,...(m.piece?{piece:m.piece}:{})});
+      }
     }
     if (completed !== undefined && !followers.length) continue;
     const max = Math.max(...counts.values());
@@ -71,9 +84,15 @@ export function scoreCompleted(draft) {
   for (const { type, segments, points, followers, playerIds } of inspectFeatures(draft, true)) {
     for (const p of draft.players) {
       if (playerIds.includes(p.id)) p.score += points;
-      p.meeplesLeft += followers.filter(m => m.playerId === p.id).length;
+      p.meeplesLeft += followers.filter(m => m.playerId === p.id && m.piece!=="abbot" && m.piece!=="big").length;
+      if(followers.some(m=>m.playerId===p.id&&m.piece==="abbot"))p.abbotLeft=1;
+      if(followers.some(m=>m.playerId===p.id&&m.piece==="big"))p.bigLeft=1;
     }
-    for (const { x, y } of followers) draft.board[coordKey(x, y)].meeple = null;
+    for(const f of followers){
+      const cell=draft.board[coordKey(f.x,f.y)],m=followersAt(cell).find(x=>x.playerId===f.playerId&&x.segmentId===f.segmentId);
+      if(draft.fantasy)fairyScoreBonus(draft,cell,m);
+      removeFollower(cell,m);
+    }
     draft.lastEvents.push({ type: "feature_scored", featureType: type, points,
       segments, playerIds, returnedMeeples: followers });
   }
@@ -83,14 +102,26 @@ export function scoreCompleted(draft) {
 export function getScores(state) {
   const isFinal = state.phase === "finished";
   const byPlayer = Object.fromEntries(state.players.map(({ id, score }) => [id, {
-    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0 },
+    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}) },
   }]));
   if (!isFinal) {
-    for (const { type, points, playerIds } of inspectFeatures(state, false)) {
-      for (const id of playerIds) {
-        byPlayer[id].pending[categories[type]] += points;
+    const index=buildFeatures(state.board,tileDefinitions(state));
+    for (const feature of inspectFeatures(state, false,index)) {
+      for (const id of feature.playerIds) {
+        const points=feature.points+classicPigBonus(state,feature,id,index);
+        byPlayer[id].pending[categories[feature.type]] += points;
         byPlayer[id].total += points;
       }
+    }
+    if(state.fantasy)for(const player of state.players){
+      const points=fairyFinalBonus(state,player.id);
+      byPlayer[player.id].pending.fairy=points;
+      byPlayer[player.id].total+=points;
+    }
+    if(hasTraders(state))for(const player of state.players){
+      const points=goodsBonus(state,player);
+      byPlayer[player.id].pending.goods=points;
+      byPlayer[player.id].total+=points;
     }
   }
   return { isFinal, byPlayer };

@@ -4,7 +4,7 @@ import { BASE_TILES } from "../../data/tiles-base.js";
 import { getValidPlacements } from "./placements.js";
 
 /** @param {string|number} seed */
-function seededRandom(seed) {
+export function seededRandom(seed) {
   let state = 2166136261;
   const text = String(seed);
   for (let i = 0; i < text.length; i++) {
@@ -24,8 +24,10 @@ function seededRandom(seed) {
  * @param {{seed?: string|number, shuffleFn?: (items: string[]) => string[]}} [options]
  * @returns {string[]}
  */
-export function createDeck({ seed, shuffleFn } = {}) {
-  const deck = BASE_TILES.flatMap(tile =>
+export function createDeck(options = {}) { return createLandDeck(BASE_TILES,options); }
+
+export function createLandDeck(tiles,{ seed, shuffleFn } = {}) {
+  const deck = tiles.flatMap(tile =>
     Array(tile.count - (tile.isStart ? 1 : 0)).fill(tile.id)
   );
   if (shuffleFn) {
@@ -41,7 +43,7 @@ export function createDeck({ seed, shuffleFn } = {}) {
 }
 
 /** @param {string[]} deck @param {() => number} random */
-function shuffle(deck, random) {
+export function shuffle(deck, random) {
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -76,4 +78,22 @@ export function drawPlayableTile(state) {
     return { deck, currentTileId: tileId, events };
   }
   return { deck: skipped.reverse(), currentTileId: null, events };
+}
+
+/**
+ * Official rules in both editions: remove an unplaceable tile from the game,
+ * then draw again without advancing the player. Does not mutate state.
+ * @param {Parameters<typeof getValidPlacements>[0] & {deck: readonly string[]}} state
+ * @returns {{deck: string[], currentTileId: string|null, events: Array<{type:"tile_discarded", tileId:string}>}}
+ */
+export function drawOfficialPlayableTile(state) {
+  const deck = [...state.deck];
+  /** @type {Array<{type:"tile_discarded", tileId:string}>} */
+  const events = [];
+  while (deck.length) {
+    const tileId = /** @type {string} */ (deck.pop());
+    if (getValidPlacements(state, tileId).length) return { deck, currentTileId: tileId, events };
+    events.push({ type: "tile_discarded", tileId });
+  }
+  return { deck, currentTileId: null, events };
 }

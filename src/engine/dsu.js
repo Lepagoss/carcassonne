@@ -1,11 +1,11 @@
 // @ts-check
 
-import { BASE_TILES } from "../../data/tiles-base.js";
+import { tileDefinitions } from "./tile-registry.js";
 import {
   coordKey, getNeighbor, rotateDir, rotatePort, oppositeDir, oppositePort,
 } from "./geometry.js";
 
-const definitions = new Map(BASE_TILES.map(tile => [tile.id, tile]));
+
 
 /** @typedef {{x:number,y:number,segmentId:string}} Segment */
 /** @typedef {"road"|"city"|"field"} Kind */
@@ -20,7 +20,7 @@ export function segmentKey(x, y, segmentId) {
  * Builds a transient index for a legal board. Feature IDs are local to this snapshot.
  * @param {Parameters<typeof import("./placements.js").getValidPlacements>[0]["board"]} board
  */
-export function buildFeatures(board) {
+export function buildFeatures(board, definitions = tileDefinitions()) {
   const parent = new Map();
   const sizes = new Map();
   const nodes = new Map();

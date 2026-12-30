@@ -1,0 +1,42 @@
+import { doubleRiverStep } from "./double-river.js";
+import { MODERN_TRADERS } from "../../data/tiles-traders.js";
+import { MODERN_INNS } from "../../data/tiles-inns.js";
+import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
+import { getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
+import { tileDefinition } from "./tile-registry.js";
+import { shuffle, seededRandom } from "./deck.js";
+const dirs=["N","E","S","W"];
+export function createRiver(edition,{seed,inns=false,traders=false}={}){
+ const tiles=edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER;
+ const random=seed===undefined?Math.random:seededRandom("river:"+seed);
+ const middle=tiles.slice(1,-1).map(t=>t.id);
+ if(edition==="modern-2025"&&inns)middle.push(...MODERN_INNS.filter(t=>t.expansion==="river").map(t=>t.id));
+ if(edition==="modern-2025"&&traders)middle.push(...MODERN_TRADERS.filter(t=>t.expansion==="river").map(t=>t.id));
+ return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
+}
+export function riverStep(state,tileId,move){
+ if(state.river?.double)return doubleRiverStep(state,tileId,move);
+ const {x,y,rotation}=move;
+ const river=state.river;
+ if(!river?.tip)return null;
+ const {tip,lastBend}=river;
+ const modern=state.ruleset.edition==="modern-2025";
+ const target=getNeighbor(tip.x,tip.y,tip.direction);
+ if(target.x!==x||target.y!==y)return null;
+ const tile=tileDefinition(state,tileId);
+ if(!tile||tile.expansion!=="river")return null;
+ const edges=getRotatedEdges(tile,rotation),entry=oppositeDir(tip.direction);
+ if(edges[entry]!=="W")return null;
+ const exits=dirs.filter(dir=>dir!==entry&&edges[dir]==="W");
+ if(tileId==="CR12"||tileId==="MR12")return exits.length===0?{tip:null,lastBend}:null;
+ if(exits.length!==1)return null;
+ const direction=exits[0];
+ const delta=(dirs.indexOf(direction)-dirs.indexOf(tip.direction)+4)%4;
+ if(delta===2)return null;
+ const bend=delta===0?null:delta===1?"right":"left";
+ // 3.1 p.9 forbids adjacent same-direction bends and any bend back against source flow.
+ if(bend && (bend===lastBend || (modern && direction==="N")))return null;
+ const future=getNeighbor(x,y,direction);
+ if(state.board[future.x+","+future.y])return null;
+ return {tip:{x,y,direction},lastBend:modern?bend:bend??lastBend};
+}

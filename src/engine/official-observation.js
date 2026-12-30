@@ -1,0 +1,38 @@
+// Public observation is deliberately separate from authoritative session/replay.
+// Future hidden mechanics must extend this contract explicitly, not spread state.
+import {getRemainingTiles} from "./analytics.js";
+import {tileDefinitions} from "./tile-registry.js";
+import {seededRandom,shuffle} from "./deck.js";
+const select=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]]));
+const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","pendingFairy","discardedTiles","deferredDragonTiles"];
+const fantasyKeys=["dragon","fairy","heldBy","hoards","pending","lastFairyStartTurn","fairyStartPaid","resume","fairyEligible"];
+export function publicObservation(state){
+ const remaining=getRemainingTiles(state);
+ // Include face-down removed cards in the unseen multiset; their identities
+ // are unavailable. Exclude publicly revealed deferred cards from sampling.
+ const deferred=state.deferredDragonTiles??[];
+ const publicUnseenLand=Object.fromEntries([...tileDefinitions(state).values()]
+   .filter(t=>t.expansion!=="river").map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
+ const hiddenRemovalCount=state.hiddenRemoved?.length??0;
+ const knownLandDeckLength=state.deck.length;
+ const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
+   river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length,...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
+   decisionActorId:state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
+ if(state.fantasy)view.fantasy=select(state.fantasy,fantasyKeys);
+ return structuredClone(view);
+}
+// For future policy use: without access to the true deck, sample a complete
+// hypothetical partition of unseen lands and a draw order, independently seeded.
+export function sampleOfficialLand(observation,searchSeed){
+ if(typeof searchSeed!=="string"&&typeof searchSeed!=="number")throw new RangeError("Independent search seed required");
+ const {publicUnseenLand,knownLandDeckLength,hiddenRemovalCount}=observation;
+ if(!Number.isSafeInteger(knownLandDeckLength)||knownLandDeckLength<0||!Number.isSafeInteger(hiddenRemovalCount)||hiddenRemovalCount<0)throw new RangeError("Invalid public deck accounting");
+ const pool=[];
+ for(const id of Object.keys(publicUnseenLand).sort()){
+  const n=publicUnseenLand[id];if(!Number.isSafeInteger(n)||n<0)throw new RangeError("Invalid public tile count");
+  for(let i=0;i<n;i++)pool.push(id);
+ }
+ if(pool.length!==knownLandDeckLength+hiddenRemovalCount)throw new RangeError("Unseen pool does not match public stack lengths");
+ const shuffled=shuffle(pool,seededRandom(searchSeed));
+ return {deck:shuffled.slice(0,knownLandDeckLength),hiddenRemoved:shuffled.slice(knownLandDeckLength)};
+}

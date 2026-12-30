@@ -1,0 +1,48 @@
+name: Experimental expansions
+on:
+  push:
+    branches: ['expansions/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/tiles-check.mjs
+      - run: node tests/engine.test.mjs
+      - run: node tests/session.test.mjs
+      - run: node tests/replay.test.mjs
+      - run: node tests/ruleset-config.test.mjs
+      - run: node tests/official-base.test.mjs
+      - run: node tests/classic-river.test.mjs
+      - run: node tests/abbot.test.mjs
+      - run: node tests/official-session.test.mjs
+      - run: node tests/inns.test.mjs
+      - run: node tests/official-profile.test.mjs
+      - run: node tests/traders.test.mjs
+      - run: node tests/dragon-rules.test.mjs
+      - run: node tests/multi-tile-placement.test.mjs
+      - run: node tests/classic-dragon-manifest.test.mjs
+      - run: node tests/official-observation.test.mjs
+      - run: node tests/classic-dragon-game.test.mjs
+      - run: node tests/modern-dragon-manifest.test.mjs
+      - run: node tests/modern-dragon-game.test.mjs
+      - run: node tests/double-river.test.mjs
+      - run: node tests/modern-double-river-game.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix "$RUNNER_TEMP/carc-pw" --no-audit --no-fund playwright@1.62.1
+      - run: node "$RUNNER_TEMP/carc-pw/node_modules/playwright/cli.js" install chromium --with-deps --only-shell
+      - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node tests/expansion-picker-browser.test.cjs

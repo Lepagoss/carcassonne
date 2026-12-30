@@ -1,6 +1,6 @@
 export { coordKey, parseCoordKey } from "./geometry.js";
 export { EngineError, ERROR_CODES } from "./errors.js";
-export { createGame, applyMove } from "./game.js";
+export { createGame, createOfficialBaseGame, applyMove } from "./game.js";
 export { getValidPlacements } from "./placements.js";
 export { getValidMeepleSpots, getMeepleRestrictions } from "./meeples.js";
 export { getScores } from "./scoring.js";
@@ -8,3 +8,7 @@ export { getFeatureInfo, getFieldInfo, previewMove } from "./preview.js";
 export { getRemainingTiles, getPlayerFeatures, getPlayerStats } from "./analytics.js";
 export { createSession, openGame, submitCommand, getGameHistory, getPublicState,
   saveGame, replayGame, CommandError } from "./session.js";
+
+export { getValidSpecialSpots } from "./traders.js";
+export { applyOfficialDragonDecision,getClassicFantasyOptions,applyModernFairyChoice,applyPigChoice } from "./game.js";
+export { dragonDecision } from "./dragon-rules.js";

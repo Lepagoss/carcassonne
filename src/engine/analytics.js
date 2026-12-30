@@ -1,10 +1,13 @@
-import { BASE_TILES } from "../../data/tiles-base.js";
+import {DOUBLE_LAKE_A,DOUBLE_LAKE_B} from "../../data/tiles-dragon-river.js";
+import { tileDefinitions } from "./tile-registry.js";
 import { inspectFeatures, getScores } from "./scoring.js";
 
 export function getRemainingTiles(state) {
-  const counts = Object.fromEntries(BASE_TILES.map(t => [t.id, t.count]));
-  for (const tile of Object.values(state.board)) counts[tile.tileId]--;
-  if (state.currentTileId) counts[state.currentTileId]--;
+  const counts = Object.fromEntries([...tileDefinitions(state).values()].map(t => [t.id, t.count]));
+  if(state.river)counts.D--;
+  for(const id of state.discardedTiles??[])counts[id]--;
+  for (const tile of Object.values(state.board)) counts[tileDefinitions(state).get(tile.tileId)?.aliasOf??tile.tileId]--;
+  if (state.currentTileId) {counts[state.currentTileId]--;if(state.currentTileId===DOUBLE_LAKE_A)counts[DOUBLE_LAKE_B]--;}
   return counts;
 }
 

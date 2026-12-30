@@ -1,5 +1,8 @@
+import { DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP } from "../../data/tiles-dragon-river.js";
+import { putDoubleLake } from "./double-river.js";
+import { followersAt } from "./pieces.js";
 // @ts-check
-import { BASE_TILES } from "../../data/tiles-base.js";
+import { tileDefinitions, tileDefinition } from "./tile-registry.js";
 import { buildFeatures, segmentKey } from "./dsu.js";
 import { coordKey } from "./geometry.js";
 import { EngineError } from "./errors.js";
@@ -8,25 +11,30 @@ import { validatePlacement } from "./placements.js";
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 function candidates(state, move) {
   const { x, y, rotation } = move;
-  const tile = BASE_TILES.find(t => t.id === state.currentTileId);
+  const card=state.currentTileId, tile = tileDefinition(state,card===DOUBLE_LAKE_A&&move.flip?DOUBLE_LAKE_FLIP:card);
   if (!tile) throw new EngineError("INVALID_TILE");
-  const board = { ...state.board, [coordKey(x, y)]: { x, y, rotation, tileId: tile.id } };
-  const { bySegment } = buildFeatures(board);
+  const board = card===DOUBLE_LAKE_A?putDoubleLake(state,move):{ ...state.board, [coordKey(x, y)]: { x, y, rotation, tileId: tile.id } };
+  const { bySegment } = buildFeatures(board,tileDefinitions(state));
   const taken = new Set();
   for (const cell of Object.values(state.board)) {
-    if (cell.meeple) taken.add(bySegment.get(segmentKey(cell.x, cell.y, cell.meeple.segmentId)));
+    for(const m of followersAt(cell))taken.add(bySegment.get(segmentKey(cell.x,cell.y,m.segmentId)));
   }
   /** @type {import("./types.js").Spot[]} */
   const spots = [];
   /** @param {import("./types.js").FeatureType} type @param {{id:string}[]} parts */
   function add(type, parts) {
-    for (const segmentId of parts.map(p => p.id).sort()) spots.push({ type, segmentId });
+    for (const segmentId of parts.filter(p=>p.placeable!==false).map(p => p.id).sort()) spots.push({ type, segmentId });
   }
   add("city", tile.cities);
   add("road", tile.roads);
   if (tile.monastery) add("monastery", [{ id: "monastery" }]);
   add("field", tile.fields);
-  const free = spots.filter(s => s.type === "monastery" ||
+  if(state.ruleset?.expansions.includes("inns-cathedrals"))spots.push(...spots.map(s=>({...s,piece:"big"})));
+  if(state.ruleset?.expansions.includes("abbot")){
+    if(tile.monastery) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
+    if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});
+  }
+  const free = ["volcano","hoard"].includes(tile.symbol)?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||
     !taken.has(bySegment.get(segmentKey(x, y, s.segmentId))));
   return { spots, free };
 }
@@ -34,8 +42,8 @@ function candidates(state, move) {
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 export function getValidMeepleSpots(state, move) {
   validatePlacement(state, move);
-  if (!state.players[state.currentPlayerIndex].meeplesLeft) return [];
-  return candidates(state, move).free;
+  const p=state.players[state.currentPlayerIndex];
+  return candidates(state, move).free.filter(s=>s.piece==="abbot"?p.abbotLeft>0:s.piece==="big"?p.bigLeft>0:p.meeplesLeft>0);
 }
 
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
@@ -43,9 +51,11 @@ export function validateMove(state, move) {
   validatePlacement(state, move);
   const choice = move.meeple;
   if (choice == null) return null;
-  if (!state.players[state.currentPlayerIndex].meeplesLeft) throw new EngineError("NO_MEEPLES_LEFT");
+  if(["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))throw new EngineError("FORBIDDEN_VOLCANO");
+  const p=state.players[state.currentPlayerIndex];
+  if(choice.piece==="abbot"?p.abbotLeft!==1:choice.piece==="big"?p.bigLeft!==1:!p.meeplesLeft)throw new EngineError("NO_MEEPLES_LEFT");
   const { spots, free } = candidates(state, move);
-  const spot = spots.find(s => s.type === choice.type && s.segmentId === choice.segmentId);
+  const spot = spots.find(s => s.type === choice.type && s.segmentId === choice.segmentId && s.piece===choice.piece);
   if (!spot) throw new EngineError("INVALID_MEEPLE_SEGMENT");
   if (!free.includes(spot)) throw new EngineError("FEATURE_OCCUPIED");
   return spot;
@@ -55,8 +65,9 @@ export function validateMove(state, move) {
 export function getMeepleRestrictions(state, move) {
   validatePlacement(state, move);
   const { spots, free } = candidates(state, move);
-  const empty = state.players[state.currentPlayerIndex].meeplesLeft === 0;
-  return spots.filter(spot => empty || !free.includes(spot)).map(spot => ({
-    ...spot, code: empty ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
+  const p=state.players[state.currentPlayerIndex];
+  const empty = spot=>spot.piece==="abbot"?p.abbotLeft!==1:spot.piece==="big"?p.bigLeft!==1:p.meeplesLeft===0;
+  return spots.filter(spot => empty(spot) || !free.includes(spot)).map(spot => ({
+    ...spot, code: ["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
   }));
 }

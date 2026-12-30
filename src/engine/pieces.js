@@ -1,0 +1,31 @@
+// Board piece adapters. Keep the legacy first-slot field unchanged; additional
+// followers/specials are introduced only by v2 rules that explicitly allow them.
+export const followersAt=cell=>cell?[...(cell.meeple?[cell.meeple]:[]),...(cell.extraMeeples??[])]:[];
+export const specialsAt=cell=>cell?[...(cell.special?[cell.special]:[]),...(cell.extraSpecials??[])]:[];
+const samePiece=(a,b)=>a===b||a&&b&&a.playerId===b.playerId&&a.segmentId===b.segmentId&&a.type===b.type&&a.piece===b.piece;
+function setFollowers(cell,pieces){
+ cell.meeple=pieces[0]??null;
+ if(pieces.length>1)cell.extraMeeples=pieces.slice(1);else delete cell.extraMeeples;
+}
+function setSpecials(cell,pieces){
+ if(pieces.length)cell.special=pieces[0];else delete cell.special;
+ if(pieces.length>1)cell.extraSpecials=pieces.slice(1);else delete cell.extraSpecials;
+}
+export function addFollower(cell,piece){
+ if(followersAt(cell).some(m=>m.segmentId===piece.segmentId))throw new RangeError("Feature spot already occupied");
+ setFollowers(cell,[...followersAt(cell),piece]);
+}
+export function removeFollower(cell,piece){
+ const list=followersAt(cell),i=list.findIndex(m=>samePiece(m,piece));
+ if(i<0)throw new RangeError("Follower not on tile");
+ list.splice(i,1);setFollowers(cell,list);
+}
+export function addSpecial(cell,special){
+ if(specialsAt(cell).some(s=>s.playerId===special.playerId&&s.type===special.type))throw new RangeError("Special already on tile");
+ setSpecials(cell,[...specialsAt(cell),special]);
+}
+export function removeSpecialPiece(cell,piece){
+ const list=specialsAt(cell),i=list.findIndex(s=>samePiece(s,piece));
+ if(i<0)throw new RangeError("Special not on tile");
+ list.splice(i,1);setSpecials(cell,list);
+}

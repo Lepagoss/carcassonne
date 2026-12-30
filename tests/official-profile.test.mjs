@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import {enumerateOfflineProfiles,enumerateDoubleRiverCandidates,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+const profiles=enumerateOfflineProfiles();
+assert.equal(profiles.length,252);
+const hashes=new Set();
+for(const s of profiles){
+ const profile=offlineProfile(s);
+ assert.equal(profile.trainingEligible,false);
+ const expected=72+(s.expansions.includes("dragon-fairy")?26:0)+(s.expansions.includes("princess-dragon")?30:0)+(s.expansions.includes("river")?12:0)+(s.expansions.includes("inns-cathedrals")?
+   s.edition==="classic-2.1"?18:s.expansions.includes("river")?24:23:0)+(s.expansions.includes("traders-builders")?s.edition==="classic-2.1"?24:s.expansions.includes("river")?24:23:0);
+ assert.equal(profile.tileManifest.reduce((sum,t)=>sum+t.count,0),expected);
+ const hash=await profileDigest(s);assert.match(hash,/^[0-9a-f]{64}$/);assert.ok(!hashes.has(hash));hashes.add(hash);
+ assert.equal(await profileDigest({...s,expansions:[...s.expansions].reverse()}),hash);
+}
+assert.throws(()=>offlineProfile({edition:"modern-2025",expansions:["dragon-fairy","river"],playerCount:2}));
+console.log("252 distinct experimental profile digests; training remains fail-closed.");
+
+const provisional=enumerateDoubleRiverCandidates();assert.equal(provisional.length,36);
+for(const cfg of provisional){
+ const spec=offlineProfile(cfg);assert.equal(spec.trainingEligible,false);assert.match(spec.reason,/Provisional/);
+ assert.equal(spec.tileManifest.reduce((n,t)=>n+t.count,0),72+26+15+(cfg.expansions.includes("inns-cathedrals")?24:0)+(cfg.expansions.includes("traders-builders")?24:0));
+ const digest=await profileDigest(cfg);assert.ok(!hashes.has(digest));hashes.add(digest);
+}
+assert.equal(hashes.size,288);console.log("36 opt-in double River candidate digests; 288 including provisional profiles.");

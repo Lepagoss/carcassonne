@@ -3,483 +3,364 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Каркассон — каталог 24 базовых тайлов</title>
+  <title>Каркассон — главное меню</title>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f4f1ea;
-      --surface: #fffdf8;
-      --border: #ddd4c3;
-      --text: #2a221a;
-      --muted: #6e6152;
+      --bg: #e9e2d4;
+      --bg-dot: #cfc4b0;
+      --surface: #fcfaf4;
+      --card: #ffffff;
+      --border: #d9cfbd;
+      --text: #272019;
+      --muted: #6c5f51;
       --accent: #2563eb;
-      --accent-soft: #e8effd;
-      --badge-bg: #eee7d8;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #e8f0fe;
+      --gold-soft: #fef3c7;
+      --gold-border: #f59e0b;
+      --gold-text: #92400e;
+      --shadow: 0 10px 28px rgba(39, 32, 25, 0.08);
+      --radius: 14px;
     }
 
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      padding: 20px clamp(14px, 3vw, 32px) 40px;
+      min-height: 100dvh;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
       color: var(--text);
-      line-height: 1.4;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      padding: 20px clamp(14px, 3vw, 32px) 32px;
     }
 
-    header {
-      max-width: 1360px;
-      margin: 0 auto 16px;
+    .wrap {
+      width: min(980px, 100%);
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Шапка */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: clamp(20px, 4vw, 32px);
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .hero-main {
+      max-width: 560px;
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
     }
 
     h1 {
-      margin: 0 0 6px;
-      font-size: clamp(1.3rem, 2.5vw, 1.75rem);
-      letter-spacing: -0.01em;
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
     }
 
-    .subtitle {
-      margin: 0 0 14px;
+    .hero p {
+      margin: 0;
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.96rem;
     }
 
-    .stats {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    .stat-pill {
-      background: var(--surface);
+    .crest {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 12px;
-      font-size: 0.84rem;
-    }
-
-    .stat-pill strong { font-variant-numeric: tabular-nums; }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 16px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
-    }
-
-    .controls label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.88rem;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    button {
-      font: inherit;
-      font-size: 0.85rem;
-      padding: 5px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      cursor: pointer;
-    }
-
-    button:hover { background: #eae3d5; }
-
-    button.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: #1d4ed8;
-      font-weight: 600;
-    }
-
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 16px;
-      max-width: 1360px;
-      margin-inline: auto;
-    }
-
-    .grid {
-      max-width: 1360px;
-      margin: 0 auto;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+      place-items: center;
+      font-size: 2rem;
+      color: var(--accent);
+      box-shadow: 0 4px 12px rgba(39, 32, 25, 0.06);
+      flex: 0 0 auto;
+    }
+
+    /* Секции */
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 14px;
     }
 
     .card {
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: var(--radius);
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      box-shadow: 0 1px 2px rgba(42, 34, 26, 0.04);
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(39, 32, 25, 0.04);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
     }
 
-    .card-head {
+    a.card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.1);
+    }
+
+    .card-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
 
-    .tile-title {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
+    .card-icon {
+      font-size: 1.4rem;
+      line-height: 1;
     }
 
-    .tile-id {
-      font-size: 1.2rem;
-      font-weight: 800;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    .tile-count {
-      background: var(--badge-bg);
-      border-radius: 6px;
-      padding: 2px 7px;
-      font-size: 0.8rem;
+    .badge {
+      font-size: 0.7rem;
       font-weight: 700;
-      font-variant-numeric: tabular-nums;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }
 
-    .tags {
+    .badge-primary {
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+
+    .badge-draft {
+      background: var(--gold-soft);
+      border-color: var(--gold-border);
+      color: var(--gold-text);
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 1.12rem;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.87rem;
+      color: var(--muted);
+      flex: 1;
+    }
+
+    .btn-row {
       display: flex;
       flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 4px;
+      gap: 8px;
+      margin-top: 2px;
     }
 
-    .tag {
-      font-size: 0.7rem;
-      font-weight: 600;
-      padding: 1px 6px;
-      border-radius: 999px;
-      border: 1px solid transparent;
-    }
-
-    .tag-start { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
-    .tag-shield { background: #dbeafe; color: #1e40af; border-color: #60a5fa; }
-    .tag-monastery { background: #fee2e2; color: #991b1b; border-color: #f87171; }
-
-    .svg-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      border-radius: 6px;
-      overflow: hidden;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .svg-wrap svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-
-    .rot-badge {
-      position: absolute;
-      right: 6px;
-      bottom: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.68rem;
-      font-weight: 700;
-      background: rgba(30, 24, 18, 0.75);
-      color: #fff;
-      padding: 1px 5px;
-      border-radius: 4px;
-      pointer-events: none;
-    }
-
-    .meta {
-      font-size: 0.76rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .field-list {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .field-row {
-      display: flex;
+    .btn {
+      display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
-      padding: 2px 4px;
-      border-radius: 5px;
+      padding: 8px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
       color: var(--text);
-      cursor: default;
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: background 100ms ease, border-color 100ms ease;
     }
 
-    .field-row:hover { background: #f2ece0; }
-
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      flex: 0 0 auto;
+    .btn:hover {
+      background: #efe9dc;
     }
 
-    .empty-note { color: var(--muted); font-style: italic; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Вторичные ссылки (инструменты) */
+    .grid-tools {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    .tool-card:hover {
+      border-color: var(--accent);
+      background: var(--card);
+    }
+
+    .tool-card strong {
+      display: block;
+      font-size: 0.92rem;
+      margin-bottom: 2px;
+    }
+
+    .tool-card small {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
 
     footer {
-      max-width: 1360px;
-      margin: 22px auto 0;
-      font-size: 0.82rem;
+      text-align: center;
+      font-size: 0.78rem;
       color: var(--muted);
+      margin-top: 4px;
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Каркассон — визуальный каталог базовых тайлов</h1>
-    <p class="subtitle">
-      Рендер напрямую из <code>./data/tiles-base.js</code>. Кликни по любому тайлу, чтобы повернуть его на 90° по часовой стрелке; наведение на строку поля в подписи подсвечивает его порты.
-    </p>
-    <div class="stats" id="stats"></div>
-    <div class="controls">
-      <label><input type="checkbox" id="togglePorts" checked /> Порты полей (N0..W1)</label>
-      <label><input type="checkbox" id="toggleStrips" checked /> Полоски полей по краям</label>
-      <label><input type="checkbox" id="toggleSegments" checked /> Метки сегментов (c, r, M)</label>
-      <button type="button" id="rotateAll">Повернуть все +90°</button>
-      <button type="button" id="resetRot">Сбросить углы</button>
-    </div>
-  </header>
+  <div class="wrap">
+    <header class="hero">
+      <div class="hero-main">
+        <p class="eyebrow">Настольная стратегия · 2–5 игроков</p>
+        <h1>Каркассон</h1>
+        <p>
+          Выберите режим: сыграйте онлайн с друзьями по приглашению или в открытой комнате,
+          либо запустите локальную партию за одним экраном.
+        </p>
+      </div>
+      <div class="crest" aria-hidden="true">♜</div>
+    </header>
 
-  <div class="filters" id="filters"></div>
-  <main class="grid" id="grid"></main>
+    <section aria-labelledby="play-heading">
+      <h2 class="section-title" id="play-heading">Играть</h2>
+      <div class="grid-main">
+        <!-- Онлайн: клуб -->
+        <article class="card">
+          <div class="card-top">
+            <span class="card-icon" aria-hidden="true">🌐</span>
+            <span class="badge badge-primary">Онлайн</span>
+          </div>
+          <h2>Игровой клуб (Лобби)</h2>
+          <p>
+            Профиль, вход через Telegram или почту, открытые и приватные комнаты,
+            история партий и личные настройки.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="./lobby.html">Открыть клуб →</a>
+            <a class="btn" href="./lobby.html#profile">Профиль</a>
+          </div>
+        </article>
 
-  <footer>
-    Контроль: <strong>N0, N1</strong> — верх; <strong>E0, E1</strong> — право; <strong>S0, S1</strong> — низ (справа налево); <strong>W0, W1</strong> — лево (снизу вверх).
-    У типа <strong>D</strong> ровно 1 копия используется как стартовая на <code>(0, 0)</code>, остальные 3 идут в колоду добора (71 тайл).
-  </footer>
+        <!-- Онлайн: быстрая комната -->
+        <article class="card">
+          <div class="card-top">
+            <span class="card-icon" aria-hidden="true">🔗</span>
+            <span class="badge badge-primary">Онлайн</span>
+          </div>
+          <h2>Быстрая комната</h2>
+          <p>
+            Сразу создать приватную партию на 2–5 игроков с таймером, чатом,
+            реваншем и отдельными ссылками-приглашениями.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="./online.html">Создать комнату →</a>
+          </div>
+        </article>
 
-  <script type="module">
-    import { BASE_TILES } from "./data/tiles-base.js";
-    import { createTileSvg, FIELD_COLORS, normalizeRotation, rotateDir } from "./src/ui/tile-svg.js";
+        <!-- Офлайн: локально -->
+        <article class="card">
+          <div class="card-top">
+            <span class="card-icon" aria-hidden="true">🎲</span>
+            <span class="badge">Офлайн</span>
+          </div>
+          <h2>Локальная партия</h2>
+          <p>
+            Игра за одним устройством без интернета: 2–5 игроков, выбор цветов,
+            предпросмотр ходов и осмотр объектов на поле.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="./game.html">Играть локально →</a>
+          </div>
+        </article>
+      </div>
+    </section>
 
-    const FILTERS = [
-      { id: "all", label: "Все", test: () => true },
-      { id: "monastery", label: "Монастыри", test: (t) => Boolean(t.monastery) },
-      { id: "shield", label: "С щитом", test: (t) => t.cities.some((c) => c.shield) },
-      { id: "road", label: "С дорогой", test: (t) => t.roads.length > 0 },
-      { id: "single", label: "В 1 копии", test: (t) => t.count === 1 },
-      { id: "tricky", label: "Спорные (A, H, I, L, S, T, W, X)", test: (t) => ["A", "H", "I", "L", "S", "T", "W", "X"].includes(t.id) },
-    ];
+    <section aria-labelledby="tools-heading">
+      <h2 class="section-title" id="tools-heading">Справочник и инструменты</h2>
+      <div class="grid-tools">
+        <a class="tool-card" href="./tile-preview.html">
+          <span class="card-icon" aria-hidden="true">🗺</span>
+          <div>
+            <strong>Каталог тайлов и фигурок</strong>
+            <small>Все тайлы из манифестов, дополнения и режим отладки сегментов</small>
+          </div>
+        </a>
 
-    const state = {
-      showPorts: true,
-      showFieldStrips: true,
-      showSegments: true,
-      filter: "all",
-      rotations: new Map(BASE_TILES.map((t) => [t.id, 0])),
-    };
+        <a class="tool-card" href="./expansion-picker-preview.html">
+          <span class="card-icon" aria-hidden="true">🧩</span>
+          <div>
+            <strong>Выбор дополнений</strong>
+            <small>Черновик настройки редакций 2015–2021 и 2025</small>
+          </div>
+        </a>
+      </div>
+    </section>
 
-    const statsEl = document.getElementById("stats");
-    const filtersEl = document.getElementById("filters");
-    const gridEl = document.getElementById("grid");
-
-    function renderStats() {
-      const total = BASE_TILES.reduce((s, t) => s + t.count, 0);
-      const monasteries = BASE_TILES.filter((t) => t.monastery).reduce((s, t) => s + t.count, 0);
-      const shields = BASE_TILES.reduce(
-        (s, t) => s + t.count * t.cities.filter((c) => c.shield).length,
-        0
-      );
-      const withRoads = BASE_TILES.filter((t) => t.roads.length > 0).reduce((s, t) => s + t.count, 0);
-      const singles = BASE_TILES.filter((t) => t.count === 1).map((t) => t.id).join(", ");
-
-      const items = [
-        `Типов: <strong>${BASE_TILES.length}</strong>`,
-        `Всего тайлов: <strong>${total}</strong>`,
-        `Монастырей: <strong>${monasteries}</strong>`,
-        `Щитов: <strong>${shields}</strong>`,
-        `С дорогами: <strong>${withRoads}</strong>`,
-        `В 1 копии: <strong>${singles}</strong>`,
-      ];
-      statsEl.innerHTML = items.map((html) => `<span class="stat-pill">${html}</span>`).join("");
-    }
-
-    function renderFilters() {
-      filtersEl.innerHTML = "";
-      for (const f of FILTERS) {
-        const count = BASE_TILES.filter(f.test).length;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = `${f.label} (${count})`;
-        if (state.filter === f.id) btn.classList.add("active");
-        btn.addEventListener("click", () => {
-          state.filter = f.id;
-          renderFilters();
-          renderGrid();
-        });
-        filtersEl.appendChild(btn);
-      }
-    }
-
-    function renderCardSvg(wrap, tile, activeFieldId = null) {
-      const rot = state.rotations.get(tile.id) ?? 0;
-      wrap.innerHTML = "";
-      wrap.appendChild(
-        createTileSvg(tile, {
-          rotation: rot,
-          showPorts: state.showPorts,
-          showFieldStrips: state.showFieldStrips,
-          showSegments: state.showSegments,
-          activeFieldId,
-        })
-      );
-      if (rot !== 0) {
-        const badge = document.createElement("span");
-        badge.className = "rot-badge";
-        badge.textContent = `${rot * 90}°`;
-        wrap.appendChild(badge);
-      }
-    }
-
-    function formatEdges(tile, rot) {
-      return ["N", "E", "S", "W"]
-        .map((side) => {
-          // Какая исходная сторона оказалась на текущем направлении `side`
-          const src = rotateDir(side, -rot);
-          return `${side}:${tile.edges[src]}`;
-        })
-        .join(" ");
-    }
-
-    function renderGrid() {
-      const activeFilter = FILTERS.find((f) => f.id === state.filter) ?? FILTERS[0];
-      const tiles = BASE_TILES.filter(activeFilter.test);
-      gridEl.innerHTML = "";
-
-      for (const tile of tiles) {
-        const rot = state.rotations.get(tile.id) ?? 0;
-        const card = document.createElement("article");
-        card.className = "card";
-
-        const head = document.createElement("div");
-        head.className = "card-head";
-
-        const title = document.createElement("div");
-        title.className = "tile-title";
-        const countText = tile.isStart ? `×${tile.count} (1 старт)` : `×${tile.count}`;
-        title.innerHTML = `<span class="tile-id">${tile.id}</span><span class="tile-count">${countText}</span>`;
-
-        const tags = document.createElement("div");
-        tags.className = "tags";
-        if (tile.isStart) tags.innerHTML += `<span class="tag tag-start">Старт</span>`;
-        if (tile.cities.some((c) => c.shield)) tags.innerHTML += `<span class="tag tag-shield">★ Щит</span>`;
-        if (tile.monastery) tags.innerHTML += `<span class="tag tag-monastery">Монастырь</span>`;
-        head.append(title, tags);
-
-        const svgWrap = document.createElement("div");
-        svgWrap.className = "svg-wrap";
-        svgWrap.title = "Клик — повернуть на 90° по часовой стрелке";
-        renderCardSvg(svgWrap, tile);
-
-        const meta = document.createElement("div");
-        meta.className = "meta";
-
-        const edgesDiv = document.createElement("div");
-        edgesDiv.textContent = formatEdges(tile, rot);
-        meta.appendChild(edgesDiv);
-
-        if (tile.roads.length > 1) {
-          const roadsDiv = document.createElement("div");
-          roadsDiv.textContent = tile.roads
-            .map((r) => `${r.id}[${r.edges.join("")}]`)
-            .join(" · ");
-          meta.appendChild(roadsDiv);
-        }
-
-        const fieldsDiv = document.createElement("div");
-        fieldsDiv.className = "field-list";
-
-        if (tile.fields.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "empty-note";
-          empty.textContent = "Полей нет";
-          fieldsDiv.appendChild(empty);
-        } else {
-          tile.fields.forEach((field, idx) => {
-            const color = FIELD_COLORS[idx % FIELD_COLORS.length];
-            const row = document.createElement("div");
-            row.className = "field-row";
-            const touch = field.touchesCities.length > 0 ? ` → ${field.touchesCities.join(",")}` : "";
-            row.innerHTML = `<span class="dot" style="background:${color}"></span><span><strong>${field.id}:</strong> ${field.ports.join(" ")}${touch}</span>`;
-            row.addEventListener("mouseenter", () => renderCardSvg(svgWrap, tile, field.id));
-            row.addEventListener("mouseleave", () => renderCardSvg(svgWrap, tile, null));
-            fieldsDiv.appendChild(row);
-          });
-        }
-        meta.appendChild(fieldsDiv);
-
-        svgWrap.addEventListener("click", () => {
-          const next = normalizeRotation((state.rotations.get(tile.id) ?? 0) + 1);
-          state.rotations.set(tile.id, next);
-          renderCardSvg(svgWrap, tile);
-          edgesDiv.textContent = formatEdges(tile, next);
-        });
-
-        card.append(head, svgWrap, meta);
-        gridEl.appendChild(card);
-      }
-    }
-
-    document.getElementById("togglePorts").addEventListener("change", (e) => {
-      state.showPorts = e.target.checked;
-      renderGrid();
-    });
-
-    document.getElementById("toggleStrips").addEventListener("change", (e) => {
-      state.showFieldStrips = e.target.checked;
-      renderGrid();
-    });
-
-    document.getElementById("toggleSegments").addEventListener("change", (e) => {
-      state.showSegments = e.target.checked;
-      renderGrid();
-    });
-
-    document.getElementById("rotateAll").addEventListener("click", () => {
-      for (const tile of BASE_TILES) {
-        state.rotations.set(tile.id, normalizeRotation((state.rotations.get(tile.id) ?? 0) + 1));
-      }
-      renderGrid();
-    });
-
-    document.getElementById("resetRot").addEventListener("click", () => {
-      for (const tile of BASE_TILES) {
-        state.rotations.set(tile.id, 0);
-      }
-      renderGrid();
-    });
-
-    renderStats();
-    renderFilters();
-    renderGrid();
-  </script>
+    <footer>
+      Digital Carcassonne · независимый прототип · <code>tile-preview.html</code> / <code>game.html</code> / <code>lobby.html</code> / <code>online.html</code>
+    </footer>
+  </div>
 </body>
 </html>
