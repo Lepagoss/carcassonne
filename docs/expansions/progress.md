@@ -118,3 +118,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + #3 Dragon/Fairy: 144/144 full seeded matches and exact session replays across both editions, all earlier-module subsets and legal seats including modern double River; 51,064 decisions, 2,683 shepherds, 292 dragon-removed shepherds, 34 fairy repels, 53 portal shepherds. All 160 prior #9 regression games green after shared scoring refactor. Three provisional River discards, no unresolved tips; 288 candidate identities through #3, none training-eligible. Next #4 Towers.
+
+
+- #9 + #4 Towers/Thieves: 88 sampled complete games/replays, 421 captures, 683 watchmen, 238 ransoms. 288 further candidate profiles (576 total through #4); full matrix queued locally and configured in CI. Seven provisional River discards, no open tips, 24 depleted-floor fallbacks. No training or production. Next: Civic #5.
