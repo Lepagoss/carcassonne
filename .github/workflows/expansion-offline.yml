@@ -65,6 +65,8 @@ jobs:
       - run: node tests/modern-joust-dragon-game.test.mjs
       - run: node tests/modern-joust-tower-phase.test.mjs
       - run: JT_LIMIT=4 node tests/modern-joust-tower-game.test.mjs
+      - run: node tests/modern-joust-civic-phase.test.mjs
+      - run: JC_LIMIT=4 node tests/modern-joust-civic-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
       - run: node tests/modern-joust-game.test.mjs
       - run: node tests/modern-joust-trader-phase.test.mjs
@@ -168,3 +170,17 @@ jobs:
         with:
           node-version: '24'
       - run: JT_START=${{ matrix.start }} JT_LIMIT=24 node tests/modern-joust-tower-game.test.mjs
+  modern-joust-civic:
+    if: github.ref_name == 'expansions/modern-joust-civic-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 24, 48, 72, 96, 120, 144, 168, 192, 216, 240, 264]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: JC_START=${{ matrix.start }} JC_LIMIT=24 node tests/modern-joust-civic-game.test.mjs
