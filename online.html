@@ -1167,7 +1167,7 @@
               <th>Мон.</th>
               <th>Поля</th>
               <th id="penaltyColumn" hidden>Штраф</th>
-              <th>Итого</th>
+              <th>Итого</th><th id="eloColumn" hidden>Elo</th>
             </tr>
           </thead>
           <tbody></tbody>
@@ -1308,12 +1308,12 @@
         accountClaimAttempt=online.room;
         const joined={room:online.room,token:online.token};
         request("/api/auth/me").then(me=>{
-          if(me.account)return request("/api/rooms/"+joined.room+"/claim","POST",{},joined.token).then(()=>{if(online?.room===joined.room){ui.state.accountSeatBound=true;saveRoom({room:joined.room,accountSeat:true,players:ui.state.players.map(p=>p.name),phase:ui.state.phase,revision:ui.state.revision});}});
+          if(me.account)return request("/api/rooms/"+joined.room+"/claim","POST",{},joined.token).then(()=>{if(online?.room===joined.room){ui.state.accountSeatBound=true;saveRoom({room:joined.room,accountSeat:true,players:ui.state.players.map(p=>p.name),phase:ui.state.phase,revision:ui.state.revision});renderRoomExtras();if(ui.state.ranked){needFullSnapshot=true;pollAbort?.abort();refresh(false,true);}}});
         }).catch(()=>{ /* Guest play remains available if account binding fails. */ });
       }
       renderAll();renderRoomExtras();
       if(previousRevision!==undefined&&s.revision>previousRevision)processStateEvents(ui.state);
-      connectionStatus.textContent="Онлайн · "+s.players.find(p=>p.id===online.actor).name;
+      connectionStatus.textContent="Онлайн · "+(s.ranked?"Elo · ":"")+s.players.find(p=>p.id===online.actor).name;
       drawClock();
       if(online.actor==="p1"&&!document.getElementById("inviteLinks").children.length){
         try {
@@ -1373,10 +1373,11 @@
         s.players.forEach((p,i)=>{
           const item=s.seatInfo?.[i],line=document.createElement("div");
           const status=item?.status==="open"?"Свободно":item?.ready===true?"Готов":item?.status==="account"?(s.requireReady?"Не готов":"Место занято"):s.requireReady?"Ожидает готовности":"Место назначено";
-          line.textContent=p.name+(Number.isInteger(item?.rating)?" · Elo "+item.rating+" (предвар.)":"")+" · "+status;host.append(line);
+          line.textContent=p.name+(Number.isInteger(item?.rating)?" · Elo "+item.rating:" · без рейтинга")+" · "+status;host.append(line);
         });
         const isReady=s.readySeats?.[Number(online.actor.slice(1))-1]===true,btn=document.getElementById("readyButton");
         btn.hidden=!s.requireReady;btn.style.display=s.requireReady?"":"none";btn.textContent=isReady?"Отменить готовность":"Я готов";
+        if(s.ranked){btn.disabled=!s.accountSeatBound;document.getElementById("readyStatus").textContent=s.accountSeatBound?"Рейтинговая партия · Elo изменится после завершения":"Рейтинговая партия · войдите в аккаунт и откройте приглашение снова.";}else btn.disabled=false;
       }
       const chatPanel=document.getElementById("chatPanel");chatPanel.hidden=!s.chatEnabled;chatPanel.style.display=s.chatEnabled?"":"none";
       for(const id of ["chatForm","chatEmojis"]){const el=document.getElementById(id);el.hidden=s.phase==="finished";el.style.display=el.hidden?"none":"";}
@@ -2198,7 +2199,7 @@
           : `Если закончить: ${info.total-penalty}`;
         totalSpan.title="Включает незавершённые объекты и поля; может измениться";
         sub.append(dots, totalSpan);
-        if(Number.isInteger(rating)){const badge=document.createElement("span");badge.className="turn-meta";badge.title="Предварительный Elo";badge.textContent="Elo "+rating;sub.append(badge);}
+        if(Number.isInteger(rating)){const badge=document.createElement("span");badge.className="turn-meta";badge.title="Elo";badge.textContent="Elo "+rating;sub.append(badge);}
 
         card.append(head, sub);
         if(penalty){const line=document.createElement("div");line.className="pending-line";line.textContent="Штраф за время: −"+penalty;card.append(line);}
@@ -2291,6 +2292,8 @@
       const effective=p=>s.effectiveScores?.[p.id]??p.score;
       const sorted = [...s.players].sort((a,b)=>s.technicalResult?(Number(s.winnerIds.includes(b.id))-Number(s.winnerIds.includes(a.id))):effective(b)-effective(a));
       document.getElementById("penaltyColumn").hidden=!s.timePenaltyEnabled;
+      document.getElementById("eloColumn").hidden=!s.ranked;
+      if(s.ranked){const reason=s.ratingOutcome?.status;const note=reason==="rated"?"Рейтинг начислен":reason==="pair_limit"?"Лимит игр с одним соперником":reason==="early_afk"?"Раннее AFK: без изменения Elo":reason==="ineligible"?"Условия рейтинговой партии не выполнены":"Начисление Elo ожидается";document.getElementById("resultsSummary").textContent+=" · "+note;}
       for (const p of sorted) {
         const b = s.finalBreakdown[p.id];
         const tr = document.createElement("tr");
@@ -2304,6 +2307,7 @@
           b.fields,
           ...(s.timePenaltyEnabled?[-(s.timePenalties?.[p.id]||0)]:[]),
           effective(p),
+          ...(s.ranked?[s.ratingOutcome?.players?.[p.id]?((s.ratingOutcome.players[p.id].delta>=0?"+":"")+s.ratingOutcome.players[p.id].delta+" → "+s.ratingOutcome.players[p.id].after):"—"]:[]),
         ];
         cells.forEach((val, i) => {
           const td = document.createElement("td");

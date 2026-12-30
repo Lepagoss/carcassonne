@@ -121,9 +121,11 @@ function bindAccount(r,actor,user){
   const ids=Array.isArray(r.accountIds)?[...r.accountIds]:Array(n).fill(null);
   const claims=Array.isArray(r.accountClaimRev)?[...r.accountClaimRev]:Array(n).fill(null);
   if(ids[index]===user.id)return r;
+  if(r.ranked===true&&(r.session.revision!==0||r.createdAt!==null))fail(409,"MATCH_STARTED");
   if(ids[index]||ids.includes(user.id))fail(409,'ACCOUNT_SEAT_CONFLICT');
   ids[index]=user.id;claims[index]=r.session.revision;
-  const next={...r,accountIds:ids,accountClaimRev:claims,lobbyRevision:(r.lobbyRevision||0)+1};persistRoom(next);return next;
+  const state=r.ranked===true?{...r.session.state,players:r.session.state.players.map((p,i)=>i===index?{...p,name:user.name}:p)}:r.session.state;
+  const next={...r,session:{...r.session,state},accountIds:ids,accountClaimRev:claims,lobbyRevision:(r.lobbyRevision||0)+1};persistRoom(next);return next;
 }
 function json(res,status,data,extra={}) {
   res.writeHead(status,{...extra,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...(status===429?{'Retry-After':'60'}:{})});
@@ -181,7 +183,7 @@ function snapshot(r, actor, from=0, delta=false,chatCursor=null) {
     events:[...events.filter(e=>e.type!=='tile_returned_to_deck'),...(r.turnPenalties?.[revision]?[{type:'time_penalty',playerId,points:r.turnPenalties[revision]}]:[])]}));
   const patch=deltaEnabled&&delta?boardPatch(r.session,from):null;
   const publicState=getPublicState(r.session,{includeBoard:!patch});
-  return {...publicState,...(patch||{}),...adjustedResults(r),seatInfo:seatInfo(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120,afkDeadlineAt:actualAfkDeadline(r),technicalResult:r.forfeit||null,technicalRanking:forfeitRanking(r),chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
+  return {...publicState,...(patch||{}),...adjustedResults(r),seatInfo:seatInfo(r),ranked:r.ranked===true,ratingOutcome:accounts.ratingOutcome(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120,afkDeadlineAt:actualAfkDeadline(r),technicalResult:r.forfeit||null,technicalRanking:forfeitRanking(r),chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
     ...(r.chatEnabled===true&&chatCursor!==null?{chat:chat.snapshot(r.id,chatCursor)}:{}),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
     waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,roomTitle:r.lobbyTitle||"Дружеская партия",publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
@@ -357,19 +359,21 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       const ratings=accounts.ratingsFor(open.flatMap(r=>r.accountIds||[]));
       const result=open.map(r=>({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,
         participants:seatInfo(r,ratings).filter(p=>p.status!=='open'),
-        timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120}));
+        ranked:r.ranked===true,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120}));
       return json(res,200,{rooms:result});
     }
     if(p==='/api/public/create'&&req.method==='POST'){
       requireAuthOrigin(req);const user=requireAccount(req);
       if(!createEnabled)fail(503,'CREATION_PAUSED');limit.charge('public-create:'+user.id,3);limit.charge('create-global',20);
-      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts','requireReady','chatEnabled','timePenaltyEnabled','afkForfeitEnabled','afkGraceSeconds']);
+      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts','requireReady','chatEnabled','timePenaltyEnabled','afkForfeitEnabled','afkGraceSeconds','ranked']);
       if(![2,3,4,5].includes(input.capacity)||typeof input.title!=='string'||!input.title.trim()||input.title.length>45||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(input.title))fail(400,'INVALID_ROOM_OPTION');
       requireRoomCapacity();
       const players=checkedPlayers({players:Array.from({length:input.capacity},(_,i)=>({name:i===0?user.name:'Свободное место '+(i+1)}))},palette);
       const token=code(32),id=code(16),seats=players.map((_,i)=>i===0?hash(token):null),now=Date.now();
-      const r={id,seats,publicLobby:true,lobbyTitle:input.title.trim(),session:createSession({players,seed:code(32)}),
-        timerSeconds:checkedTimer(input),showTileCounts:checkedTileCounts(input),...gameOptions(input,checkedTimer(input),players.length),createdAt:null,updated:now,
+      if(input.ranked!==undefined&&typeof input.ranked!=="boolean")fail(400,"INVALID_ROOM_OPTION");
+      const ranked=input.ranked===true;
+      const r={id,seats,publicLobby:true,ranked,lobbyTitle:input.title.trim(),session:createSession({players,seed:code(32)}),
+        timerSeconds:checkedTimer(input),showTileCounts:checkedTileCounts(input),...gameOptions({...input,requireReady:ranked?true:input.requireReady},checkedTimer(input),players.length),createdAt:null,updated:now,
         accountIds:players.map((_,i)=>i===0?user.id:null),accountClaimRev:players.map((_,i)=>i===0?0:null)};
       // Only public lobbies are discoverable; the private bearer never appears in the list.
       persistRoom(r);return json(res,201,{room:id,token,snapshot:snapshot(r,'p1')});
@@ -411,13 +415,15 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       limit.charge('create-global',20);
       const input=await body(req);
       requireRoomCapacity();
+      if(input.ranked!==undefined&&typeof input.ranked!=="boolean")fail(400,"INVALID_ROOM_OPTION");
+      const ranked=input.ranked===true;const user=ranked?(requireAuthOrigin(req),requireAccount(req)):accounts.user(req);
       const players=checkedPlayers(input,palette);
+      if(ranked)players[0].name=user.name;
       const timerSeconds=checkedTimer(input);
       const showTileCounts=checkedTileCounts(input),lobbyTitle=checkedRoomTitle(input);
       const tokens=players.map(()=>code(32));
-      const now=Date.now(),options=gameOptions(input,timerSeconds,players.length);
-      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,lobbyTitle,...options,createdAt:options.requireReady?null:now,updated:now};
-      const user=accounts.user(req);
+      const now=Date.now(),options=gameOptions({...input,requireReady:ranked?true:input.requireReady},timerSeconds,players.length);
+      const r={ranked,id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,lobbyTitle,...options,createdAt:options.requireReady?null:now,updated:now};
       if(user){r.accountIds=players.map((_,i)=>i===0?user.id:null);r.accountClaimRev=players.map((_,i)=>i===0?0:null);}
       persistRoom(r);
       return json(res,201,{room:r.id,tokens,snapshot:snapshot(r,'p1')});
@@ -458,6 +464,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         const input=exactBody(await body(req),['ready']);if(typeof input.ready!=='boolean')fail(400,'INVALID_COMMAND');
         r=getRoom(match[1]);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         const checked=auth(req,r);if(r.publicLobby&&waitingPlayers(r).length&&Date.now()-r.updated>=30*60_000)fail(410,'LOBBY_EXPIRED');
+        if(r.ranked===true){requireAuthOrigin(req);const u=requireAccount(req);if(r.accountIds?.[Number(checked.slice(1))-1]!==u.id)fail(409,"RANKED_ACCOUNT_REQUIRED");}
         const next=setReady(r,Number(checked.slice(1))-1,input.ready,Date.now());
         if(next!==r)persistRoom(next);
         return json(res,200,snapshot(next,checked));
@@ -496,6 +503,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         if(waitingPlayers(r).length)fail(409,'WAITING_FOR_PLAYERS');
         const acceptedAt=Date.now();
         const checkedActor=auth(req,r);
+        if(r.ranked===true){requireAuthOrigin(req);const u=requireAccount(req);if(r.accountIds?.[Number(checkedActor.slice(1))-1]!==u.id||!r.accountIds.every(Boolean))fail(409,"RANKED_ACCOUNT_REQUIRED");}
         if(settleAfk(r,acceptedAt)!==r)fail(409,'AFK_FORFEIT');
         const next=submitCommand(r.session,checkedActor,input);
         if(next!==r.session) {
