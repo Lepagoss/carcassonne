@@ -78,6 +78,7 @@ jobs:
       - run: node tests/buildings-manifest.test.mjs
       - run: node tests/buildings-bridge-game.test.mjs
       - run: node tests/modern-buildings-game.test.mjs
+      - run: node tests/classic-buildings-game.test.mjs
       - run: SIEGE_LIMIT=4 node tests/modern-siege-combined-game.test.mjs
       - run: JC_LIMIT=4 node tests/modern-joust-civic-game.test.mjs
       - run: node tests/joust-protocol.test.mjs

@@ -22,3 +22,7 @@ export {getOfficialJoustRiverOptions,applyOfficialJoustRiverInsertion} from "./g
 export {getOfficialSiegeDefenseOptions,applyOfficialSiegeDecision} from "./game.js";
 
 export {getOfficialBuildingOptions} from './building-stage.js';
+
+export {applyOfficialClassicCastleDecision} from './game.js';
+
+export {applyOfficialBazaarDecision} from './game.js';

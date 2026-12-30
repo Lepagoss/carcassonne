@@ -8,6 +8,8 @@ export function getRemainingTiles(state) {
   if(state.river||state.ruleset?.start==="count-city"||state.joust||state.siege)counts.D--;
   for(const id of state.discardedTiles??[])counts[id]--;
   if(state.tower?.stolen)counts[state.tower.stolen.tileId]--;
+  for(const card of state.bazaar?.cards??[])counts[card.tileId]--;
+  for(const award of state.bazaar?.awards??[])if(!award.status||award.status==="reserved")counts[award.tileId]--;
   for (const tile of Object.values(state.board)) if(!tile.setup||tileDefinitions(state).get(tile.tileId)?.deckGroup!=="setup")counts[tileDefinitions(state).get(tile.tileId)?.aliasOf??tile.tileId]--;
   if (state.currentTileId) {counts[tileDefinitions(state).get(state.currentTileId)?.aliasOf??state.currentTileId]--;if(state.currentTileId===DOUBLE_LAKE_A)counts[DOUBLE_LAKE_B]--;}
   return counts;

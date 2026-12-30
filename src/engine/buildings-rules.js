@@ -21,6 +21,13 @@ const adjacent=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1;
 export {bridgeVariant,bridgeVariantsFor,bridgeRoadPoints} from './bridge-overlay.js';
 import {bridgePlacementOptions as bridgeOptions} from './bridge-overlay.js';
 export function bridgePlacementOptions(s,p,defs=tileDefinitions(s)){return bridgeOptions(s,p,defs);}
+// German 2017 rulebook requires two semicircular caps. The base caps below
+// were visually checked against C2 Big Box p22; CBB triangular/CBH split and
+// uncertain non-base cap shapes remain conservatively excluded from this profile.
+const classicCap=(t,id)=>{
+ const x=(t.aliasOf??t.id).replace(/\.g$/,""),p=t.cities.find(c=>c.id===id);
+ return p?.edges.length===1&&!p.shield&&!p.cathedral&&( ["D","E","H","I","J","K","L"].includes(x)||["CTA","CTC"].includes(x)||["CTD","CTL"].includes(x)&&id==="c2");
+};
 function cityCandidates(s,placed,defs=tileDefinitions(s)){
  if(classic(s)?!s.players.some(p=>canBuild(s,'castle',p.id)):!canBuild(s,'castle'))return [];
  const index=buildFeatures(s.board,defs),seen=new Set(),out=[];
@@ -28,6 +35,7 @@ function cityCandidates(s,placed,defs=tileDefinitions(s)){
   const root=index.bySegment.get(segmentKey(placed.x,placed.y,part.id)),feature=index.features.get(root);
   if(seen.has(root)||!feature||feature.openEdges||feature.segments.length!==2)continue;seen.add(root);
   const cells=feature.segments.map(p=>({...p}));if(!adjacent(...cells)||cells.some(p=>defs.get(at(s,p).tileId)?.townHall||at(s,p).setup))continue;
+  if(classic(s)&&cells.some(p=>!classicCap(defs.get(at(s,p).tileId),p.segmentId)))continue;
   if(s.buildings.castles.some(c=>c.cells.some(a=>cells.some(b=>a.x===b.x&&a.y===b.y&&a.segmentId===b.segmentId))))continue;
   const figures=cells.flatMap(p=>followersAt(at(s,p)).filter(m=>m.segmentId===p.segmentId).map(m=>({...p,m})));
   if(classic(s)){if(figures.length!==1||!canBuild(s,'castle',figures[0].m.playerId)||!['normal','big','wagon','mayor'].includes(figures[0].m.piece??'normal'))continue;}
@@ -39,7 +47,7 @@ function cityCandidates(s,placed,defs=tileDefinitions(s)){
 export {cityCandidates as castleOptions};
 export function buildCastle(s,placed,chosen,defs=tileDefinitions(s),{actorId=actor(s)}={}){
  const options=cityCandidates(s,placed,defs),pick=options.find(o=>o.cells.some(p=>p.x===chosen?.x&&p.y===chosen?.y&&p.segmentId===chosen?.segmentId));if(!pick||(classic(s)?pick.figure?.playerId!==actorId:actorId!==actor(s)))fail();
- let next=structuredClone(s);charge(next,'castle',actorId);const id='castle-'+next.buildings.nextId++,castle={id,cells:pick.cells,figure:null,createdTurn:next.turnNumber};
+ let next=structuredClone(s);charge(next,'castle',actorId);const id='castle-'+next.buildings.nextId++,castle={id,cells:pick.cells,figure:null,ownerId:actorId,createdTurn:next.turnNumber};
  if(pick.figure){const cell=at(next,pick.figure),m=followersAt(cell).find(m=>matchesFollowerReference(m,pick.figure));if(!m)fail();
   castle.figure=structuredClone(m);removeFollower(cell,m);
   const fairy=next.fantasy?.fairy;if(fairy&&matchesFollowerReference(m,fairy)&&fairy.x===cell.x&&fairy.y===cell.y){if(classic(next))next.fantasy.fairy={castleId:id,playerId:m.playerId};else next.fantasy.fairy=null;}
@@ -62,16 +70,15 @@ export function castleNeighborhood(castle){
  const [a,b]=castle.cells;if(!adjacent(a,b))fail();const horizontal=a.y===b.y;
  return [a,b].flatMap(p=>[-1,0,1].map(k=>({x:p.x+(horizontal?0:k),y:p.y+(horizontal?k:0)})));
 }
-export function scoreClassicCastles(s,completedInOrder){
+export function scoreClassicCastles(s,completedInOrder,allowedIds=null){
  if(!classic(s)||!s.buildings||!Array.isArray(completedInOrder))fail();
  const next=structuredClone(s);
  const touches=(castle,cells)=>castleNeighborhood(castle).some(a=>cells.some(b=>a.x===b.x&&a.y===b.y));
  for(const feature of completedInOrder){
   if(!Number.isFinite(feature.points)||!Array.isArray(feature.cells))fail();
   const queue=[feature.cells];
-  while(queue.length){const cells=queue.shift();for(const c of next.buildings.castles)if(c.figure&&touches(c,cells)){
-   if(c.createdTurn===next.turnNumber&&feature.cells.every(p=>c.cells.some(q=>p.x===q.x&&p.y===q.y&&p.segmentId===q.segmentId)))continue;
-   const m=c.figure,p=player(next,m.playerId),fairy=next.fantasy?.fairy?.castleId===c.id;p.score+=(m.piece==='mayor'?0:feature.points)+(fairy?3:0);if(fairy)next.fantasy.fairy=null;returnFollowerToSupply(p,m.piece);c.figure=null;queue.push(c.cells);next.lastEvents.push({type:'classic_castle_scored',playerId:p.id,castleId:c.id,points:feature.points});
+  while(queue.length){const cells=queue.shift();for(const c of next.buildings.castles)if(c.figure&&c.createdTurn!==next.turnNumber&&(!allowedIds||allowedIds.includes(c.id))&&touches(c,cells)){
+   const m=c.figure,p=player(next,m.playerId),fairy=next.fantasy?.fairy?.castleId===c.id;const points=(m.piece==='mayor'?0:feature.points)+(fairy?3:0);p.score+=points;if(fairy)next.fantasy.fairy=null;returnFollowerToSupply(p,m.piece);c.figure=null;queue.push(c.cells);next.lastEvents.push({type:'classic_castle_scored',playerId:p.id,castleId:c.id,points});
   }}
  }
  return next;
@@ -112,4 +119,10 @@ export function classicCastleFarmBonus(s,index,field){
  if(!classic(s)||!s.buildings)return 0;
  const castleRoots=new Set(s.buildings.castles.map(c=>index.bySegment.get(segmentKey(c.cells[0].x,c.cells[0].y,c.cells[0].segmentId))));
  return [...field.cities].filter(root=>castleRoots.has(root)&&index.features.get(root)?.openEdges===0).length;
+}
+
+// Unscored classic castle occupants are returned without points before final fields.
+export function finalizeClassicCastles(s){
+ if(!classic(s)||!s.buildings)return;
+ for(const c of s.buildings.castles)if(c.figure){returnFollowerToSupply(player(s,c.figure.playerId),c.figure.piece);if(s.fantasy?.fairy?.castleId===c.id)s.fantasy.fairy=null;s.lastEvents.push({type:'classic_castle_unscored',castleId:c.id,playerId:c.figure.playerId});c.figure=null;}
 }

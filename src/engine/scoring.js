@@ -1,3 +1,4 @@
+import {classicCastleFarmBonus,finalizeClassicCastles} from "./buildings-rules.js";
 import {bridgeRoadPoints} from "./bridge-overlay.js";
 import {statueBonus} from "./joust-rules.js";
 // @ts-check
@@ -67,6 +68,7 @@ function* objects(board, { features }, tiles, abbot, classic) {
 export function* inspectFeatures(state, completed, index = buildFeatures(state.board,tileDefinitions(state))) {
   for (const object of objects(state.board, index,tileDefinitions(state),state.ruleset?.expansions.includes("abbot"),state.ruleset?.edition==="classic-2.1")) {
     if (completed !== undefined && object.complete !== completed) continue;
+    if(object.type==="field"&&state.buildings&&state.ruleset.edition==="classic-2.1")object.points+=classicCastleFarmBonus(state,index,object);
     const counts = new Map();
     const followers = [], civicFollowers=[];
     for (const segment of object.segments) {
@@ -150,6 +152,7 @@ export function getScores(state) {
 
 /** @param {State} draft Private copy, still in playing phase. */
 export function finishGame(draft) {
+  if(draft.buildings&&draft.ruleset.edition==="classic-2.1")finalizeClassicCastles(draft);
   const { byPlayer } = getScores(draft);
   draft.finalBreakdown = Object.fromEntries(draft.players.map(p => {
     const report = byPlayer[p.id];
