@@ -143,6 +143,7 @@ jobs:
       - run: if test -f tests/messages-siege-interactions.test.mjs; then node tests/messages-siege-interactions.test.mjs; fi
       - run: if test -f tests/messages-modern-buildings-interactions.test.mjs; then node tests/messages-modern-buildings-interactions.test.mjs; fi
       - run: if test -f tests/messages-classic-draft-interactions.test.mjs; then node tests/messages-classic-draft-interactions.test.mjs; fi
+      - run: if test -f tests/messages-sheep-interactions.test.mjs; then node tests/messages-sheep-interactions.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1354,16 +1355,18 @@ jobs:
           node-version: '24'
       - run: MSG_DRAFT=1 MSG_START=${{ matrix.start }} MSG_LIMIT=48 node tests/messages-mini-game.test.mjs
 
-  messages-building-complex-smoke:
-    if: github.ref_name == 'expansions/messages-mini-buildings-complex-engine'
+  messages-sheep-matrix:
+    if: github.ref_name == 'expansions/messages-mini-sheep-engine'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        start: [0,48,96,144,192,240,288,336,384,432,480,528,576,624,672,720,768,816,864,912,960,1008,1056,1104,1152,1200,1248,1296,1344,1392,1440,1488,1536,1584,1632,1680]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: |
-          for pair in BC:0 BC:1728 BC:4034 BC:5187 BC:6335 BJ:0 BJ:144 BJ:576 BJ:1151 BS:0 BS:576 BS:864 BS:1152 BS:1727; do
-            MSG_COMPLEX_BUILD="${pair%:*}" MSG_START="${pair#*:}" MSG_LIMIT=1 node tests/messages-mini-game.test.mjs
-          done
+      - run: MSG_SHEEP=1 MSG_START=${{ matrix.start }} MSG_LIMIT=48 node tests/messages-mini-game.test.mjs

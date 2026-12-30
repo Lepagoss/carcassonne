@@ -1,3 +1,4 @@
+import {removeShepherd} from "./sheep-rules.js";
 // Mini #2, isolated rule kernel. Authoritative turn integration lives outside
 // this module; never admit a profile just because the kernel tests pass.
 import {cleanupSpecials,classicPigBonus} from "./traders.js";
@@ -16,7 +17,7 @@ const current=s=>s.players[s.currentPlayerIndex].id;
 const own=(f,id)=>f.followers.filter(q=>q.playerId===id);
 const featureId=f=>f.segments.map(p=>[p.x,p.y,p.segmentId].join(",")).sort().join("|");
 const ref=f=>({x:f.x,y:f.y,segmentId:f.segmentId,...(f.piece?{piece:f.piece}:{}),...identityFields(f)});
-const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y&&a?.segmentId===b?.segmentId&&a?.uid===b?.uid&&a?.piece===b?.piece&&a?.castleId===b?.castleId;
+const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y&&a?.segmentId===b?.segmentId&&a?.uid===b?.uid&&a?.piece===b?.piece&&a?.castleId===b?.castleId&&a?.shepherdId===b?.shepherdId;
 export function initMessageMini(s,{seed}={}){
  const next=structuredClone(s);
  next.messages={deck:shuffle(messageCards(s.ruleset.edition).map(c=>c.id),seededRandom("messages:"+String(seed??"default"))),
@@ -62,6 +63,7 @@ export function messageActionOptions(s,id,cardId){
    // Watchmen are not represented in inspectFeatures, but are ordinary meeples.
    if(s.tower)for(const c of Object.values(s.board))for(const m of followersAt(c).filter(q=>q.playerId===id&&q.type==="tower"))
     options.push({kind:"return-only",target:ref({...m,x:c.x,y:c.y}),feature:`tower:${c.x},${c.y}`,points:0});
+   if(s.sheep)for(const h of s.sheep.shepherds.filter(h=>h.playerId===id))options.push({kind:"return-only",target:{shepherdId:h.id},feature:`shepherd:${h.id}`,points:0});
    if(s.buildings)for(const castle of s.buildings.castles.filter(c=>c.figure?.playerId===id))
     options.push({kind:"return-only",target:{castleId:castle.id},feature:`castle:${castle.id}`,points:0});
   }
@@ -110,18 +112,18 @@ export function allocateMessageScore(s,id,marker){
  finishAllocation(next);return next;
 }
 function chooseOption(s,id,choice){
- const p=s.messages?.pending;if(p?.kind!=="message"||id!==p.actorId||!choice||typeof choice!=="object"||Array.isArray(choice)||Object.keys(choice).some(k=>!["kind","feature","target","points"].includes(k))||choice.target&&Object.keys(choice.target).some(k=>!["x","y","segmentId","piece","uid","castleId"].includes(k)))fail();
+ const p=s.messages?.pending;if(p?.kind!=="message"||id!==p.actorId||!choice||typeof choice!=="object"||Array.isArray(choice)||Object.keys(choice).some(k=>!["kind","feature","target","points"].includes(k))||choice.target&&Object.keys(choice.target).some(k=>!["x","y","segmentId","piece","uid","castleId","shepherdId"].includes(k)))fail();
  return messageActionOptions(s,id,p.card).find(o=>o.kind===choice.kind&&o.feature===choice.feature&&(choice.points===undefined||o.points===choice.points)&&(o.target?same(o.target,choice.target):choice.target===undefined));
 }
 export function resolveMessageAction(s,id,choice){
  const option=chooseOption(s,id,choice);if(!option)fail();
- const next=structuredClone(s),m=next.messages,stage=m.stage,card=stage.activeCard;
+ let next=structuredClone(s);if(option.target?.shepherdId)next=removeShepherd(next,option.target.shepherdId);const m=next.messages,stage=m.stage,card=stage.activeCard;
  let points=option.kind==="fallback"?2:option.points??0;
  if(option.target?.castleId){
   const castle=next.buildings?.castles.find(c=>c.id===option.target.castleId);
   if(!castle?.figure||castle.figure.playerId!==id||classic(next))fail();
   returnFollowerToSupply(player(next,id),castle.figure.piece);castle.figure=null;
- }else if(option.target){
+ }else if(option.target&&!option.target.shepherdId){
   const cell=next.board[coordKey(option.target.x,option.target.y)],piece=followersAt(cell).find(q=>matchesFollowerReference(q,{...option.target,playerId:id}));
   if(!piece)fail();if(next.fantasy?.fairy?.x===cell.x&&next.fantasy?.fairy?.y===cell.y&&matchesFollowerReference(piece,next.fantasy.fairy)){
     // Card 8 values the exact returned figure as in final scoring; the

@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 // Isolated #9 (C2/C3.1) rule primitives. No official profile or live admission.
 // Separate shepherd custody avoids mixing shepherds with ordinary farmer majority.
 import {buildFeatures,segmentKey} from './dsu.js';
@@ -71,7 +72,7 @@ export function herdFlock(s,id,activeId,defs=tileDefinitions(s)){
  const {group,shepherd}=flockGroup(s,id,defs);
  if(!classic(s)&&(!group.some(h=>h.playerId===activeId)))fail();
  const next=structuredClone(s),points=group.flatMap(h=>h.tokens).reduce((a,b)=>a+b,0),back=[];
- for(const h of group){const geese=h.playerId===activeId?geeseBonus(s,h,defs):0;player(next,h.playerId).score+=points+geese;back.push(...release(next,h));next.lastEvents.push({type:'flock_herded',playerId:h.playerId,shepherdId:h.id,points,geese});}
+ for(const h of group){const geese=h.playerId===activeId?geeseBonus(s,h,defs):0;player(next,h.playerId).score+=points+geese;recordMessageAward(next,h.playerId,points+geese);back.push(...release(next,h));next.lastEvents.push({type:'flock_herded',playerId:h.playerId,shepherdId:h.id,points,geese});}
  returnTokens(next,back);return next;
 }
 // Dragon or another permitted removal affects only that shepherd's tokens,

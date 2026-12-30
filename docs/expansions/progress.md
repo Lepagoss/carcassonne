@@ -226,4 +226,4 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 - Mini #2 Messages + classical Buildings no-payment Bazaar draft: 576 distinct early-module candidates, 15/15 representative complete matches/exact replay, 3041 decisions, 356 draft choices. Targeted queue isolation for host and award recipients. Classical payment auction and Tower remain gated. Full matrix configured, no production or training.
 
-- Mini #2 Messages + complex Building unions: 9216 distinct candidate keys across BC/BJ/BS; 14/14 representative complete games and exact replay including six-seat combined Siege/Joust. Separate full manual matrix, no release or training.
+- Mini #2 Messages + Sheep: 1728 distinct early-module candidates, 18/18 representative games/exact session replay. Shared herd awards and exact minority shepherd return conserve all physical flock tokens and hide future draw order; no production or training.
