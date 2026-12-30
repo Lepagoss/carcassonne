@@ -977,6 +977,12 @@
       #chatEmojis button, #chatForm button, #replayExit, #btnConfirmMove { min-height:40px; }
     }
     body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after { animation-duration:.01ms!important;transition-duration:.01ms!important; }
+    #rematchNotice { position:fixed; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(440px, calc(100vw - 24px)); box-sizing:border-box; z-index:100; padding:14px 16px; border:1px solid #c9ab72; border-radius:12px; background:#fff8e9; color:#30271c; box-shadow:0 6px 24px #0005; }
+    #rematchNotice.hidden { display:none; }
+    #rematchNoticeTitle { display:block; font-size:1.04rem; }
+    #rematchNoticeDetail { margin:5px 0 10px; font-size:.9rem; }
+    .rematch-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .rematch-actions button[hidden] { display:none !important; }
   </style>
 </head>
 <body>
@@ -1187,7 +1193,7 @@
       <textarea id="resultCopyText" class="result-copy-text" hidden readonly aria-label="Результат партии для копирования" style="display:none"></textarea>
       <p id="copyResultStatus" aria-live="polite"></p>
       <p id="rematchStatus" aria-live="polite"></p>
-      <p>Миплы оставлены на доске — можно закрыть окно и разобрать поля. Для реванша каждый из прежних игроков нажимает «Реванш»; ссылки заново отправлять не нужно.</p>
+      <p>Миплы оставлены на доске — можно закрыть окно и разобрать поля. Нажмите «Реванш», чтобы пригласить прежних игроков. Новая партия начнётся только после согласия всех.</p>
       <div class="modal-footer">
         <button type="button" id="btnInspectBoard">Посмотреть поле</button>
         <button type="button" id="btnOpenReplay">Разобрать партию</button>
@@ -1197,6 +1203,16 @@
       </div>
     </div>
   </div>
+
+  <aside id="rematchNotice" class="hidden" role="region" aria-label="Приглашение на реванш" aria-live="polite">
+    <strong id="rematchNoticeTitle"></strong>
+    <div id="rematchNoticeDetail"></div>
+    <div class="rematch-actions">
+      <button id="rematchAccept" type="button" class="primary">Принять</button>
+      <button id="rematchDecline" type="button">Отказаться</button>
+      <button id="rematchCancel" type="button">Отменить</button>
+    </div>
+  </aside>
 
   <script type="module">
     import { buildReplayFrames } from "./src/ui/replay.js";
@@ -1221,12 +1237,77 @@
     let online = null, busy = false, polling = false, requestPending = null, accountClaimAttempt=null;
     let pollHandle=null, clockHandle=null, failures=0, deadlinePerf=null, afkDeadlinePerf=null, elapsedBase=null, receivedPerf=0;
     let pollAbort=null,needFullSnapshot=false;
+    let rematchOffer=null,rematchBusy=false,rematchChecking=false,rematchPollUntil=0,rematchClockOffset=0;
+    const rematchNotice=document.getElementById("rematchNotice");
+    const rematchStatus=document.getElementById("rematchStatus");
+    const rematchBtn=document.getElementById("btnRematch");
+    const rematchButtons={accept:document.getElementById("rematchAccept"),decline:document.getElementById("rematchDecline"),cancel:document.getElementById("rematchCancel")};
+    function rematchEndpoint(){return "/api/rooms/"+online.room+"/rematch";}
+    function renderRematchOffer(){
+      const o=rematchOffer,actor=online?.actor,waiting=o?.status==="pending",approved=o?.status==="accepted",mine=o?.proposer===actor,accepted=o?.accepted?.includes(actor);
+      const names=ui.state?.players??[];
+      const title=document.getElementById("rematchNoticeTitle"),detail=document.getElementById("rematchNoticeDetail");
+      const show=waiting||approved;
+      rematchNotice.classList.toggle("hidden",!show);
+      rematchBtn.disabled=rematchBusy||waiting||approved;
+      if(waiting){
+        const proposer=names.find(p=>p.id===o.proposer)?.name??"Игрок";
+        title.textContent=mine?"Реванш предложен":accepted?"Реванш принят":proposer+" предлагает реванш";
+        const seconds=Math.max(0,Math.ceil((o.expiresAt-Date.now()-rematchClockOffset)/1000));
+        detail.textContent=o.accepted.length+" из "+names.length+" согласились · "+seconds+" с";
+        rematchStatus.textContent=accepted?"Ждём согласия остальных игроков.":"Предложен реванш.";
+      }else if(approved){title.textContent="Все согласились!";detail.textContent="Переходим в новую партию…";rematchStatus.textContent=detail.textContent;}
+      else if(o){rematchStatus.textContent=({declined:"Реванш отклонён. Вы остались на итогах.",cancelled:"Приглашение отменено.",expired:"Время приглашения истекло."})[o.status]??"";}
+      rematchButtons.accept.hidden=!waiting||accepted;
+      rematchButtons.decline.hidden=!waiting||mine;
+      rematchButtons.cancel.hidden=!waiting||!mine;
+      Object.values(rematchButtons).forEach(b=>b.disabled=rematchBusy);
+    }
+    async function applyRematchOffer(value){
+      if(!value)return;
+      if(Number.isFinite(value.serverTime))rematchClockOffset=value.serverTime-Date.now();
+      if(value.offer===null&&rematchOffer===null)return;
+      rematchOffer=value.offer;renderRematchOffer();
+      if(rematchOffer?.status==="accepted"&&rematchOffer.accepted.includes(online.actor)){
+        rematchBusy=true;renderRematchOffer();
+        const answer=await request(rematchEndpoint(),"POST",{action:"claim",id:rematchOffer.id},online.token);
+        history.replaceState(null,"",roomLink(answer));
+        location.reload();
+      }
+    }
+    async function rematchDecision(action){
+      if(!online||ui.state?.phase!=="finished"||rematchBusy)return;
+      pollAbort?.abort();rematchBusy=true;rematchPollUntil=Date.now()+10*60_000;renderRematchOffer();
+      try{
+        const data=action==="propose"?{action}:{action,id:rematchOffer?.id};
+        await applyRematchOffer(await request(rematchEndpoint(),"POST",data,online.token));failures=0;
+      }catch(e){renderRematchOffer();rematchStatus.textContent=formatApiError(e,"Не удалось обработать приглашение.");}
+      finally{rematchBusy=false;Object.values(rematchButtons).forEach(b=>b.disabled=false);rematchBtn.disabled=rematchOffer?.status==="pending"||rematchOffer?.status==="accepted";schedulePoll();}
+    }
+    async function refreshRematch(){
+      if(rematchBusy||rematchChecking||!online||document.hidden||!navigator.onLine){schedulePoll();return;}
+      rematchChecking=true;const current=online,controller=new AbortController();pollAbort=controller;
+      let problem=null;
+      try{
+        const value=await request(rematchEndpoint(),"GET",undefined,current.token,controller.signal);
+        if(online!==current||controller.signal.aborted)return;
+        await applyRematchOffer(value);failures=0;
+      }catch(e){if(!controller.signal.aborted){failures++;problem=formatApiError(e,"Не удалось проверить приглашение.");}}
+      finally{rematchChecking=false;if(pollAbort===controller){pollAbort=null;rematchBusy=false;renderRematchOffer();if(problem)rematchStatus.textContent=problem;}schedulePoll();}
+    }
     let chatRoom=null,chatCursor="0",chatBusy=false,chatRows=[];
     const elapsedClock=document.getElementById("elapsedClock");
     const turnClock=document.getElementById("turnClock");
     function schedulePoll() {
       if(pollHandle!==null)clearTimeout(pollHandle);
       pollHandle=null;
+      if(ui.state?.phase==="finished"){
+        if(online&&!document.hidden&&navigator.onLine){
+          const active=Date.now()<rematchPollUntil||rematchOffer?.status==="pending"||rematchOffer?.status==="accepted";
+          pollHandle=setTimeout(()=>{pollHandle=null;refreshRematch();},failures?Math.min(30000,2000*2**Math.min(failures,4)):active?1800:8000);
+        }
+        return;
+      }
       const delay=pollDelay({hasRoom:Boolean(online),visible:!document.hidden,connected:navigator.onLine,
         finished:ui.state?.phase==="finished"||ui.state?.waitingExpired===true,myTurn:canMove(),failures});
       if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},needFullSnapshot&&!failures?100:((chatIsOpen()||ui.state?.accountSeatBound)&&!failures?Math.min(delay,1200):delay));
@@ -1293,6 +1374,7 @@
       // Only tile counts are public; order stays on the server.
       const deck=Object.entries(s.remaining).flatMap(([id,n])=>Array(Math.max(0,n)).fill(id));
       ui.state={...s,deck};
+      if(s.phase==="finished"&&!rematchPollUntil)rematchPollUntil=Date.now()+10*60_000;
       saveRoom({room:online.room,token:s.accountSeatBound?undefined:online.token,accountSeat:s.accountSeatBound===true,player:s.players.find(p=>p.id===online.actor)?.name||"Игрок",
         players:s.players.map(p=>p.name),phase:s.phase,revision:s.revision,updated:s.updated,
         score:s.effectiveScores?.[online.actor]??s.players.find(p=>p.id===online.actor)?.score??0,won:s.phase==="finished"&&s.winnerIds.includes(online.actor)});
@@ -1325,7 +1407,7 @@
     }
     async function refresh(force=false,resyncClock=false) {
       if(!online||document.hidden||!navigator.onLine||polling||busy){schedulePoll();return;}
-      if(ui.state?.phase==="finished"&&!force){schedulePoll();return;}
+      if(ui.state?.phase==="finished"&&!force){await refreshRematch();return;}
       polling=true;
       const current=online,controller=new AbortController();pollAbort=controller;
       try {
@@ -2705,19 +2787,8 @@
       try{await navigator.clipboard.writeText(text);status.textContent="Результат скопирован";}
       catch{area.hidden=false;area.style.display="";area.focus();area.select();status.textContent="Скопируйте выделенный текст";}
     });
-    document.getElementById("btnRematch").addEventListener("click",async()=>{
-      if(!online||ui.state?.phase!=="finished"||busy)return;
-      const btn=document.getElementById("btnRematch");
-      busy=true;btn.disabled=true;
-      const status=document.getElementById("rematchStatus");status.textContent="Подключаем к реваншу…";
-      try{
-        const answer=await request("/api/rooms/"+online.room+"/rematch","POST",{},online.token);
-        history.replaceState(null,"",roomLink(answer));
-        // Clean initialization with the new seat credential.
-        location.reload();
-      }catch(e){status.textContent=formatApiError(e,"Не удалось начать реванш.");}
-      finally{busy=false;btn.disabled=false;}
-    });
+    rematchBtn.addEventListener("click",()=>rematchDecision("propose"));
+    for(const [action,button] of Object.entries(rematchButtons))button.addEventListener("click",()=>rematchDecision(action));
 
     window.addEventListener("keydown", (e) => {
       if (e.target.matches("input, textarea, select") || (e.target.matches("button")&&e.key==="Enter")) return;
@@ -2774,7 +2845,7 @@
     } else connectionStatus.textContent="Онлайн · новая комната";
     document.addEventListener("visibilitychange",()=>{
       if(document.hidden){pollAbort?.abort();schedulePoll();drawClock();}
-      else {failures=0;needFullSnapshot=true;drawClock();refresh(false,true);}
+      else {failures=0;needFullSnapshot=true;rematchPollUntil=Date.now()+10*60_000;drawClock();refresh(false,true);}
     });
     window.addEventListener("online",()=>{failures=0;needFullSnapshot=true;refresh(false,true);});
     window.addEventListener("offline",()=>{pollAbort?.abort();schedulePoll();connectionStatus.textContent="Нет сети";retryVisible(true);});
