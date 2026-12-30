@@ -40,6 +40,7 @@ export {};
  *   monasteries: number,
  *   gardens?: number,
  *   goods?: number,
+ *   fairy?: number,
  *   fields: number,
  * }} FinalScoreBreakdown
  *
@@ -70,6 +71,9 @@ export {};
  *   version: 1 | 2,
  *   ruleset?: {edition:string,expansions:string[],start:string,unplaceableTile:string},
  *   discardedTiles?: string[],
+ *   deferredDragonTiles?: string[],
+ *   hiddenRemoved?: string[],
+ *   fantasy?: {dragon:{x:number,y:number,heading?:string}|null,fairy:{x:number,y:number,playerId?:string,segmentId?:string}|null,heldBy:string|null,hoards:Array<{x:number,y:number}>,pending:object|null,lastFairyStartTurn?:number,fairyStartPaid?:boolean},
  *   bonusTurn?:boolean, pendingBonus?:boolean, pendingBuilder?:boolean,
  *   pendingPigChoices?:Array<{actorId:string,x:number,y:number,segmentId:string,points:number}>,
  *   river?: {tip:{x:number,y:number,direction:"N"|"E"|"S"|"W"}|null,lastBend:"left"|"right"|null,deck:string[]},
@@ -97,4 +101,4 @@ export {};
  * }} GameState
  */
 /** @typedef {{type: FeatureType, segmentId: string,piece?: "abbot"|"big"}} Spot */
-/** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null,recallAbbot?:boolean,special?:{type:"builder"|"pig",segmentId:string},takeExtraTurn?:boolean}} Move */
+/** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null,recallAbbot?:boolean,special?:{type:"builder"|"pig",segmentId:string},takeExtraTurn?:boolean,princessRemoval?:{x:number,y:number,playerId:string,segmentId:string},portalMeeple?:{x:number,y:number,type:FeatureType,segmentId:string,piece?:"abbot"|"big"},fairyTarget?:{x:number,y:number,segmentId:string}}} Move */

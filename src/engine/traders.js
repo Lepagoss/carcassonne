@@ -24,7 +24,7 @@ function ownsMeeple(board,index,root,playerId){
 function available(player,type){return player[type+"Left"]===1;}
 function proper(type,role){return type==="builder"?role==="road"||role==="city":type==="pig"&&role==="field";}
 export function getValidSpecialSpots(state,move){
- if(!hasTraders(state)||state.pendingPigChoices?.length||move.recallAbbot)return [];
+ if(!hasTraders(state)||state.pendingPigChoices?.length||move.recallAbbot||tileDefinition(state,state.currentTileId)?.symbol==="volcano"||move.princessRemoval||move.fairyTarget||move.portalMeeple)return [];
  const meeple=validateMove(state,move);
  const p=state.players[state.currentPlayerIndex];
  if(!isClassic(state)){

@@ -1,6 +1,7 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice } from "./game.js";
-import { getRemainingTiles } from "./analytics.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision } from "./game.js";
+import { publicObservation } from "./official-observation.js";
+import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { OFFLINE_ENGINE_VERSION } from "./official-profile.js";
 export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36)}){
@@ -9,9 +10,10 @@ export function createOfficialSession({edition,expansions=[],players,seed=Math.r
  return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
- const pending=session.state.pendingPigChoices?.[0];
- if((pending?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
- const state=pending?applyPigChoice(session.state,actor,move.returnFarmer):applyMove(session.state,move);
+ const pending=session.state.pendingPigChoices?.[0],dragon=session.state.fantasy?dragonDecision(session.state):null;
+ if((dragon?.actorId??pending?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
+ if(!dragon&&Object.hasOwn(move,"dragonDirection"))throw new RangeError("No dragon decision is pending");
+ const state=dragon?applyOfficialDragonDecision(session.state,actor,move.dragonDirection):pending?applyPigChoice(session.state,actor,move.returnFarmer):applyMove(session.state,move);
  return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};
 }
 export function saveOfficialSession(session){
@@ -19,7 +21,7 @@ export function saveOfficialSession(session){
 }
 export function replayOfficialSession(json,through){
  const saved=JSON.parse(json);
- if(saved?.format!==2||saved.engine!==OFFLINE_ENGINE_VERSION||!saved.initial||!Array.isArray(saved.history)||saved.history.length>1500)throw new RangeError("Invalid official save");
+ if(saved?.format!==2||saved.engine!==OFFLINE_ENGINE_VERSION||!saved.initial||!Array.isArray(saved.history)||saved.history.length>10000)throw new RangeError("Invalid official save");
  const n=through??saved.history.length;
  if(!Number.isInteger(n)||n<0||n>saved.history.length)throw new RangeError("Invalid revision");
  let result=createOfficialSession(saved.initial);
@@ -29,7 +31,5 @@ export function replayOfficialSession(json,through){
  return result;
 }
 export function publicOfficialState(session){
- const {deck,river,discardedTiles,...state}=session.state;
- return structuredClone({...state,remaining:getRemainingTiles(session.state),discardedTiles,
-  river:river?{tip:river.tip,lastBend:river.lastBend,remaining:river.deck.length}:undefined,decisionActorId:state.pendingPigChoices?.[0]?.actorId??state.players[state.currentPlayerIndex].id,revision:session.history.length});
+ return {...publicObservation(session.state),revision:session.history.length};
 }

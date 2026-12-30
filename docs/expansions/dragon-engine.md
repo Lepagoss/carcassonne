@@ -1,6 +1,6 @@
 # Expansion #3: experimental mechanics checkpoint
 
-This is not a playable expansion and must not be added to the supported profiles, served online, or used for training yet.
+Classic is now playable in the experimental offline engine only. Modern is not wired into profiles. Neither edition is approved for deployment or training.
 
 ## Implemented primitives
 - Classic Princess & Dragon: six alternating movement decisions, no repeated cells or entry onto fairy tile, early termination, volcano relocation, delayed dragon draws before arrival, fairy assignment/start and scoring bonuses, optional princess removal targeting the connected city segment, remote portal placement on unoccupied incomplete features away from the dragon.
@@ -9,17 +9,20 @@ This is not a playable expansion and must not be added to the supported profiles
 - Isolated fixtures cover both rule families, removal, bonus accounting, portal and princess targeting, plus multi-follower scoring. Full regression: 216 Traders, 160 Abbot and 200 Inns completed games, including replay checks.
 
 ## Required before playable profiles
-1. Transcribe physical topology of each edition into separate manifests. Classic inventory: 30 physical cards; community tile table with distinct physical images can assist topology cross-checks, but verify against publisher rules and cards. 2025 inventory: 26 normal cards plus separate double source/lake cards as described by official rules; the community index does not yet have a complete normal tile table. Do not invent missing geometry or copy copyrighted tile artwork.
-2. Connect draw/deferred/hidden-card accounting, explicit actor and decision phases, scoring and special-piece timing, portal and fairy eligibility, and multi-cell placement to the authoritative offline state and replay protocol (separate engine revision).
+1. Classic 30-card topology transcribed from the complete C2 physical inventory and checked against publisher symbol counts; independent geometry review still required. Modern: all 26 individual C31 normal tile pictures were located through the indexed community inventory and accessed for visual geometry review; abstract modern manifest and double source/lake rules still need implementation. Do not copy tile artwork.
+2. Classic authoritative draw/deferral, actor-by-actor movement before scoring, portal/princess/fairy choices, scoring, and replay are implemented in offline v2.3. Modern draw interrupts, hidden removals, fairy timing, hoard choice, and double river still need authoritative integration.
 3. Audit interactions with River, Abbot, Inns, Traders, and all compatible combinations. Recheck rules for big meeples, builders/pigs, fairy assignment, final score, losing ownership and all deferred card cases.
 4. Redact hidden draws in previews; validate UI and complete games across every profile and seat count. Keep training off until acceptance.
+
+## Classic integration results
+144 complete seeded classic Dragon games across all 72 Dragon-enabled profiles; 72 full replays, 8,035 dragon steps, 442 remote placements, 133 princess removals, 4,154 fairy assignments, 864 volcano placements. Regression checks cover card and follower conservation, previews, legal actors, and deck-order invariance. 216 distinct offline profiles total; all train-disabled.
 
 ## Hidden information acceptance (2025)
 The five face-down land cards removed during setup are private (see [publisher's 2025 rules, p. 1](https://cundco.de/media/4c/6e/bc/1759058778/CC_ERW_3_2025_rules_EN.pdf?ts=1773929081#page=1)). This is an integration risk, not an observed production leak: Dragon is not yet a playable profile.
 
 - Separate privileged authoritative state/replay from an explicitly allowlisted observation; do not spread arbitrary state fields into the public object.
 - The player may know the public unseen multiset, hidden-removal count and current land-deck length, not identities of the five cards or true post-removal per-type counts. Sample possible future draw orders from public information, with a separate seeded search RNG.
-- Add a paired-state regression: identical public board, actor, current draw and public history, but differing hidden removed identities and compatible draw orders. Serialized observations, legal moves, previews and fixed-budget policy outputs must be identical under the same independent search seed. Existing deck-order invariance tests do not cover differing removal identities.
+- Add a paired-state regression: identical public board, actor, current draw and public history, but differing hidden removed identities and compatible draw orders. Serialized observations, legal moves, previews and fixed-budget policy outputs must be identical under the same independent search seed. A synthetic paired-state fixture now passes in `tests/official-observation.test.mjs`, covering different removals, observations, legal placements/meeple options, previews and fixed-seed sampled-policy outputs. Repeat on actual modern profiles and real policy before training.
 - Keep exact identities in authorized replay only. Never condition post-game analysis of a decision on hidden facts unavailable when it was made.
 - Promote a trained policy only on independent held-out match blocks, rotating seats and reporting win rate separately per edition and combination; predictive calibration alone is insufficient.
 

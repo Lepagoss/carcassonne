@@ -28,6 +28,9 @@ jobs:
       - run: node tests/traders.test.mjs
       - run: node tests/dragon-rules.test.mjs
       - run: node tests/multi-tile-placement.test.mjs
+      - run: node tests/classic-dragon-manifest.test.mjs
+      - run: node tests/official-observation.test.mjs
+      - run: node tests/classic-dragon-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

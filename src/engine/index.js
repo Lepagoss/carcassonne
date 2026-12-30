@@ -10,4 +10,5 @@ export { createSession, openGame, submitCommand, getGameHistory, getPublicState,
   saveGame, replayGame, CommandError } from "./session.js";
 
 export { getValidSpecialSpots } from "./traders.js";
-export { applyPigChoice } from "./game.js";
+export { applyOfficialDragonDecision,getClassicFantasyOptions,applyPigChoice } from "./game.js";
+export { dragonDecision } from "./dragon-rules.js";
