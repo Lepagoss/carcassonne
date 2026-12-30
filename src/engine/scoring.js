@@ -50,11 +50,12 @@ function* objects(board, { features }, tiles, abbot, classic) {
     let points = 0;
     for (let i = x - 1; i <= x + 1; i++) {
       for (let j = y - 1; j <= y + 1; j++) {
-        if (board[coordKey(i, j)]) points++;
+        const neighbor=board[coordKey(i,j)];
+        if(neighbor){if(!tiles.get(neighbor.tileId)?.townHall)points++;}
         else missing.push({ x: i, y: j });
       }
     }
-    for(const type of types)yield { type, missing, segments: [{ x, y, segmentId:type }],complete: points === 9, points };
+    for(const type of types)yield { type, missing, segments: [{ x, y, segmentId:type }],complete: missing.length === 0, points };
   }
 }
 

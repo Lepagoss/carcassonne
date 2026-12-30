@@ -1,5 +1,7 @@
 // Expansion #5 primitives, not yet integrated into authoritative profiles.
 // The civic rule families differ substantially; personal cards are not random.
+import {ABBEY_TILE,TOWN_HALL_TILE} from "../../data/tiles-civic.js";
+export {ABBEY_TILE,TOWN_HALL_TILE};
 import {coordKey,getNeighbor,rotatePort} from "./geometry.js";
 import {buildFeatures,segmentKey} from "./dsu.js";
 import {tileDefinition,tileDefinitions} from "./tile-registry.js";
@@ -19,8 +21,6 @@ const uid=s=>"civic-"+s.civic.nextUid++;
 const supplyKey=piece=>piece?piece+"Left":"meeplesLeft";
 const owns=(a,b)=>a?.playerId===b?.playerId&&a?.segmentId===b?.segmentId&&(a.uid||b.uid?a.uid===b.uid:a.piece===b.piece);
 const target=(c,m)=>({...pos(c),playerId:m.playerId,type:m.type,segmentId:m.segmentId,...(m.piece?{piece:m.piece}:{}),...(m.uid?{uid:m.uid}:{})});
-export const ABBEY_TILE={id:"CIV-ABBEY",expansion:"abbey-mayor",personal:true,count:0,edges:{N:"*",E:"*",S:"*",W:"*"},roads:[],cities:[],fields:[],monastery:true};
-export const TOWN_HALL_TILE={id:"CIV-TOWN-HALL",expansion:"messengers-mayors",personal:true,count:0,edges:{N:"*",E:"*",S:"*",W:"*"},roads:[],cities:[],fields:[],townHall:true,monastery:false};
 // For future engine integration: a hall completes the surrounding edge but
 // does not add a monastery/garden point. Its presence still closes four sides.
 export const countsForMonastery=tile=>!!tile&&!tile.townHall;

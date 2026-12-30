@@ -49,3 +49,6 @@ export const MODERN_CIVIC=[
  roundabout("M"),
 ].map(x=>({...x,id:"MMM"+x.id,expansion:x.deckGroup==="river"?"river":"messengers-mayors"}));
 export const CIVIC_PERSONAL_COUNTS=Object.freeze({"classic-2.1":{id:"CIV-ABBEY",physicalCount:6},"modern-2025":{id:"CIV-TOWN-HALL",physicalCount:6}});
+
+export const ABBEY_TILE={id:"CIV-ABBEY",expansion:"abbey-mayor",personal:true,count:0,edges:{N:"*",E:"*",S:"*",W:"*"},roads:[],cities:[],fields:[],monastery:true};
+export const TOWN_HALL_TILE={id:"CIV-TOWN-HALL",expansion:"messengers-mayors",personal:true,count:0,edges:{N:"*",E:"*",S:"*",W:"*"},roads:[],cities:[],fields:[],townHall:true,monastery:false};

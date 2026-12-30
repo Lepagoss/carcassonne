@@ -41,6 +41,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
   if (state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.phase === "finished" || tileId === null) return [];
   if(tileId===DOUBLE_LAKE_A&&state.river?.double)return getDoubleLakePlacements(state);
   const definitions = tileDefinitions(state);
+  if(definitions.get(tileId)?.personal)return []; // only via civic before-draw action
   const edges = edgesFor(tileId, definitions);
   const cells = new Map();
   for (const tile of Object.values(state.board)) {
@@ -55,7 +56,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
   for (const { x, y } of cells.values()) {
     const required = constraints(state.board, x, y, definitions);
     for (const rotation of rotations) {
-      if (directions.every(dir => !required[dir] || required[dir] === edges[rotation][dir]) &&
+      if (directions.every(dir => !required[dir] || required[dir]==="*" || required[dir] === edges[rotation][dir]) &&
           (!state.river?.tip || riverStep(state,tileId,{x,y,rotation}))) {
         placements.push({ x, y, rotation });
       }
@@ -77,6 +78,7 @@ export function validatePlacement(state, placement) {
   }
   if(placement.flip!==undefined)throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   const definitions = tileDefinitions(state);
+  if(definitions.get(tileId)?.personal)throw new EngineError(ERROR_CODES.INVALID_TILE);
   const edges = edgesFor(tileId, definitions);
   if (!rotations.includes(rotation)) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
@@ -86,7 +88,7 @@ export function validatePlacement(state, placement) {
   const required = constraints(state.board, x, y, definitions);
   const adjacent = directions.filter(dir => required[dir] !== undefined);
   if (!adjacent.length) throw new EngineError(ERROR_CODES.NO_ADJACENT_TILE);
-  const mismatches = adjacent.filter(dir => required[dir] !== edges[rotation][dir]);
+  const mismatches = adjacent.filter(dir => required[dir]!=="*" && required[dir] !== edges[rotation][dir]);
   if (state.river?.tip && !riverStep(state,tileId,{x,y,rotation})) throw new EngineError(ERROR_CODES.EDGE_MISMATCH);
   if (mismatches.length) {
     throw new EngineError(ERROR_CODES.EDGE_MISMATCH, { directions: mismatches });

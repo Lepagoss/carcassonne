@@ -32,3 +32,25 @@ for(const [edition,t] of [["classic-2.1",CLASSIC_CIVIC[2]],["modern-2025",MODERN
  finally{defs.delete(t.id);}
 }
 console.log("Civic inventories: 12 classic and 11+1 modern land cards, six personal copies per edition, explicit road ends, both shield counts, topology and rotations passed.");
+// Wildcard geometry is accepted beside a previously placed hall; it does not
+// connect fields or add a monastery point, but it does complete the 3x3.
+import {getValidPlacements,validatePlacement} from "../src/engine/placements.js";
+import {createLandDeck} from "../src/engine/deck.js";
+import {personalTileOptions} from "../src/engine/civic-rules.js";
+const modern={version:2,phase:"playing",ruleset:{edition:"modern-2025",expansions:["messengers-mayors"]},players:[{id:"p1",townHallLeft:1}],currentPlayerIndex:0,currentTileId:"E",board:{"0,0":{x:0,y:0,tileId:"CIV-TOWN-HALL",rotation:0,meeple:null}}};
+assert.equal(tileDefinitions(modern).has("MMML"),false);
+assert.ok(tileDefinitions({...modern,ruleset:{...modern.ruleset,expansions:["messengers-mayors","river"]}}).has("MMML"));
+assert.equal(createLandDeck([...tileDefinitions(modern).values()],{seed:1}).includes("CIV-TOWN-HALL"),false);
+assert.equal(getValidPlacements(modern,"CIV-TOWN-HALL").length,0);
+assert.equal(getValidPlacements(modern).length,16);
+validatePlacement(modern,{x:1,y:0,rotation:0});
+assert.equal(personalTileOptions(modern).length,4);
+const monastery={...modern,board:{}};
+for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)monastery.board[x+","+y]={x,y,tileId:x===0&&y===0?"B":x===1&&y===0?"CIV-TOWN-HALL":"B",rotation:0,meeple:null};
+let center=[...inspectFeatures(monastery)].find(m=>m.type==="monastery"&&m.segments[0].x===0&&m.segments[0].y===0);
+assert.equal(center.complete,true);assert.equal(center.points,8);
+const roadHall={...modern,board:{"0,0":{x:0,y:0,tileId:"A",rotation:0,meeple:null},"0,1":{x:0,y:1,tileId:"CIV-TOWN-HALL",rotation:0,meeple:null}}};let road=[...inspectFeatures(roadHall)].find(m=>m.type==="road");
+assert.equal(road.complete,true);assert.equal(road.points,1);
+const classic={...modern,ruleset:{edition:"classic-2.1",expansions:["abbey-mayor"]},players:[{id:"p1",abbeyLeft:1}],board:{"0,0":{x:0,y:0,tileId:"B",rotation:0,meeple:null}}};
+assert.equal(personalTileOptions(classic).length,0);assert.ok(tileDefinitions(classic).has("CIV-ABBEY"));
+console.log("Personal wildcard registry, no generic draw, hall adjacency and eight-point complete monastery fixtures passed.");
