@@ -3,7 +3,7 @@
 import {buildFeatures,segmentKey} from "./dsu.js";
 import {tileDefinitions} from "./tile-registry.js";
 import {coordKey} from "./geometry.js";
-import {followerSupplyKey,returnFollowerToSupply} from "./pieces.js";
+import {followerSupplyKey,returnFollowerToSupply,followersAt,removeFollower,matchesFollowerReference} from "./pieces.js";
 import {EngineError} from "./errors.js";
 const districtRoles={castle:"city",blacksmith:"road",cathedral:"monastery",market:"field"};
 const districts=Object.keys(districtRoles),same=(a,b)=>a.x===b.x&&a.y===b.y;
@@ -85,13 +85,40 @@ export function returnCountScored(s,figures){
 }
 // Shrines and monasteries (including Abbeys) cannot be adjacent to >1 opposite
 // structure; adjacency here includes diagonals. A Garden is not a monastery.
+const adjacentCells=(s,p)=>{const a=[];for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(dx||dy){const c=s.board[coordKey(p.x+dx,p.y+dy)];if(c)a.push(c);}return a;};
 export function validShrineAdjacency(s,where,tile,defs=tileDefinitions(s)){
  if(!tile?.shrine&&!tile?.monastery)return true;
- const neighbors=Object.values(s.board).filter(c=>!same(c,where)&&Math.abs(c.x-where.x)<=1&&Math.abs(c.y-where.y)<=1);
  const opposite=tile.shrine?"monastery":"shrine";
- const matches=neighbors.filter(c=>defs.get(c.tileId)?.[opposite]);
+ const matches=adjacentCells(s,where).filter(c=>defs.get(c.tileId)?.[opposite]);
  if(matches.length>1)return false;
- return matches.every(cell=>Object.values(s.board).filter(c=>!same(c,cell)&&Math.abs(c.x-cell.x)<=1&&Math.abs(c.y-cell.y)<=1&&defs.get(c.tileId)?.[tile.shrine?"shrine":"monastery"]).length===0);
+ return matches.every(cell=>adjacentCells(s,cell).filter(c=>!same(c,where)&&defs.get(c.tileId)?.[tile.shrine?"shrine":"monastery"]).length===0);
+}
+const occupiedMonastic=cell=>followersAt(cell).filter(m=>m.type==="monastery"&&m.segmentId==="monastery");
+const monasticComplete=(s,c)=>adjacentCells(s,c).length===8;
+// Challenges exist only while both buildings are occupied. Recall, dragon or
+// tower removal cancels the challenge; a later lawful occupation may restart it.
+export function currentShrineChallenges(s,defs=tileDefinitions(s)){
+ const pairs=[];
+ for(const shrine of Object.values(s.board))if(defs.get(shrine.tileId)?.shrine&&occupiedMonastic(shrine).length){
+  const monastery=adjacentCells(s,shrine).find(c=>defs.get(c.tileId)?.monastery&&occupiedMonastic(c).length);
+  if(monastery)pairs.push({shrine:{x:shrine.x,y:shrine.y,complete:monasticComplete(s,shrine)},monastery:{x:monastery.x,y:monastery.y,complete:monasticComplete(s,monastery)}});
+ }
+ return pairs;
+}
+// Called once immediately before ordinary completion scoring. The winning
+// feature follows the existing score/return/wagon/fairy pipeline; only the
+// incomplete loser is recalled without scoring, bonus, or wagon transfer.
+export function resolveCompletedShrineChallenges(s,defs=tileDefinitions(s)){
+ for(const pair of currentShrineChallenges(s,defs)){
+  const {shrine,monastery}=pair;if(!shrine.complete&&!monastery.complete)continue;
+  const loser=shrine.complete===monastery.complete?null:shrine.complete?monastery:shrine;
+  if(loser){const cell=s.board[coordKey(loser.x,loser.y)];for(const m of occupiedMonastic(cell)){
+   const fairy=s.fantasy?.fairy;if(fairy&&same(fairy,cell)&&matchesFollowerReference(m,fairy))s.fantasy.fairy={x:cell.x,y:cell.y};
+   removeFollower(cell,m);returnFollowerToSupply(player(s,m.playerId),m.piece);
+   s.lastEvents.push({type:"shrine_challenge_lost",playerId:m.playerId,x:cell.x,y:cell.y,points:0,...(m.piece?{piece:m.piece}:{})});
+  }}
+  s.lastEvents.push({type:"shrine_challenge_resolved",shrine,monastery,result:loser?(shrine.complete?"shrine":"monastery"):"tie"});
+ }
 }
 export function resolveShrineChallenge(monastery,shrine,{final=false}={}){
  if(final)return {monasteryPoints:monastery.points,shrinePoints:shrine.points,returnBoth:false};

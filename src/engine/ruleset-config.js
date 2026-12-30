@@ -50,7 +50,7 @@ export function normalizeRuleset(input){
     if(classicStart==="river-i-ii"&&!selected.has("river"))throw new RangeError("Combined Rivers requires River I");
     if(classicStart!=="river-i-ii"&&selected.has("river"))throw new RangeError("Use combined River I+II profile or remove River I; Count city excludes rivers");
   }
-  if(classicSixMode!==null&&(classicSixMode!=="king-robber"||edition!=="classic-2.1"||!selected.has("count-king-robber")||classicStart!=="standard"))throw new RangeError("Unsupported classic #6 submodule selection");
+  if(classicSixMode!==null&&(!["king-robber","cultists","king-robber-cultists"].includes(classicSixMode)||edition!=="classic-2.1"||!selected.has("count-king-robber")||classicStart!=="standard"))throw new RangeError("Unsupported classic #6 submodule selection");
   // Design only: no combination is enabled for real online rooms until explicitly verified.
   const sorted=catalog.filter(x=>selected.has(x.id)).map(x=>x.id);
   return Object.freeze({schema:"tilearena-ruleset-v2-draft",edition,playerCount,expansions:Object.freeze(sorted),

@@ -1,3 +1,4 @@
+import {validShrineAdjacency} from "./count-rules.js";
 // @ts-check
 
 import {personalTileOptions} from "./civic-rules.js";
@@ -56,6 +57,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
   const placements = [];
   for (const { x, y } of cells.values()) {
     const required = constraints(state.board, x, y, definitions);
+    if(!validShrineAdjacency(state,{x,y},definitions.get(tileId),definitions))continue;
     for (const rotation of rotations) {
       if (directions.every(dir => !required[dir] || required[dir]==="*" || required[dir] === edges[rotation][dir]) &&
           (!state.river?.tip || riverStep(state,tileId,{x,y,rotation}))) {
@@ -92,6 +94,7 @@ export function validatePlacement(state, placement) {
   const required = constraints(state.board, x, y, definitions);
   const adjacent = directions.filter(dir => required[dir] !== undefined);
   if (!adjacent.length) throw new EngineError(ERROR_CODES.NO_ADJACENT_TILE);
+  if(!validShrineAdjacency(state,{x,y},definitions.get(tileId),definitions))throw new EngineError("SHRINE_INVALID_ADJACENCY");
   const mismatches = adjacent.filter(dir => required[dir]!=="*" && required[dir] !== edges[rotation][dir]);
   if (state.river?.tip && !riverStep(state,tileId,{x,y,rotation})) throw new EngineError(ERROR_CODES.EDGE_MISMATCH);
   if (mismatches.length) {

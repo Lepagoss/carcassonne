@@ -31,6 +31,8 @@
 
 - #6 partial classic King & Robber: five land cards; authoritative record ownership from every new completion, including unclaimed features, ties and final bonuses; public state, preview, deterministic replay and explicit partial-mode identity. 576 new provisional candidate identities; initial smoke/legacy tests pass, full 576-case matrix in progress. Full classic #6 and modern #6 still fail closed.
 
+- #6 partial classic Cultists and combined King/Robber + Cultists: authoritative shrine placement restrictions, adjacency challenges, complete/tie/loss/return pipeline, four piece types, portal and wagon reoccupation, Abbey interaction and unresolved final scoring. Targeted phase tests and 16 complete matches/replays (including all enabled earlier modules) passed. 1,152 additional provisional candidates; full sharded matrix pending. River II, Count city and modern #6 remain disabled.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.

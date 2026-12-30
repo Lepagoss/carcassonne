@@ -28,11 +28,11 @@ function candidates(state, move) {
   }
   add("city", tile.cities);
   add("road", tile.roads);
-  if (tile.monastery) add("monastery", [{ id: "monastery" }]);
+  if (tile.monastery||tile.shrine) add("monastery", [{ id: "monastery" }]);
   add("field", tile.fields);
   if(state.ruleset?.expansions.includes("inns-cathedrals"))spots.push(...spots.map(s=>({...s,piece:"big"})));
   if(state.ruleset?.expansions.includes("abbot")){
-    if(tile.monastery) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
+    if(tile.monastery||tile.shrine) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
     if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});
   }
   const free = ["volcano","hoard"].includes(tile.symbol)?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||

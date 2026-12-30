@@ -48,6 +48,7 @@ jobs:
       - run: node tests/modern-civic-phase.test.mjs
       - run: node tests/expansion-six-primitives.test.mjs
       - run: node tests/expansion-six-manifest.test.mjs
+      - run: node tests/classic-cultists-phase.test.mjs
   classic-king-robber:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -61,6 +62,19 @@ jobs:
         with:
           node-version: '24'
       - run: KING_START=${{ matrix.start }} KING_LIMIT=72 node tests/classic-king-robber-game.test.mjs
+  classic-cultists:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648, 720, 792, 864, 936, 1008, 1080]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CULT_START=${{ matrix.start }} CULT_LIMIT=72 node tests/classic-cultists-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

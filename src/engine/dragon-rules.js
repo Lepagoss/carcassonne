@@ -215,7 +215,7 @@ export function remotePortalOptions(state){
    }
    let count=0;for(let x=cell.x-1;x<=cell.x+1;x++)for(let y=cell.y-1;y<=cell.y+1;y++)if(at(state,{x,y}))count++;
    if(count<9){
-     if(tile.monastery&&!followersAt(cell).some(m=>m.type==="monastery")){
+     if((tile.monastery||tile.shrine)&&!followersAt(cell).some(m=>m.type==="monastery")){
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery"});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"big"});
        if(player.abbotLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"abbot"});

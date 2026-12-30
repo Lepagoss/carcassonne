@@ -1,3 +1,4 @@
+import {currentShrineChallenges} from "./count-rules.js";
 // @ts-check
 import {civicStrength} from "./civic-rules.js";
 import { buildFeatures } from "./dsu.js";
@@ -55,7 +56,8 @@ export function previewMove(state, move) {
     winnerIds: next.winnerIds,
     finalBreakdown: next.finalBreakdown,
     ...(state.civic?{civic:next.civic}:{}),
-    ...(state.ruleset?.classicSixMode==="king-robber"?{count:next.count}:{}),
+    ...(["cultists","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{shrineChallenges:currentShrineChallenges(next)}:{}),
+    ...(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{count:next.count}:{}),
     ...(state.tower?{tower:next.tower,pendingRansom:next.pendingRansom}:{}),
     ...(state.fantasy?{fantasy:next.fantasy,pendingFairy:next.pendingFairy}:{}),
     ...(state.ruleset?.expansions.includes("traders-builders")?{pendingPigChoices:next.pendingPigChoices,bonusTurn:next.bonusTurn,pendingBonus:next.pendingBonus}:{})

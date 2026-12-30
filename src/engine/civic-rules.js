@@ -1,3 +1,4 @@
+import {validShrineAdjacency} from "./count-rules.js";
 // Expansion #5 primitives, not yet integrated into authoritative profiles.
 // The civic rule families differ substantially; personal cards are not random.
 import {ABBEY_TILE,TOWN_HALL_TILE} from "../../data/tiles-civic.js";
@@ -38,7 +39,7 @@ export function personalTileOptions(s,id=actor(s)){
  const candidates=new Map();
  for(const c of Object.values(s.board))for(const d of dirs){
   const n=getNeighbor(c.x,c.y,d);
-  if(!at(s,n)&&(!classic(s)||whole(s,n)))candidates.set(coordKey(n.x,n.y),n);
+  if(!at(s,n)&&(!classic(s)||whole(s,n))&&(!classic(s)||validShrineAdjacency(s,n,ABBEY_TILE)))candidates.set(coordKey(n.x,n.y),n);
  }
  return [...candidates.values()].sort((a,b)=>a.y-b.y||a.x-b.x);
 }
@@ -100,7 +101,7 @@ export function civicPlacementOptions(s,where,{defs=tileDefinitions(s)}={}){
    if(!classic(s)&&role==="field"&&p.scarecrowLeft)out.push({...spot,piece:"scarecrow"});
   }
  }
- if(classic(s)&&p.wagonLeft&&tile.monastery&&!followersAt(cell).some(x=>x.type==="monastery"))
+ if(classic(s)&&p.wagonLeft&&(tile.monastery||tile.shrine)&&!followersAt(cell).some(x=>x.type==="monastery"))
   out.push({...pos(cell),type:"monastery",segmentId:"monastery",piece:"wagon"});
  return out;
 }
@@ -181,7 +182,7 @@ export function wagonDestinations(s,origin,defs=tileDefinitions(s)){
    const root=component(i,cell,p.id),feature=i.features.get(root);
    if(feature.openEdges>0&&!componentOccupants(s,i,root).length)out.push({...pos(cell),type:role,segmentId:p.id});
   }
-  if(t.monastery&&!monasteryComplete(s,cell,defs)&&!followersAt(cell).some(m=>m.type==="monastery"))out.push({...pos(cell),type:"monastery",segmentId:"monastery"});
+  if((t.monastery||t.shrine)&&!monasteryComplete(s,cell,defs)&&!followersAt(cell).some(m=>m.type==="monastery"))out.push({...pos(cell),type:"monastery",segmentId:"monastery"});
  }
  return out;
 }
