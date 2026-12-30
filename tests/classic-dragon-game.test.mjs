@@ -10,7 +10,7 @@ import {sampleOfficialLand} from "../src/engine/official-observation.js";
 
 const profiles=enumerateOfflineProfiles().filter(p=>p.expansions.includes("princess-dragon"));
 assert.equal(profiles.length,72);
-assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["dragon-fairy"]}),RangeError);
+assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["dragon-fairy","river"]}),RangeError);
 function assertConservation(state){
  const counts=Object.fromEntries([...tileDefinitions(state).values()].map(t=>[t.id,t.count]));
  if(state.river)counts.D--;

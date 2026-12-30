@@ -4,8 +4,8 @@ import {getRemainingTiles} from "./analytics.js";
 import {tileDefinitions} from "./tile-registry.js";
 import {seededRandom,shuffle} from "./deck.js";
 const select=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]]));
-const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","discardedTiles","deferredDragonTiles"];
-const fantasyKeys=["dragon","fairy","heldBy","hoards","pending","lastFairyStartTurn","fairyStartPaid"];
+const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","pendingFairy","discardedTiles","deferredDragonTiles"];
+const fantasyKeys=["dragon","fairy","heldBy","hoards","pending","lastFairyStartTurn","fairyStartPaid","resume","fairyEligible"];
 export function publicObservation(state){
  const remaining=getRemainingTiles(state);
  // Include face-down removed cards in the unseen multiset; their identities
@@ -17,7 +17,7 @@ export function publicObservation(state){
  const knownLandDeckLength=state.deck.length;
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
    river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length}:undefined,
-   decisionActorId:state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.players[state.currentPlayerIndex].id};
+   decisionActorId:state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
  if(state.fantasy)view.fantasy=select(state.fantasy,fantasyKeys);
  return structuredClone(view);
 }

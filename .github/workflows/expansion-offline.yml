@@ -31,6 +31,8 @@ jobs:
       - run: node tests/classic-dragon-manifest.test.mjs
       - run: node tests/official-observation.test.mjs
       - run: node tests/classic-dragon-game.test.mjs
+      - run: node tests/modern-dragon-manifest.test.mjs
+      - run: node tests/modern-dragon-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

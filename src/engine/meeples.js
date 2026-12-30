@@ -32,7 +32,7 @@ function candidates(state, move) {
     if(tile.monastery) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
     if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});
   }
-  const free = tile.symbol==="volcano"?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||
+  const free = ["volcano","hoard"].includes(tile.symbol)?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||
     !taken.has(bySegment.get(segmentKey(x, y, s.segmentId))));
   return { spots, free };
 }
@@ -49,7 +49,7 @@ export function validateMove(state, move) {
   validatePlacement(state, move);
   const choice = move.meeple;
   if (choice == null) return null;
-  if(tileDefinition(state,state.currentTileId)?.symbol==="volcano")throw new EngineError("FORBIDDEN_VOLCANO");
+  if(["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))throw new EngineError("FORBIDDEN_VOLCANO");
   const p=state.players[state.currentPlayerIndex];
   if(choice.piece==="abbot"?p.abbotLeft!==1:choice.piece==="big"?p.bigLeft!==1:!p.meeplesLeft)throw new EngineError("NO_MEEPLES_LEFT");
   const { spots, free } = candidates(state, move);
@@ -66,6 +66,6 @@ export function getMeepleRestrictions(state, move) {
   const p=state.players[state.currentPlayerIndex];
   const empty = spot=>spot.piece==="abbot"?p.abbotLeft!==1:spot.piece==="big"?p.bigLeft!==1:p.meeplesLeft===0;
   return spots.filter(spot => empty(spot) || !free.includes(spot)).map(spot => ({
-    ...spot, code: tileDefinition(state,state.currentTileId)?.symbol==="volcano"?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
+    ...spot, code: ["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
   }));
 }

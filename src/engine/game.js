@@ -4,13 +4,13 @@ import { createDeck, createLandDeck, drawPlayableTile, drawOfficialPlayableTile 
 import { EngineError } from "./errors.js";
 import { coordKey } from "./geometry.js";
 import { validateMove } from "./meeples.js";
-import { scoreCompleted, finishGame } from "./scoring.js";
+import { inspectFeatures,scoreCompleted, finishGame } from "./scoring.js";
 import { normalizeRuleset } from "./ruleset-config.js";
 import { createRiver, riverStep } from "./river.js";
 import { getValidPlacements } from "./placements.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
 import { followersAt,removeFollower,addFollower } from "./pieces.js";
-import { initDragonState,placeVolcanoOrHoard,beginClassicMovement,applyDragonDecision,dragonDecision,assignFairy,classicFairyStartBonus,princessTargets,removePrincessTarget,remotePortalOptions,drawClassicWithDeferral,reinsertDeferred } from "./dragon-rules.js";
+import { initDragonState,placeVolcanoOrHoard,beginClassicMovement,beginModernMovement,returnHeldDragon,removeModernFive,applyDragonDecision,dragonDecision,assignFairy,classicFairyStartBonus,princessTargets,removePrincessTarget,remotePortalOptions,drawClassicWithDeferral,reinsertDeferred } from "./dragon-rules.js";
 import { hasTraders,isClassic,initTraders,validateSpecial,detectBuilderTrigger,placeSpecial,cleanupSpecials,scoreGoodsAndPigs,resolvePigChoice } from "./traders.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -38,13 +38,14 @@ function createPlayers(inputs,allowSix=false) {
 
 /** @param {State} draft */
 function drawNext(draft) {
-  if(draft.fantasy)Object.assign(draft,classicFairyStartBonus(draft));
+  if(draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));
   if (draft.river?.tip) {
     const next = draft.river.deck.pop();
     if (!next || !getValidPlacements(draft,next).length) throw new EngineError("RIVER_BLOCKED");
     draft.currentTileId=next;
     return;
   }
+  if(draft.fantasy&&!isClassic(draft))return drawModernLand(draft);
   const { deck, currentTileId, events } = draft.fantasy ? drawClassicLand(draft) : draft.version === 2 ? drawOfficialPlayableTile(draft) : drawPlayableTile(draft);
   if (draft.version === 2) {
     for (const event of events) if (event.type === "tile_discarded") (draft.discardedTiles??=[]).push(event.tileId);
@@ -55,6 +56,28 @@ function drawNext(draft) {
   if (currentTileId === null) {if(hasTraders(draft))draft.bonusTurn=false;finishGame(draft);}
 }
 
+// A modern held dragon must return before exposing the next land card.
+function drawModernLand(draft,{returnCheck=true}={}){
+  if(!draft.deck.length){draft.currentTileId=null;if(hasTraders(draft))draft.bonusTurn=false;finishGame(draft);return;}
+  if(returnCheck&&draft.fantasy.heldBy===draft.players[draft.currentPlayerIndex].id){
+    draft.fantasy.resume="draw";
+    draft.fantasy.pending={kind:"return-hoard",actorId:draft.fantasy.heldBy,options:structuredClone(draft.fantasy.hoards)};
+    return;
+  }
+  while(draft.deck.length){
+    const id=draft.deck.pop();
+    draft.currentTileId=id;
+    if(tileDefinition(draft,id)?.symbol==="dragon"&&draft.fantasy.dragon){
+      draft.fantasy.resume="after-draw";
+      Object.assign(draft,beginModernMovement(draft));
+      if(draft.fantasy.pending)return;
+      draft.fantasy.resume=null;
+    }
+    if(getValidPlacements(draft,id).length)return;
+    draft.discardedTiles.push(id);draft.lastEvents.push({type:"tile_discarded",tileId:id});draft.currentTileId=null;
+  }
+  if(hasTraders(draft))draft.bonusTurn=false;finishGame(draft);
+}
 // A deferred card was publicly revealed, not discarded or removed secretly.
 function drawClassicLand(draft){
   let deck=[...draft.deck],deferred=[...(draft.deferredDragonTiles??[])],events=[];
@@ -89,7 +112,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if (ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if (ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(id))||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river"))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options}, ruleset);
 }
 
@@ -109,12 +132,15 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
   if (ruleset) {
     state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start, unplaceableTile:"discard" };
     state.discardedTiles = [];
-    if(ruleset.expansions.includes("princess-dragon")){
+    if(ruleset.expansions.some(id=>id==="princess-dragon"||id==="dragon-fairy")){
       Object.assign(state,initDragonState(state));
-      state.deferredDragonTiles=[];
+      if(isClassic(state))state.deferredDragonTiles=[];
     }
     if(hasTraders(state))initTraders(state);
     state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"),options);
+    if(state.fantasy&&!isClassic(state)){
+      const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
+    }
     if(ruleset.expansions.includes("inns-cathedrals"))for(const p of state.players)p.bigLeft=1;
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
     if (ruleset.start==="river-i") {
@@ -149,12 +175,13 @@ export function previewOfficialPlacement(state,move){
 }
 
 function resolveMove(state, move, advance) {
-  if(state.fantasy?.pending)throw new EngineError("DRAGON_DECISION_REQUIRED");
+  if(state.fantasy?.pending||state.pendingFairy)throw new EngineError("DRAGON_DECISION_REQUIRED");
   if(state.pendingPigChoices?.length)throw new EngineError("PIG_CHOICE_REQUIRED");
   const meeple = validateMove(state, move);
   const special=validateSpecial(state,move);
   const fantasyChoices=[move.princessRemoval,move.portalMeeple,move.fairyTarget].filter(x=>x!=null);
-  if(fantasyChoices.some(x=>typeof x!=="object"||Array.isArray(x))||fantasyChoices.length>1||(fantasyChoices.length&&(!state.fantasy||meeple||special||move.recallAbbot)))throw new EngineError("INVALID_FANTASY_CHOICE");
+  if(fantasyChoices.some(x=>typeof x!=="object"||Array.isArray(x))||fantasyChoices.length>1||
+    (fantasyChoices.length&&(!state.fantasy||meeple||move.recallAbbot||(special&&(!move.portalMeeple||isClassic(state)))||(!isClassic(state)&&(move.fairyTarget||move.princessRemoval)))))throw new EngineError("INVALID_FANTASY_CHOICE");
   const playerBefore=state.players[state.currentPlayerIndex];
   const recall=move.recallAbbot===true;
   const recalled=recall?Object.values(state.board).find(c=>followersAt(c).some(m=>m.piece==="abbot"&&m.playerId===playerBefore.id)):null;
@@ -180,7 +207,7 @@ function resolveMove(state, move, advance) {
     const abbot=followersAt(recalled).find(m=>m.piece==="abbot"&&m.playerId===playerId);
     removeFollower(next.board[coordKey(recalled.x,recalled.y)],abbot);
     if(next.fantasy?.fairy?.playerId===playerId&&next.fantasy.fairy.segmentId===abbot.segmentId&&next.fantasy.fairy.x===recalled.x&&next.fantasy.fairy.y===recalled.y)
-      next.fantasy.fairy={x:recalled.x,y:recalled.y};
+      next.fantasy.fairy=isClassic(next)?{x:recalled.x,y:recalled.y}:null;
     player.abbotLeft=1; player.score+=points;
     next.lastMove.recallAbbot=true;
     next.lastEvents.push({type:"abbot_recalled",playerId,x:recalled.x,y:recalled.y,points,featureType:abbot.type});
@@ -190,7 +217,7 @@ function resolveMove(state, move, advance) {
     next.lastEvents.push({ type: "meeple_placed", playerId, x, y,
       featureType: meeple.type, segmentId: meeple.segmentId, ...(meeple.piece?{piece:meeple.piece}:{}) });
   }
-  if(special){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
+  if(special&&!move.portalMeeple){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
   if(hasTraders(next))next.pendingBonus=triggered&&(!isClassic(next)||move.takeExtraTurn!==false);
   if(next.fantasy){
     const tile=tileDefinition(next,tileId);
@@ -209,6 +236,7 @@ function resolveMove(state, move, advance) {
       const owner=next.players[next.currentPlayerIndex];
       if(piece.piece==="big")owner.bigLeft--;else if(piece.piece==="abbot")owner.abbotLeft--;else owner.meeplesLeft--;
       next.lastMove.portalMeeple=structuredClone(option);
+      if(special){placeSpecial(next,next.board[coordKey(px,py)],special);next.lastMove.special=special;}
       next.lastEvents.push({type:"meeple_placed",playerId,x:px,y:py,featureType:piece.type,segmentId:piece.segmentId,...(piece.piece?{piece:piece.piece}:{})});
     }
     if(move.fairyTarget){
@@ -222,7 +250,12 @@ function resolveMove(state, move, advance) {
         next.deck=result.deck;next.deferredDragonTiles=result.deferred;
       }
     }
-    if(tile.symbol==="dragon"){
+    if(tile.symbol==="hoard"){
+      next.fantasy.resume="finish-placement";
+      next=placeVolcanoOrHoard(next,{x,y});next.currentTileId=null;
+      if(next.fantasy.pending)return next;
+    }
+    if(tile.symbol==="dragon"&&isClassic(next)){
       next=beginClassicMovement(next);
       next.currentTileId=null;
       if(next.fantasy.pending)return next;
@@ -232,18 +265,44 @@ function resolveMove(state, move, advance) {
 }
 function finishPlacement(next,advance){
   const {x,y}=next.lastMove;
+  if(next.fantasy&&!isClassic(next)){
+    // Completed unoccupied features also qualify; inspect all components before
+    // normal scoring removes their followers. Other players may score points.
+    const actor=next.players[next.currentPlayerIndex].id;
+    next.fantasy.fairyEligible=[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="road"||f.type==="city")&&
+      f.segments.some(s=>s.x===x&&s.y===y)&&!f.playerIds.includes(actor));
+  }
   scoreCompleted(next);
   cleanupSpecials(next);
   scoreGoodsAndPigs(next,next.board[coordKey(x,y)]);
   next.currentTileId=null;
   if(next.pendingPigChoices?.length)return next;
-  return completeTurn(next,advance);
+  return afterScoring(next,advance);
 }
 // Classic turn may pause for up to six decisions by multiple players.
-export function applyOfficialDragonDecision(state,actorId,direction){
+export function applyOfficialDragonDecision(state,actorId,direction,hoard){
   if(!state.fantasy||state.phase!=="playing"||!dragonDecision(state))throw new EngineError("DRAGON_INVALID_PHASE");
-  const next=applyDragonDecision(state,actorId,direction);
-  return next.fantasy.pending?next:finishPlacement(next,true);
+  if(isClassic(state)){
+    const next=applyDragonDecision(state,actorId,direction);
+    return next.fantasy.pending?next:finishPlacement(next,true);
+  }
+  let next;
+  if(state.fantasy.pending.kind==="return-hoard"){
+    if(!hoard||actorId!==state.fantasy.pending.actorId||!state.fantasy.pending.options.some(p=>p.x===hoard.x&&p.y===hoard.y))throw new EngineError("DRAGON_INVALID_RETURN");
+    const draft=structuredClone(state);draft.fantasy.pending=null;
+    next=returnHeldDragon(draft,actorId,hoard);
+  }else next=applyDragonDecision(state,actorId,direction);
+  if(next.fantasy.pending)return next;
+  const resume=next.fantasy.resume;next.fantasy.resume=null;
+  if(resume==="draw"){drawNext(next);return next;}
+  if(resume==="after-draw"){
+    if(!getValidPlacements(next,next.currentTileId).length){
+      next.discardedTiles.push(next.currentTileId);next.lastEvents.push({type:"tile_discarded",tileId:next.currentTileId});next.currentTileId=null;drawModernLand(next,{returnCheck:false});
+    }
+    return next;
+  }
+  if(resume==="finish-placement")return finishPlacement(next,true);
+  throw new EngineError("DRAGON_INVALID_PHASE");
 }
 // Client uses these options after choosing a legal tile position; no draw, no mutation.
 export function getClassicFantasyOptions(state,move){
@@ -251,7 +310,7 @@ export function getClassicFantasyOptions(state,move){
   validateMove(state,{...move,meeple:null});
   const tile=tileDefinition(state,state.currentTileId),next=structuredClone(state);
   next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
-  const fairy=Object.values(state.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===state.players[state.currentPlayerIndex].id).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
+  const fairy=!isClassic(state)?[]:Object.values(state.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===state.players[state.currentPlayerIndex].id).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
   return {fairy,princess:tile.symbol==="princess"?princessTargets(next,move,tile.princessSegmentId):[],portal:tile.symbol==="portal"?remotePortalOptions(next).filter(o=>o.x!==move.x||o.y!==move.y):[]};
 }
 function completeTurn(next,advance){
@@ -271,6 +330,25 @@ export function applyPigChoice(state,actorId,returnFarmer){
   const next=structuredClone(state);
   next.lastEvents=[];
   resolvePigChoice(next,actorId,returnFarmer);
-  if(!next.pendingPigChoices.length)return completeTurn(next,true);
+  if(!next.pendingPigChoices.length)return afterScoring(next,true);
   return next;
+}
+
+
+// Optional fairy assignment happens after ALL scoring (including pig decisions).
+function afterScoring(next,advance){
+  if(next.fantasy&&!isClassic(next)&&next.fantasy.fairyEligible){
+    const actorId=next.players[next.currentPlayerIndex].id;
+    const options=Object.values(next.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===actorId).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
+    next.fantasy.fairyEligible=false;
+    if(options.length){next.pendingFairy={actorId,options};return next;}
+  }
+  return completeTurn(next,advance);
+}
+export function applyModernFairyChoice(state,actorId,target){
+  const pending=state.pendingFairy;
+  if(!pending||pending.actorId!==actorId||(target!==null&&!pending.options.some(p=>p.x===target?.x&&p.y===target?.y&&p.segmentId===target?.segmentId)))throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
+  let next=structuredClone(state);delete next.pendingFairy;
+  if(target)next=assignFairy(next,actorId,target,{eligible:true});
+  return completeTurn(next,true);
 }
