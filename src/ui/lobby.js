@@ -1,0 +1,261 @@
+import {getPreferences,savePreferences,readRooms,removeRoom,parseInvitation,roomLink} from './room-book.js';
+const $=id=>document.getElementById(id);
+let account=null, authEnabled=false,emailEnabled=false,telegramEnabled=false;
+const tabs=[...document.querySelectorAll('[data-tab]')];
+const show=(id,yes)=>{$(id).hidden=!yes;};
+function selectTab(name){
+  if(name==='admin'&&!account?.isAdmin)name='play';
+  for(const tab of tabs){tab.classList.toggle('selected',tab.dataset.tab===name);tab.setAttribute('aria-current',tab.dataset.tab===name?'page':'false');show('view-'+tab.dataset.tab,tab.dataset.tab===name);}
+  if(name==='rooms')renderRooms();
+  if(name==='create')loadCreate();
+  if(name==='join'&&account)loadPublic();
+  if(name==='profile')renderProfile();
+  if(name==='settings')loadSettings();
+}
+for(const btn of tabs)btn.addEventListener('click',()=>selectTab(btn.dataset.tab));
+function metric(host,value,label){
+  const box=document.createElement('div');box.className='metric';
+  const strong=document.createElement('strong');strong.textContent=String(value);
+  const title=document.createElement('span');title.textContent=label;box.append(strong,title);host.append(box);
+}
+async function request(path,method='GET',data,headers={}){
+  const r=await fetch(path,{method,headers:{'Content-Type':'application/json',...headers},credentials:'same-origin',cache:'no-store',
+    body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+  const value=await r.json();if(!r.ok)throw Error(value.error||'HTTP_'+r.status);return value;
+}
+function renderRooms(){
+  const target=$('roomList');target.replaceChildren();const rooms=readRooms();
+  if(!rooms.length){const p=document.createElement('p');p.textContent='В этой вкладке пока нет комнат. Создайте новую или войдите по приглашению.';target.append(p);}
+  for(const r of rooms){
+    const card=document.createElement('article');card.className='card';card.dataset.roomId=r.room;
+    const title=document.createElement('h2');title.textContent=(Array.isArray(r.players)?r.players.join(' · '):'Каркассон');
+    const info=document.createElement('p');info.textContent=(r.phase==='finished'?'Завершена':'Последний известный ход: '+(r.revision||0))+' · '+(r.player||'Игрок');
+    const buttons=document.createElement('div');buttons.className='room-actions';
+    const go=document.createElement('a');go.href=roomLink(r);go.className='primary';go.textContent=r.phase==='finished'?'Посмотреть итоги':'Вернуться';
+    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Убрать из списка';remove.onclick=()=>{removeRoom(r.room);renderRooms();};
+    buttons.append(go,remove);card.append(title,info,buttons);target.append(card);
+  }
+  if(account)loadAccountRooms(target,new Set(rooms.map(r=>r.room)));
+}
+async function loadAccountRooms(target,already){
+  const owner=account?.id;
+  try{
+    const list=await request('/api/account/rooms');
+    if($('view-rooms').hidden||account?.id!==owner)return;
+    for(const room of list.rooms){
+      // Prefer an authenticated account route over a tab-local bearer link.
+      target.querySelector('[data-room-id="'+room.id+'"]')?.remove();
+      const card=document.createElement('article');card.className='card';card.dataset.roomId=room.id;
+      const title=document.createElement('h2');title.textContent=room.players.join(' · ');
+      const info=document.createElement('p');info.textContent=(room.phase==='finished'?'Завершена':'Ход: '+room.revision)+' · Комната аккаунта';
+      const go=document.createElement('a');go.className='primary';go.textContent=room.phase==='finished'?'Посмотреть итоги':'Продолжить на этом устройстве';
+      go.href=roomLink({room:room.id,accountSeat:true});
+      card.append(title,info,go);target.append(card);
+    }
+  }catch{}
+}
+async function loadContinue(){
+  const owner=account?.id;let candidate=readRooms().find(r=>r.phase==='playing'&&(!r.accountSeat||owner));
+  if(owner){try{const result=await request('/api/account/rooms');if(account?.id!==owner)return;
+    const active=result.rooms.find(r=>r.phase==='playing');if(active)candidate={room:active.id,accountSeat:true,players:active.players,revision:active.revision};
+  }catch{}}
+  if(account?.id!==owner)return;
+  show('continueCard',!!candidate);if(candidate){$('continueGame').href=roomLink(candidate);$('continueInfo').textContent=(candidate.players||[]).join(' · ')+' · ход '+(candidate.revision||0);}
+}
+function renderProfile(){
+  show('guestPanel',!account);show('accountPanel',!!account);show('authPanel',!account);show('verifyPanel',emailEnabled&&Boolean(verificationToken));
+  if(account){
+    $('profileName').textContent=account.name;
+    $('identityLinks').textContent='Telegram: '+(account.telegramLinked?'привязан':'не привязан')+' · Почта: '+(account.emailLinked?'подтверждена':'не подтверждена')+'. Оба способа ведут в один аккаунт.';
+    show('linkEmailForm',emailEnabled&&!account.emailLinked);show('linkTelegram',telegramEnabled&&!account.telegramLinked);
+
+    const stats=$('accountStats');stats.replaceChildren();
+    metric(stats,account.level,'Уровень');metric(stats,account.xp,'Опыт');metric(stats,account.rating,'Рейтинг');metric(stats,account.matches,'Партий');metric(stats,account.wins,'Побед');metric(stats,account.afkWarnings||0,'AFK за 30 дней');
+  }else{
+    const done=readRooms().filter(r=>r.phase==='finished');
+    const stats=$('guestStats');stats.replaceChildren();metric(stats,done.length,'Партий в этой вкладке');metric(stats,done.filter(r=>r.won).length,'Побед');metric(stats,'—','Рейтинг');
+    $('authNote').textContent=authEnabled?'Вход через Telegram или подтверждённую почту (если подключена). Без паролей.':'Регистрация подготовлена, но провайдеры пока не подключены. Доступна гостевая игра.';
+    show('loginForm',emailEnabled);show('telegramLogin',telegramEnabled);
+  }
+}
+function loadSettings(){
+  const prefs=getPreferences();$('settingName').value=account?.name||prefs.name;$('settingTimer').value=String(prefs.timerSeconds);$('settingCounts').checked=prefs.showTileCounts;$('settingMotion').checked=prefs.reducedMotion;
+}
+$('settingsForm').onsubmit=async e=>{
+  e.preventDefault();const name=$('settingName').value.trim().slice(0,45);
+  if(!name)return;$('settingsStatus').textContent='';
+  const ok=savePreferences({name,timerSeconds:Number($('settingTimer').value),showTileCounts:$('settingCounts').checked,reducedMotion:$('settingMotion').checked});
+  try{if(account){account=(await request('/api/auth/profile','POST',{name})).account;$('identity').textContent=account.name;}$('settingsStatus').textContent=ok?'Настройки сохранены.':'Профиль обновлён; локальные настройки не сохранились.';}
+  catch(e){$('settingsStatus').textContent='Локальные настройки сохранены, профиль не обновлён: '+e.message;}
+};
+let selectedRoom=null;
+function previewRoom(details){
+  selectedRoom=details;
+  show('roomPreview',true);
+  $('previewTitle').textContent=details.title||'Дружеская партия';
+  $('previewMode').textContent=details.public?"Открытая · без рейтинга":"Приватная · личное приглашение";
+  const host=$('previewSettings');host.replaceChildren();
+  metric(host,details.capacity,'Игроков');
+  metric(host,details.timerSeconds?details.timerSeconds+' сек.':'Нет','Лимит хода');
+  metric(host,details.showTileCounts?'Да':'Нет','Состав тайлов');
+  metric(host,details.requireReady?'Да':'Нет','Готовность всех');metric(host,details.chatEnabled?'Да':'Нет','Чат');metric(host,details.timePenaltyEnabled?'Да':'Нет','Штраф за время');metric(host,details.afkForfeitEnabled?details.afkGraceSeconds+' сек.':'Нет','AFK до поражения');
+  $('previewNames').textContent=details.names||'Занято: '+details.players+'/'+details.capacity;
+  $('previewStatus').textContent='';
+  $('confirmJoin').textContent=details.finished?'Посмотреть итоги':'Присоединиться';
+  $('roomPreview').scrollIntoView({block:'nearest'});
+}
+async function previewInvitation(invite){
+  try{
+    const s=await request('/api/rooms/'+invite.room,'GET',undefined,{Authorization:'Bearer '+invite.token});
+    previewRoom({title:s.roomTitle,public:s.publicLobby===true,capacity:s.players.length,players:s.players.length,
+      timerSeconds:s.timerSeconds||0,showTileCounts:s.showTileCounts===true,requireReady:s.requireReady===true,chatEnabled:s.chatEnabled===true,timePenaltyEnabled:s.timePenaltyEnabled===true,afkForfeitEnabled:s.afkForfeitEnabled===true,afkGraceSeconds:s.afkGraceSeconds,names:s.players.map(p=>p.name).join(' · '),
+      finished:s.phase==='finished',invite});
+  }catch(e){$('joinStatus').textContent=e.message==='LOGIN_REQUIRED'?'Войдите в аккаунт, которому принадлежит место, затем откройте приглашение снова.':'Комната не найдена или ссылка недействительна.';}
+}
+$('joinForm').onsubmit=async e=>{
+  e.preventDefault();const invite=parseInvitation($('invite').value,location.origin);
+  if(!invite){$('joinStatus').textContent='Нужна личная ссылка на этот же сайт. Проверьте адрес.';return;}
+  $('joinStatus').textContent='Загружаем настройки…';await previewInvitation(invite);
+  if(selectedRoom?.invite?.room===invite.room)$('joinStatus').textContent='';
+};
+$('cancelJoin').onclick=()=>{selectedRoom=null;show('roomPreview',false);};
+$('confirmJoin').onclick=async()=>{
+  if(!selectedRoom)return;const chosen=selectedRoom;
+  if(chosen.invite){location.href=roomLink(chosen.invite);return;}
+  $('confirmJoin').disabled=true;
+  try{const joined=await request('/api/public/join','POST',{room:chosen.id});location.href=roomLink(joined);}
+  catch(e){$('previewStatus').textContent='Не удалось: '+e.message;}
+  finally{$('confirmJoin').disabled=false;}
+};
+let createNames=[];
+function drawCreateNames(){
+  const n=Number($('roomCapacity').value),privateRoom=$('roomMode').value==='private';
+  const box=$('privateNames');box.replaceChildren();box.hidden=!privateRoom;
+  while(createNames.length<n)createNames.push('Игрок '+(createNames.length+1));createNames=createNames.slice(0,n);
+  if(!privateRoom)return;
+  createNames.forEach((name,i)=>{
+    const label=document.createElement('label'),input=document.createElement('input');
+    const id='roomPlayer'+i;label.htmlFor=id;label.textContent='Имя игрока '+(i+1);
+    input.id=id;input.value=name;input.required=true;input.maxLength=45;input.oninput=()=>{createNames[i]=input.value;};
+    box.append(label,input);
+  });
+}
+function roomModeChanged(){
+  const mode=$('roomMode').value;
+  $('roomModeNote').textContent=mode==='public'?(account?'В комнату могут войти игроки с подтверждёнными аккаунтами.':'Для открытой комнаты сначала зарегистрируйтесь.'):'Доступ только по личному приглашению.';
+  drawCreateNames();
+}
+function loadCreate(){
+  const pref=getPreferences();$('roomTimer').value=String(pref.timerSeconds);$('roomCounts').checked=pref.showTileCounts;
+  if(!createNames.length) createNames=[account?.name||pref.name,'Игрок 2'];
+  $('createStatus').textContent='';roomModeChanged();timerChanged();
+}
+function timerChanged(){const enabled=Number($('roomTimer').value)>0;$('roomPenalty').disabled=!enabled;$('roomAFK').disabled=!enabled;if(!enabled){$('roomPenalty').checked=false;$('roomAFK').checked=false;}$('roomGrace').disabled=!enabled||!$('roomAFK').checked;}
+$('roomPenalty').onchange=()=>{if($('roomPenalty').checked)$('roomAFK').checked=false;timerChanged();};$('roomAFK').onchange=()=>{if($('roomAFK').checked)$('roomPenalty').checked=false;timerChanged();};
+$('roomTimer').onchange=timerChanged;
+$('roomMode').onchange=roomModeChanged;$('roomCapacity').onchange=drawCreateNames;
+$('goCreate').onclick=()=>selectTab('create');$('goJoin').onclick=()=>selectTab('join');
+$('createOpenFromJoin').onclick=()=>{selectTab('create');$('roomMode').value='public';roomModeChanged();};
+$('createRoomForm').onsubmit=async e=>{
+  e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  const common={title:$('roomTitle').value,timerSeconds:Number($('roomTimer').value),showTileCounts:$('roomCounts').checked,requireReady:$('roomReady').checked,chatEnabled:$('roomChat').checked,timePenaltyEnabled:$('roomPenalty').checked,afkForfeitEnabled:$('roomAFK').checked,afkGraceSeconds:Number($('roomGrace').value)};
+  try{
+    let result;
+    if($('roomMode').value==='public'){
+      if(!account){$('createStatus').textContent='Для открытой комнаты требуется вход.';return;}
+      result=await request('/api/public/create','POST',{...common,capacity:Number($('roomCapacity').value)});
+    }else{
+      result=await request('/api/rooms','POST',{...common,players:createNames.map(name=>({name}))});
+      try{sessionStorage.setItem("carcassonne-invites-"+result.room,JSON.stringify(result.tokens));}catch{}
+      result.token=result.tokens[0];
+    }
+    location.href=roomLink(result);
+  }catch(e){$('createStatus').textContent='Не удалось создать комнату: '+e.message;}
+  finally{btn.disabled=false;}
+};
+let verificationToken=null;
+function readVerification(){
+  const token=location.hash.match(/^#verify=([a-f0-9]{64})$/)?.[1];
+  if(token){verificationToken=token;history.replaceState(null,"","/");}
+  return !!token;
+}
+readVerification();
+let pendingInvite=null;
+function readJoinHash(){if(!location.hash.startsWith('#join='))return false;pendingInvite=parseInvitation(location.href,location.origin);history.replaceState(null,'','/');return Boolean(pendingInvite);}
+readJoinHash();
+window.addEventListener("hashchange",()=>{if(readVerification())selectTab("profile");else if(readJoinHash()){selectTab('join');previewInvitation(pendingInvite);}});
+$('loginForm').onsubmit=async e=>{
+  e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{await request('/api/auth/start','POST',{email:$('email').value});$('authStatus').textContent='Если адрес корректный, письмо со ссылкой уже отправлено.';}
+  catch(e){$('authStatus').textContent='Не удалось отправить ссылку. Попробуйте позже.';}
+  finally{btn.disabled=false;}
+};
+$('linkEmailForm').onsubmit=async e=>{
+  e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{await request('/api/auth/start','POST',{email:$('linkEmail').value,linkAccount:true});$('linkStatus').textContent='Откройте ссылку из письма в этом же браузере.';}
+  catch(e){$('linkStatus').textContent=e.message==='REAUTH_REQUIRED'?'Для привязки заново войдите в свой аккаунт.':'Не удалось отправить письмо. Попробуйте позже.';}
+  finally{btn.disabled=false;}
+};
+async function telegramSignIn(linkAccount){
+  const btn=$(linkAccount?'linkTelegram':'telegramLogin'),status=$(linkAccount?'linkStatus':'authStatus');btn.disabled=true;
+  try{const r=await request('/api/auth/telegram/start','POST',{linkAccount});const url=new URL(r.authorizationUrl);
+    if(url.origin!=='https://oauth.telegram.org'||url.pathname!=='/auth')throw Error('INVALID_URL');
+    location.href=url.href;
+  }catch(e){status.textContent=e.message==='REAUTH_REQUIRED'?'Для привязки заново войдите в свой аккаунт.':'Не удалось начать вход через Telegram. Попробуйте позже.';btn.disabled=false;}
+}
+$('telegramLogin').onclick=()=>telegramSignIn(false);
+$('linkTelegram').onclick=()=>telegramSignIn(true);
+$('verify').onclick=async()=>{
+  if(!verificationToken)return;$('verify').disabled=true;
+  try{account=(await request('/api/auth/verify','POST',{token:verificationToken})).account;verificationToken=null;updateIdentity();selectTab('profile');}
+  catch(e){$('verifyStatus').textContent='Не удалось подтвердить ссылку. Проверьте, что вы используете тот же аккаунт и браузер; если срок истёк, запросите новую.';}
+  finally{$('verify').disabled=false;}
+};
+$('logout').onclick=async()=>{try{await request('/api/auth/logout','POST',{});account=null;updateIdentity();selectTab('profile');}catch{}};
+$('logoutAll').onclick=async()=>{if(!confirm('Завершить все сеансы входа, включая этот?'))return;
+  try{await request('/api/auth/logout-all','POST',{});account=null;updateIdentity();selectTab('profile');}catch{$('linkStatus').textContent='Не удалось завершить сеансы.';}};
+$('adminForm').onsubmit=async e=>{
+  e.preventDefault();$('adminStatus').textContent='Загрузка…';$('adminMetrics').replaceChildren();$('adminChart').replaceChildren();show('chartLabel',false);show('chartNote',false);
+  try{
+    const result=await request('/api/admin/metrics','POST',{}, {'X-Admin-Key':$('adminKey').value});
+    $('adminKey').value='';$('adminStatus').textContent='Снимок на '+new Date(result.now).toLocaleTimeString();
+    for(const [key,label] of [['rooms','Комнат в памяти'],['playing','Незавершённых'],['finished','Завершённых'],['moves','Ходов'],['accounts','Аккаунтов'],['savedRooms','Сохранений'],['roomStorageMiB','Файлы MiB'],['requestCount','Запросов с запуска'],['errors','Ошибок 5xx'],['rssMiB','Память MiB'],['uptimeSec','Работа, секунд']])metric($('adminMetrics'),result[key],label);
+    if(Array.isArray(result.series)){
+      const max=Math.max(1,...result.series.map(p=>p.requests));
+      for(const row of result.series){
+        const bar=document.createElement('span');bar.className='chartbar'+(row.errors?' has-errors':'');
+        bar.style.height=Math.round(100*row.requests/max)+'%';
+        bar.title=new Date(row.minute).toLocaleTimeString()+' · '+row.requests+' запросов · '+row.errors+' ошибок';
+        $('adminChart').append(bar);
+      }
+      show('chartLabel',true);show('chartNote',true);
+    }
+  }catch{$('adminStatus').textContent='Доступ запрещён или метрики недоступны.';$('adminKey').value='';}
+};
+async function loadPublic(){
+  show('publicControls',!!account);if(!account)return;
+  $('publicNote').textContent='Открытые дружеские партии с подтверждёнными аккаунтами. Частные комнаты не публикуются.';
+  try{
+    const data=await request('/api/public/rooms');const host=$('publicList');host.replaceChildren();
+    if(!data.rooms.length){const p=document.createElement('p');p.textContent='Свободных комнат пока нет.';host.append(p);}
+    for(const room of data.rooms){
+      const card=document.createElement('div');card.className='card';
+      const title=document.createElement('strong');title.textContent=room.title;
+      const info=document.createElement('p');info.textContent=room.players+' / '+room.capacity+' · '+(room.timerSeconds?room.timerSeconds+' сек.':'без таймера')+' · тайлы '+(room.showTileCounts?'видны':'скрыты')+(room.timePenaltyEnabled?' · штраф':'')+(room.afkForfeitEnabled?' · AFK-поражение':'')+(room.chatEnabled?' · чат':'');
+      const btn=document.createElement('button');btn.className='primary';btn.type='button';btn.textContent='Посмотреть';
+      btn.onclick=()=>previewRoom({...room,public:true});
+      card.append(title,info,btn);host.append(card);
+    }
+  }catch{$('publicStatus').textContent='Список временно недоступен.';}
+}
+$('refreshPublic').onclick=loadPublic;
+function updateIdentity(){$('identity').textContent=account?.name||'Гость';$('adminNav').hidden=!account?.isAdmin;show('publicControls',!!account);renderProfile();loadContinue();if(account&&!$('view-join').hidden)loadPublic();}
+(async()=>{
+  try{const h=await request('/health');$('connection').textContent=h.ok?'Сервер онлайн':'Проверка сервера';}catch{$('connection').textContent='Нет связи';}
+  try{const me=await request('/api/auth/me');account=me.account;authEnabled=me.enabled;emailEnabled=me.emailEnabled;telegramEnabled=me.telegramEnabled;}catch{authEnabled=false;}
+  updateIdentity();
+  if(verificationToken)selectTab('profile');
+  else if(location.hash==='#profile'||location.hash==='#authError=telegram'){const failed=location.hash.includes('authError');history.replaceState(null,'','/');selectTab('profile');if(failed)$(account?'linkStatus':'authStatus').textContent='Вход через Telegram не завершён. Попробуйте ещё раз.';}
+  else if(pendingInvite){selectTab('join');previewInvitation(pendingInvite);}
+
+})();

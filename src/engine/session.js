@@ -51,11 +51,11 @@ export function getGameHistory(session) {
   return structuredClone(session.history);
 }
 
-export function getPublicState({ state, revision }) {
+export function getPublicState({ state, revision }, { includeBoard = true } = {}) {
   const { version, phase, turnNumber, currentPlayerIndex, players, board,
     currentTileId, finalBreakdown, winnerIds, lastMove, lastEvents } = state;
   return structuredClone({ version, revision, phase, turnNumber, currentPlayerIndex,
-    players, board, currentTileId, finalBreakdown, winnerIds, lastMove,
+    players, ...(includeBoard ? { board } : {}), currentTileId, finalBreakdown, winnerIds, lastMove,
     remaining: getRemainingTiles(state),
     lastEvents: lastEvents.filter(e => e.type !== "tile_returned_to_deck") });
 }

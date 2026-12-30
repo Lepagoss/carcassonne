@@ -796,6 +796,7 @@
       .chip { font-size:0.68rem; }
       .spot-btn { min-height:40px; }
     }
+    body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after { animation-duration:.01ms!important;transition-duration:.01ms!important; }
   </style>
 </head>
 <body>
@@ -803,8 +804,8 @@
     <main class="viewport" id="viewport" aria-label="Игровое поле Каркассона">
       <div class="board-topbar">
         <div class="top-cluster">
-          <a class="chip" href="./game.html">← Локальная игра</a>
-          <span class="chip" id="connectionStatus">Онлайн · подключение</span>
+          <a class="chip" href="/" id="menuLink">← В меню</a>
+          <span class="chip" id="connectionStatus">Онлайн · подключение</span><button type="button" class="chip" id="retryConnection" hidden style="display:none">Переподключиться</button>
         </div>
         <div class="top-cluster">
           <button type="button" class="chip" id="btnReopenResults" style="display:none; cursor:pointer; font-weight:600;">Итоги партии</button>
@@ -834,6 +835,7 @@
 
     <aside class="sidebar">
       <section class="panel-card" id="invitePanel" hidden style="display:none"><div class="section-title">Ссылки для друзей</div><p>Передай каждому его отдельную ссылку. Не отправляй свою.</p><div id="inviteLinks"></div></section>
+      <section class="panel-card" id="resumePanel" hidden style="display:none"><div class="section-title">Вернуться в партию</div><button type="button" id="copyOwnLink">Сохранить личную ссылку</button><input id="ownLinkInput" hidden readonly aria-label="Личная ссылка для восстановления" style="width:100%;margin-top:5px"><p id="ownLinkStatus" role="status" class="turn-meta"></p></section><section class="panel-card" id="readyPanel" hidden style="display:none"><div class="section-title">Готовность игроков</div><div id="readyPlayers"></div><button id="readyButton" type="button" class="primary">Я готов</button><p id="readyStatus" role="status"></p></section>
       <section class="panel-card" id="turnPanel">
         <div class="section-head">
           <span class="section-title">Текущий ход</span>
@@ -841,7 +843,7 @@
           <span class="turn-meta" id="elapsedClock" hidden style="display:none;font-variant-numeric:tabular-nums" title="Время с начала партии"></span>
           <span class="turn-meta" id="turnClock" hidden style="display:none;font-variant-numeric:tabular-nums;font-weight:700"></span>
         </div>
-        <div class="current-tile-row">
+        <div id="timerWarning" class="turn-meta" role="status" style="color:#b91c1c"></div><div class="current-tile-row">
           <div class="tile-preview-box" id="previewTileBox" title="Клик или R — повернуть тайл на 90°"></div>
           <div class="tile-info">
             <div class="phase-label" id="phaseLabel">—</div>
@@ -873,6 +875,15 @@
         <div class="players-list" id="playersList"></div>
       </section>
 
+      <section class="panel-card" id="chatPanel" hidden style="display:none">
+        <details id="chatDetails"><summary class="section-title" style="cursor:pointer">Чат комнаты 💬</summary>
+          <p class="turn-meta">Временный чат только для участников. Не отправляйте личные данные.</p>
+          <div id="chatMessages" role="log" aria-live="polite" style="max-height:210px;overflow:auto;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:6px;margin:6px 0"></div>
+          <div id="chatEmojis" class="btn-row" style="flex-wrap:wrap" aria-label="Быстрые реакции"><button type="button">👍</button><button type="button">😂</button><button type="button">🔥</button><button type="button">😮</button><button type="button">👏</button><button type="button">🤝</button></div>
+          <form id="chatForm" class="btn-row" style="margin-top:7px"><input type="text" id="chatInput" maxlength="300" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение" style="min-width:0;flex:1;padding:8px;border:1px solid #ccc;border-radius:6px"><button type="submit">Отправить</button></form>
+          <p id="chatStatus" role="status" class="turn-meta"></p>
+        </details>
+      </section>
       <section class="panel-card" id="remainingSection" hidden style="display:none">
         <details id="remainingPanel">
           <summary>Остаток тайлов <span id="remainingTotal" class="turn-meta"></span></summary>
@@ -917,18 +928,21 @@
         <label class="section-title" for="timerSelect">Время на ход (необязательно)</label>
         <select id="timerSelect" style="width:100%;margin-top:5px;padding:8px;border:1px solid #ccc;border-radius:6px">
           <option value="0">Без таймера</option>
-          <option value="60">1 минута</option>
+          <option value="30">30 секунд</option><option value="60">1 минута</option>
           <option value="90">1 минута 30 секунд</option>
           <option value="120">2 минуты</option>
           <option value="180">3 минуты</option>
         </select>
-        <p style="font-size:12px">Если время истекло, в дружеской партии можно продолжить ход.</p>
+        <p style="font-size:12px">Если время истекло, игрок всё равно делает ход сам. Штрафы можно выбрать отдельно.</p>
       </div>
       <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px">
         <input type="checkbox" id="showTileCounts" />
         <span><strong>Показывать состав оставшихся тайлов</strong><br><span class="turn-meta">Стратегическая подсказка для всех участников; по умолчанию выключена.</span></span>
       </label>
-      <div class="form-error hidden" id="setupError"></div>
+      <label style="display:flex;gap:8px"><input type="checkbox" id="setupReady"> Старт после подтверждения готовности всех</label>
+      <label style="display:flex;gap:8px"><input type="checkbox" id="setupChat"> Включить текстовый чат и эмодзи</label>
+      <label style="display:flex;gap:8px"><input type="checkbox" id="setupPenalty"> Штраф: −1 за каждые начатые 30 сек. после лимита (до −5 за ход)</label>
+      <label style="display:flex;gap:8px"><input type="checkbox" id="setupAFK"> Техническое поражение за AFK, остальные делят первое место</label><label for="setupGrace">Дополнительное время на возвращение</label><select id="setupGrace"><option value="60">1 минута</option><option value="120" selected>2 минуты</option><option value="180">3 минуты</option><option value="300">5 минут</option></select><div class="form-error hidden" id="setupError"></div><a href="/#profile">Войти в свой аккаунт</a>
 
       <div class="modal-footer">
         <button type="button" id="btnCloseSetup" style="display:none;">Отмена</button>
@@ -952,6 +966,7 @@
               <th>Гор.</th>
               <th>Мон.</th>
               <th>Поля</th>
+              <th id="penaltyColumn" hidden>Штраф</th>
               <th>Итого</th>
             </tr>
           </thead>
@@ -976,12 +991,14 @@
       <div class="modal-footer">
         <button type="button" id="btnInspectBoard">Посмотреть поле</button>
         <button type="button" id="btnNewGameFromResults">Другая компания</button>
+        <a class="chip" href="/" style="padding:10px">Главное меню</a>
         <button type="button" class="primary" id="btnRematch">Реванш</button>
       </div>
     </div>
   </div>
 
   <script type="module">
+    import { getPreferences, saveRoom, roomLink } from "./src/ui/room-book.js";
     import { pollDelay, secondsRemaining, elapsedSeconds, formatDuration } from "./src/ui/poll-policy.js";
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
@@ -996,22 +1013,26 @@
       getScores, previewMove, getFeatureInfo, getFieldInfo,
     } from "./src/engine/index.js";
 
-    const connectionStatus = document.getElementById("connectionStatus");
-    let online = null, busy = false, polling = false, requestPending = null;
-    let pollHandle=null, clockHandle=null, failures=0, deadlinePerf=null, elapsedBase=null, receivedPerf=0;
+    const connectionStatus = document.getElementById("connectionStatus"),retryConnection=document.getElementById("retryConnection");
+    function retryVisible(show){retryConnection.hidden=!show;retryConnection.style.display=show?"":"none";}
+    let online = null, busy = false, polling = false, requestPending = null, accountClaimAttempt=null;
+    let pollHandle=null, clockHandle=null, failures=0, deadlinePerf=null, afkDeadlinePerf=null, elapsedBase=null, receivedPerf=0;
+    let pollAbort=null,needFullSnapshot=false;
+    let chatRoom=null,chatCursor="0",chatBusy=false,chatRows=[];
     const elapsedClock=document.getElementById("elapsedClock");
     const turnClock=document.getElementById("turnClock");
     function schedulePoll() {
       if(pollHandle!==null)clearTimeout(pollHandle);
       pollHandle=null;
       const delay=pollDelay({hasRoom:Boolean(online),visible:!document.hidden,connected:navigator.onLine,
-        finished:ui.state?.phase==="finished",myTurn:canMove(),failures});
-      if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},delay);
+        finished:ui.state?.phase==="finished"||ui.state?.waitingExpired===true,myTurn:canMove(),failures});
+      if(delay!==null)pollHandle=setTimeout(()=>{pollHandle=null;refresh();},needFullSnapshot&&!failures?100:((chatIsOpen()||ui.state?.accountSeatBound)&&!failures?Math.min(delay,1200):delay));
     }
     function drawClock() {
       if(clockHandle!==null)clearTimeout(clockHandle);
       clockHandle=null;
-      if(document.hidden||!ui.state){
+      const warning=document.getElementById("timerWarning");
+      if(document.hidden||!ui.state){warning.textContent="";
         for(const node of [turnClock,elapsedClock]){node.hidden=true;node.style.display="none";}
         return;
       }
@@ -1025,35 +1046,54 @@
         const seconds=secondsRemaining(deadlinePerf,now);
         turnClock.textContent=seconds?"Ход "+formatDuration(seconds):"Время вышло";
         turnClock.style.color=seconds<=10?"#b91c1c":"";
-        turnClock.title="Мягкий лимит хода: после истечения можно продолжить";
+        const penalty=ui.state.timePenaltyEnabled===true?Math.min(5,Math.max(0,Math.ceil((now-deadlinePerf)/30000))):0;
+        turnClock.title=ui.state.timePenaltyEnabled?"Штраф за просрочку начисляется при принятии хода":"Мягкий лимит хода: после истечения можно продолжить";
+        const note=seconds===0?(afkDeadlinePerf!==null?"Время вышло · до тех. поражения "+formatDuration(secondsRemaining(afkDeadlinePerf,now)):ui.state.timePenaltyEnabled?"Время вышло · штраф при ходе: −"+penalty:"Время вышло. Ход можно завершить."):seconds<=10?"Осталось меньше 10 секунд!":"";
+        if(warning.textContent!==note)warning.textContent=note;
+      }else{warning.textContent="";
       }
       if(!finished&&(elapsedBase!==null||deadlinePerf!==null))clockHandle=setTimeout(drawClock,1000);
     }
     const canMove = () => online && !busy && ui.state?.phase === "playing" && !(ui.state.waitingForPlayers?.length) && ui.state.players[ui.state.currentPlayerIndex].id === online.actor;
     const roomUrl = (room, token) => location.origin + "/online.html#" + room + "." + token;
-    async function request(url, method="GET", data, token) {
+    async function request(url, method="GET", data, token,signal) {
       const headers = {"Content-Type":"application/json"};
       if(token) headers.Authorization = "Bearer " + token;
-      const response = await fetch(url,{method,headers,cache:"no-store",credentials:"omit", body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
+      const response = await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin", body:data===undefined?undefined:JSON.stringify(data),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});
       if(response.status===204)return null;
       const value=await response.json();
       if(!response.ok) throw new Error(value.error || "HTTP_"+response.status);
       return value;
     }
     function applySnapshot(s, force=false) {
-      if(online.revision!==undefined&&s.revision<online.revision)return;
+      if(online.revision!==undefined&&(s.revision<online.revision||(s.revision===online.revision&&(s.lobbyRevision||0)<(online.lobbyRevision||0))))return;
       const previousRevision=online.revision;
-      const lobbyChanged=JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[]);
+      if(s.boardPatch!==undefined){
+        if(!ui.state?.board||s.baseRevision!==previousRevision||ui.state.revision!==previousRevision)throw new Error("DELTA_DESYNC");
+        const board={...ui.state.board,...s.boardPatch};
+        if(Object.keys(board).length!==s.revision+1)throw new Error("DELTA_DESYNC");
+        s={...s,board};delete s.boardPatch;delete s.baseRevision;
+      }
+      if(!s.board)throw new Error("DELTA_DESYNC");
+      needFullSnapshot=false;
+      if(s.chat)applyChat(s.chat);
+      if(ui.state&&s.accountSeatBound)ui.state.accountSeatBound=true;
+      const lobbyChanged=ui.state?.phase!==s.phase||JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[])||Boolean(ui.state?.waitingExpired)!==Boolean(s.waitingExpired);
       const unchanged=previousRevision===s.revision&&!lobbyChanged;
-      online.revision=s.revision;
+      online.revision=s.revision;online.lobbyRevision=s.lobbyRevision||0;
       online.actor=s.actor;
       receivedPerf=performance.now();
-      deadlinePerf=Number.isFinite(s.turnDeadlineAt)&&Number.isFinite(s.serverTime)?receivedPerf+Math.max(0,s.turnDeadlineAt-s.serverTime):null;
+      deadlinePerf=Number.isFinite(s.turnDeadlineAt)&&Number.isFinite(s.serverTime)?receivedPerf+(s.turnDeadlineAt-s.serverTime):null;
+      afkDeadlinePerf=Number.isFinite(s.afkDeadlineAt)&&Number.isFinite(s.serverTime)?receivedPerf+(s.afkDeadlineAt-s.serverTime):null;
       elapsedBase=Number.isFinite(s.startedAt)&&Number.isFinite(s.serverTime)?Math.max(0,(s.finishedAt??s.serverTime)-s.startedAt):null;
       if(unchanged&&!force){drawClock();return;}
       // Only tile counts are public; order stays on the server.
       const deck=Object.entries(s.remaining).flatMap(([id,n])=>Array(Math.max(0,n)).fill(id));
       ui.state={...s,deck};
+      saveRoom({room:online.room,token:s.accountSeatBound?undefined:online.token,accountSeat:s.accountSeatBound===true,player:s.players.find(p=>p.id===online.actor)?.name||"Игрок",
+        players:s.players.map(p=>p.name),phase:s.phase,revision:s.revision,updated:s.updated,
+        score:s.effectiveScores?.[online.actor]??s.players.find(p=>p.id===online.actor)?.score??0,won:s.phase==="finished"&&s.winnerIds.includes(online.actor)});
+
       ui.draft=null; ui.validMeepleSpots=[]; ui.selectedRotation=0; ui.resultsDismissed=false;
       if(Array.isArray(s.historyDelta)){
         if(s.historyFrom===0)ui.history=[];
@@ -1061,7 +1101,14 @@
         rebuildJournal(s);
       }
       setupModal.classList.add("hidden");
-      renderAll();
+      if(s.phase==="playing"&&!s.accountSeatBound&&accountClaimAttempt!==online.room){
+        accountClaimAttempt=online.room;
+        const joined={room:online.room,token:online.token};
+        request("/api/auth/me").then(me=>{
+          if(me.account)return request("/api/rooms/"+joined.room+"/claim","POST",{},joined.token).then(()=>{if(online?.room===joined.room){ui.state.accountSeatBound=true;saveRoom({room:joined.room,accountSeat:true,players:ui.state.players.map(p=>p.name),phase:ui.state.phase,revision:ui.state.revision});}});
+        }).catch(()=>{ /* Guest play remains available if account binding fails. */ });
+      }
+      renderAll();renderRoomExtras();
       if(previousRevision!==undefined&&s.revision>previousRevision)processStateEvents(ui.state);
       connectionStatus.textContent="Онлайн · "+s.players.find(p=>p.id===online.actor).name;
       drawClock();
@@ -1077,23 +1124,94 @@
       if(!online||document.hidden||!navigator.onLine||polling||busy){schedulePoll();return;}
       if(ui.state?.phase==="finished"&&!force){schedulePoll();return;}
       polling=true;
+      const current=online,controller=new AbortController();pollAbort=controller;
       try {
-        const since=!force&&!resyncClock&&!(ui.state?.waitingForPlayers?.length)&&Number.isInteger(online.revision)?"?since="+online.revision:"";
-        const s=await request("/api/rooms/"+online.room+since,"GET",undefined,online.token);
+        const since=!force&&!resyncClock&&!needFullSnapshot&&!(ui.state?.waitingForPlayers?.length)&&Number.isInteger(current.revision)?"?since="+current.revision+"&delta=1"+(!canMove()||chatIsOpen()||ui.state?.accountSeatBound?"&wait=1":""):"";
+        const chatQuery=chatIsOpen()?(since?"&":"?")+"chat="+encodeURIComponent(chatCursor):"";
+        const s=await request("/api/rooms/"+current.room+since+chatQuery,"GET",undefined,current.token,controller.signal);
+        if(online!==current||controller.signal.aborted)return;
         if(s)applySnapshot(s,force);
         failures=0;
         if(ui.state)connectionStatus.textContent="Онлайн · "+ui.state.players.find(p=>p.id===online.actor).name;
+        retryVisible(false);
       } catch(e) {
-        failures++;
-        connectionStatus.textContent="Связь потеряна · повтор";
-        if(force){setupError.textContent="Не удалось открыть комнату: "+e.message;setupError.classList.remove("hidden");}
-      } finally {polling=false;schedulePoll();}
+        if(controller.signal.aborted||online!==current)return;
+        if(e.message==="DELTA_DESYNC"){needFullSnapshot=true;failures=0;}
+        else{failures++;connectionStatus.textContent="Связь потеряна · повтор";retryVisible(true);}
+        if(force){setupError.textContent=(online.accountSeat&&(e.message==="UNAUTHORIZED"||e.message==="LOGIN_REQUIRED"))?"Для этой комнаты войдите в свой аккаунт через главное меню.":"Не удалось открыть комнату: "+e.message;setupError.classList.remove("hidden");}
+      } finally {if(pollAbort===controller)pollAbort=null;polling=false;schedulePoll();}
     }
+    function chatIsOpen(){return ui.state?.chatEnabled===true&&document.getElementById("chatDetails").open;}
+    function applyChat(delta){
+      if(!delta||!Array.isArray(delta.messages)||typeof delta.cursor!=="string")return;
+      if(chatRoom!==online?.room){chatRoom=online?.room;chatCursor="0";chatRows=[];}
+      const [epoch,seq]=delta.cursor.split("."),[oldEpoch,oldSeq]=chatCursor.split(".");
+      if(epoch===oldEpoch&&Number(seq)<Number(oldSeq))return;
+      if(delta.reset||epoch!==oldEpoch)chatRows=[];
+      const bySeq=new Map(chatRows.map(m=>[m.seq,m]));
+      for(const row of delta.messages)bySeq.set(row.seq,row);
+      chatRows=[...bySeq.values()].sort((a,b)=>a.seq-b.seq).slice(-60);chatCursor=delta.cursor;
+      const host=document.getElementById("chatMessages"),nearBottom=host.scrollHeight-host.scrollTop-host.clientHeight<35;
+      host.replaceChildren();
+      for(const m of chatRows){
+        const line=document.createElement("div"),name=document.createElement("strong");
+        name.textContent=m.name+": ";line.append(name,document.createTextNode(m.text));host.append(line);
+      }
+      if(nearBottom)host.scrollTop=host.scrollHeight;
+    }
+    function renderRoomExtras(){
+      const s=ui.state;if(!s)return;
+      const resumePanel=document.getElementById("resumePanel");resumePanel.hidden=false;resumePanel.style.display="";
+      if(chatRoom!==online?.room){chatRoom=online?.room;chatCursor="0";chatRows=[];document.getElementById("chatMessages").replaceChildren();}
+      const readyPanel=document.getElementById("readyPanel"),waiting=s.requireReady&&s.waitingForPlayers?.length&&!s.waitingExpired;
+      readyPanel.hidden=!waiting;readyPanel.style.display=waiting?"":"none";
+      if(waiting){
+        const host=document.getElementById("readyPlayers");host.replaceChildren();
+        s.players.forEach((p,i)=>{const line=document.createElement("div");line.textContent=(s.readySeats?.[i]?"✓ ":"○ ")+p.name;host.append(line);});
+        const isReady=s.readySeats?.[Number(online.actor.slice(1))-1]===true,btn=document.getElementById("readyButton");
+        btn.textContent=isReady?"Отменить готовность":"Я готов";
+      }
+      const chatPanel=document.getElementById("chatPanel");chatPanel.hidden=!s.chatEnabled;chatPanel.style.display=s.chatEnabled?"":"none";
+      for(const id of ["chatForm","chatEmojis"]){const el=document.getElementById(id);el.hidden=s.phase==="finished";el.style.display=el.hidden?"none":"";}
+    }
+    retryConnection.onclick=()=>{if(!online)return;failures=0;needFullSnapshot=true;pollAbort?.abort();refresh(false,true);};
+    document.getElementById("copyOwnLink").onclick=async()=>{
+      if(!online||!ui.state)return;
+      const link=location.origin+roomLink({room:online.room,token:online.token,accountSeat:ui.state.accountSeatBound===true});
+      const field=document.getElementById("ownLinkInput"),status=document.getElementById("ownLinkStatus");
+      field.hidden=false;field.value=link;
+      try{await navigator.clipboard.writeText(link);status.textContent=ui.state.accountSeatBound?"Ссылка скопирована; войдите в свой аккаунт на другом устройстве.":"Ссылка скопирована. Не пересылайте её другим: это доступ к вашему месту.";}
+      catch{field.focus();field.select();status.textContent="Скопируйте личную ссылку вручную.";}
+    };
+    document.getElementById("readyButton").onclick=async()=>{
+      if(!online||!ui.state?.requireReady)return;
+      const btn=document.getElementById("readyButton"),status=document.getElementById("readyStatus"),current=online;
+      btn.disabled=true;
+      try{
+        const ready=ui.state.readySeats?.[Number(online.actor.slice(1))-1]!==true;
+        const s=await request("/api/rooms/"+current.room+"/ready","POST",{ready},current.token);
+        if(online===current)applySnapshot(s);status.textContent="";
+      }catch(e){status.textContent="Не удалось: "+e.message;}
+      finally{btn.disabled=false;schedulePoll();}
+    };
+    async function sendChat(text){
+      if(chatBusy||!online||!ui.state?.chatEnabled||ui.state.phase==="finished"||!text.trim())return;
+      chatBusy=true;const current=online,status=document.getElementById("chatStatus"),input=document.getElementById("chatInput");
+      pollAbort?.abort();status.textContent="";
+      try{
+        const r=await request("/api/rooms/"+current.room+"/chat","POST",{text,cursor:chatCursor},current.token);
+        if(online===current){applyChat(r.chat);if(input.value===text)input.value="";}
+      }catch(e){status.textContent=e.message==="RATE_LIMIT"?"Не так быстро 🙂":"Не удалось отправить сообщение.";}
+      finally{chatBusy=false;schedulePoll();}
+    }
+    document.getElementById("chatForm").onsubmit=e=>{e.preventDefault();sendChat(document.getElementById("chatInput").value);};
+    document.querySelectorAll("#chatEmojis button").forEach(btn=>btn.onclick=()=>sendChat(btn.textContent));
+    document.getElementById("chatDetails").addEventListener("toggle",()=>{if(chatIsOpen()){pollAbort?.abort();needFullSnapshot=true;refresh(false,true);}else{pollAbort?.abort();schedulePoll();}});
     function showInvites(tokens, players) {
       const panel=document.getElementById("invitePanel"), list=document.getElementById("inviteLinks");
       list.replaceChildren();panel.hidden=false;panel.style.display="";
       tokens.slice(1).forEach((token,i)=>{
-        const link=roomUrl(online.room,token);
+        const link=location.origin+"/#join="+online.room+"."+token;
         const row=document.createElement("div");
         row.style.marginBottom="10px";
         const box=document.createElement("input");
@@ -1727,9 +1845,9 @@
       btnRotateCCW.disabled = !canMove();
       if (!canMove()) {
         if(s.waitingForPlayers?.length){
-          phaseLabel.textContent="Ожидаем игроков";
+          phaseLabel.textContent=s.waitingExpired?"Время ожидания истекло":"Ожидаем игроков";
           phaseLabel.style.color="";
-          phaseNote.textContent=s.players.filter(p=>s.waitingForPlayers.includes(p.id)).map(p=>p.name).join(", ")+" — нажмите «Реванш» в прошлой партии.";
+          phaseNote.textContent=s.waitingExpired?"Вернитесь в главное меню, чтобы выбрать другую комнату.":s.requireReady?"Все участники должны подтвердить готовность.":s.publicLobby?"Открытая комната: ждём "+s.waitingForPlayers.length+" участника.":"Ожидаем: "+s.players.filter(p=>s.waitingForPlayers.includes(p.id)).map(p=>p.name).join(", ")+" — нажмите «Реванш» в прошлой партии.";
           draftControls.style.display="none";return;
         }
         phaseLabel.textContent = "Ходит "+currentPlayer.name;
@@ -1833,6 +1951,7 @@
         const nameEl = document.createElement("span");
         nameEl.className = "player-name";
         nameEl.textContent = p.name+(p.id===online?.actor?" (вы)":"");
+        if(ui.state.technicalResult?.offenderId===p.id)nameEl.textContent=p.name+" · AFK";
         if (ui.state.winnerIds.includes(p.id)) {
           nameEl.textContent = `★ ${p.name}`;
         }
@@ -1840,9 +1959,10 @@
 
         const scoreEl = document.createElement("span");
         scoreEl.className = "player-score-confirmed";
-        scoreEl.textContent = String(info.confirmed);
+        const penalty=ui.state.timePenalties?.[p.id]||0;
+        scoreEl.textContent = String(info.confirmed-penalty);
         scoreEl.title="Окончательно начисленные очки";
-        scoreEl.setAttribute("aria-label","Зачислено "+info.confirmed);
+        scoreEl.setAttribute("aria-label","Зачислено "+(info.confirmed-penalty));
         head.append(nameWrap, scoreEl);
 
         const sub = document.createElement("div");
@@ -1862,11 +1982,12 @@
         totalSpan.className="player-total-explained";
         totalSpan.textContent = scoreReport.isFinal
           ? "Итог партии"
-          : `Если закончить: ${info.total}`;
+          : `Если закончить: ${info.total-penalty}`;
         totalSpan.title="Включает незавершённые объекты и поля; может измениться";
         sub.append(dots, totalSpan);
 
         card.append(head, sub);
+        if(penalty){const line=document.createElement("div");line.className="pending-line";line.textContent="Штраф за время: −"+penalty;card.append(line);}
         const gain=(ui.state.lastEvents||[]).filter(e=>e.type==="feature_scored"&&e.playerIds.includes(p.id)).reduce((n,e)=>n+e.points,0);
         if(gain){
           const line=document.createElement("div");line.className="latest-gain";line.textContent="Последний ход: +"+gain;card.appendChild(line);
@@ -1928,11 +2049,13 @@
             const names=ev.playerIds.map(id=>byId.get(id)?.name||id).join(", ");
             ui.log.unshift({text:"+"+ev.points+" очк. · "+names+" · "+(FEATURE_LABEL[ev.featureType]||ev.featureType),
               segments:ev.segments,color:"#f59e0b"});
+          }else if(ev.type==="time_penalty"){ui.log.unshift({text:"−"+ev.points+" очк. · "+(byId.get(ev.playerId)?.name||ev.playerId)+" · просрочка хода"});
           }else if(ev.type==="game_finished"){
             ui.log.unshift({text:"Партия завершена — итоговый подсчёт выполнен."});
           }
         }
       }
+      if(state.technicalResult)ui.log.unshift({text:"Техническое поражение: "+(byId.get(state.technicalResult.offenderId)?.name||"игрок")+" · AFK. Партия завершена."});
     }
 
     function renderResultsModal() {
@@ -1944,13 +2067,16 @@
 
       const winners = s.players.filter((p) => s.winnerIds.includes(p.id));
       document.getElementById("resultsSummary").textContent="Ходов: "+s.revision+(Number.isFinite(s.startedAt)&&Number.isFinite(s.finishedAt)?" · Время партии: "+formatDuration(Math.floor((s.finishedAt-s.startedAt)/1000)):"");
-      winnerBanner.textContent =
-        winners.length > 1
-          ? `Ничья: ${winners.map((w) => w.name).join(", ")} (${winners[0].score} очк.)`
-          : `Победитель: ${winners[0].name} (${winners[0].score} очк.)`;
+      winnerBanner.textContent = s.technicalResult
+        ? "Техническое поражение: "+(s.players.find(p=>p.id===s.technicalResult.offenderId)?.name||"игрок")+". "+(winners.length>1?"Первое место разделили: ":"Победа: ")+winners.map(p=>p.name).join(", ")
+        : winners.length > 1
+          ? `Ничья: ${winners.map((w) => w.name).join(", ")} (${s.effectiveScores?.[winners[0].id]??winners[0].score} очк.)`
+          : `Победитель: ${winners[0].name} (${s.effectiveScores?.[winners[0].id]??winners[0].score} очк.)`;
 
       resultsTableBody.innerHTML = "";
-      const sorted = [...s.players].sort((a, b) => b.score - a.score);
+      const effective=p=>s.effectiveScores?.[p.id]??p.score;
+      const sorted = [...s.players].sort((a,b)=>s.technicalResult?(Number(s.winnerIds.includes(b.id))-Number(s.winnerIds.includes(a.id))):effective(b)-effective(a));
+      document.getElementById("penaltyColumn").hidden=!s.timePenaltyEnabled;
       for (const p of sorted) {
         const b = s.finalBreakdown[p.id];
         const tr = document.createElement("tr");
@@ -1962,7 +2088,8 @@
           b.cities,
           b.monasteries,
           b.fields,
-          p.score,
+          ...(s.timePenaltyEnabled?[-(s.timePenalties?.[p.id]||0)]:[]),
+          effective(p),
         ];
         cells.forEach((val, i) => {
           const td = document.createElement("td");
@@ -2109,7 +2236,7 @@
       if(!requestPending || requestPending.revision!==online.revision || requestPending.pair!==pair) {
         requestPending={revision:online.revision,pair,id:crypto.randomUUID()};
       }
-      busy=true;btnConfirmMove.disabled=true;renderTurnPanel();
+      pollAbort?.abort();busy=true;btnConfirmMove.disabled=true;renderTurnPanel();
       try {
         const s=await request("/api/rooms/"+online.room+"/move","POST",{
           type:"move",id:requestPending.id,revision:requestPending.revision,move
@@ -2183,7 +2310,7 @@
       const players=ui.setupDraftPlayers.map(p=>({name:p.name,color:p.color}));
       busy=true;btnStartGame.disabled=true;
       try {
-        const answer=await request("/api/rooms","POST",{players,timerSeconds:Number(document.getElementById("timerSelect").value),showTileCounts:document.getElementById("showTileCounts").checked});
+        const answer=await request("/api/rooms","POST",{players,timerSeconds:Number(document.getElementById("timerSelect").value),showTileCounts:document.getElementById("showTileCounts").checked,requireReady:document.getElementById("setupReady").checked,chatEnabled:document.getElementById("setupChat").checked,timePenaltyEnabled:Number(document.getElementById("timerSelect").value)>0&&document.getElementById("setupPenalty").checked,afkForfeitEnabled:Number(document.getElementById("timerSelect").value)>0&&document.getElementById("setupAFK").checked,afkGraceSeconds:Number(document.getElementById("setupGrace").value)});
         online={room:answer.room,token:answer.tokens[0]};
         history.replaceState(null,"",roomUrl(online.room,online.token));
         try { sessionStorage.setItem("carcassonne-invites-"+online.room,JSON.stringify(answer.tokens)); } catch { /* Show links even if storage is unavailable. */ }
@@ -2318,9 +2445,10 @@
     document.getElementById("logExpand").addEventListener("click",()=>{ui.logExpanded=!ui.logExpanded;renderLog();});
     document.getElementById("btnCopyResults").addEventListener("click",async()=>{
       const s=ui.state;if(!s||s.phase!=="finished")return;
-      const sorted=[...s.players].sort((a,b)=>b.score-a.score);
-      const lines=["Каркассон · итоги партии",...sorted.map(p=>(s.winnerIds.includes(p.id)?"★ ":"")+p.name+": "+p.score+" очк."),
-        document.getElementById("resultsSummary").textContent];
+      const effective=p=>s.effectiveScores?.[p.id]??p.score;
+      const sorted=[...s.players].sort((a,b)=>s.technicalResult?(Number(s.winnerIds.includes(b.id))-Number(s.winnerIds.includes(a.id))):effective(b)-effective(a));
+      const lines=["Каркассон · итоги партии",...sorted.map(p=>(s.winnerIds.includes(p.id)?"★ ":"")+p.name+": "+effective(p)+" очк."),
+        document.getElementById("winnerBanner").textContent,document.getElementById("resultsSummary").textContent];
       const text=lines.join("\n"),status=document.getElementById("copyResultStatus");
       const area=document.getElementById("resultCopyText");area.value=text;
       try{await navigator.clipboard.writeText(text);status.textContent="Результат скопирован";}
@@ -2333,7 +2461,7 @@
       const status=document.getElementById("rematchStatus");status.textContent="Подключаем к реваншу…";
       try{
         const answer=await request("/api/rooms/"+online.room+"/rematch","POST",{},online.token);
-        history.replaceState(null,"",roomUrl(answer.room,answer.token));
+        history.replaceState(null,"",roomLink(answer));
         // Clean initialization with the new seat credential.
         location.reload();
       }catch(e){status.textContent="Не удалось начать реванш: "+e.message;}
@@ -2359,19 +2487,29 @@
       }
     });
 
-    // Старт: показываем окно выбора 2–5 игроков
+    // Defaults are display preferences, not account credentials.
+    const prefs=getPreferences();
+    ui.setupDraftPlayers[0].name=prefs.name;
+    document.getElementById("timerSelect").value=String(prefs.timerSeconds);
+    const updatePenaltyOption=()=>{const enabled=Number(document.getElementById("timerSelect").value)>0,points=document.getElementById("setupPenalty"),afk=document.getElementById("setupAFK");
+      points.disabled=!enabled;afk.disabled=!enabled;if(!enabled){points.checked=false;afk.checked=false;}document.getElementById("setupGrace").disabled=!enabled||!afk.checked;};
+    document.getElementById("setupPenalty").onchange=()=>{if(document.getElementById("setupPenalty").checked)document.getElementById("setupAFK").checked=false;updatePenaltyOption();};
+    document.getElementById("setupAFK").onchange=()=>{if(document.getElementById("setupAFK").checked)document.getElementById("setupPenalty").checked=false;updatePenaltyOption();};
+    document.getElementById("timerSelect").onchange=updatePenaltyOption;updatePenaltyOption();
+    document.getElementById("showTileCounts").checked=prefs.showTileCounts;
+    if(prefs.reducedMotion)document.body.classList.add("reduced-motion");
     renderSetupModal();
-    const invite=location.hash.match(/^#([a-f0-9]{32})\.([a-f0-9]{64})$/);
-    if(invite){
-      online={room:invite[1],token:invite[2]};
+    const invite=location.hash.match(/^#([a-f0-9]{32})\.([a-f0-9]{64})$/),accountInvite=location.hash.match(/^#account=([a-f0-9]{32})$/);
+    if(invite||accountInvite){
+      online=invite?{room:invite[1],token:invite[2]}:{room:accountInvite[1],accountSeat:true,token:null};
       refresh(true);
     } else connectionStatus.textContent="Онлайн · новая комната";
     document.addEventListener("visibilitychange",()=>{
-      if(document.hidden){schedulePoll();drawClock();}
-      else {failures=0;drawClock();refresh(false,true);}
+      if(document.hidden){pollAbort?.abort();schedulePoll();drawClock();}
+      else {failures=0;needFullSnapshot=true;drawClock();refresh(false,true);}
     });
-    window.addEventListener("online",()=>{failures=0;refresh(false,true);});
-    window.addEventListener("offline",()=>{schedulePoll();connectionStatus.textContent="Нет сети";});
+    window.addEventListener("online",()=>{failures=0;needFullSnapshot=true;refresh(false,true);});
+    window.addEventListener("offline",()=>{pollAbort?.abort();schedulePoll();connectionStatus.textContent="Нет сети";retryVisible(true);});
     window.addEventListener("pageshow",()=>{if(!document.hidden)refresh(false,true);});
   </script>
 </body>

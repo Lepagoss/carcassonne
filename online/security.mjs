@@ -52,7 +52,7 @@ export function checkedMove(input) {
 }
 
 export function checkedPlayers(input,palette) {
-  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['players','timerSeconds','showTileCounts'].includes(k))||
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['players','timerSeconds','showTileCounts','title','requireReady','chatEnabled','timePenaltyEnabled','afkForfeitEnabled','afkGraceSeconds'].includes(k))||
     !Array.isArray(input.players)||input.players.length<2||input.players.length>5)fail(400,'INVALID_PLAYERS');
   return input.players.map((v,i)=>{
     if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['name','color'].includes(k))||
@@ -64,7 +64,7 @@ export function checkedPlayers(input,palette) {
 
 export function checkedTimer(input) {
   const value=input?.timerSeconds===undefined?0:input.timerSeconds;
-  if(![0,60,90,120,180].includes(value))fail(400,'INVALID_TIMER');
+  if(![0,30,60,90,120,180].includes(value))fail(400,'INVALID_TIMER');
   return value;
 }
 
@@ -72,4 +72,10 @@ export function checkedTileCounts(input) {
   const value=input?.showTileCounts===undefined?false:input.showTileCounts;
   if(typeof value!=='boolean')fail(400,'INVALID_ROOM_OPTION');
   return value;
+}
+
+export function checkedRoomTitle(input){
+  if(input?.title===undefined)return "Дружеская партия";
+  if(typeof input.title!=="string"||!input.title.trim()||input.title.length>45||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(input.title))fail(400,"INVALID_ROOM_OPTION");
+  return input.title.trim();
 }

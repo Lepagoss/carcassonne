@@ -46,6 +46,8 @@ async function clickPlacement(page){
     const [room,tokenA]=new URL(a.url()).hash.slice(1).split('.');
     const tokenB=new URL(invite).hash.slice(1).split('.')[1];
     await b.goto(invite);
+    await b.locator('#roomPreview').waitFor();
+    await b.locator('#confirmJoin').click();
     await b.locator('#elapsedClock').waitFor();
     assert.match(await a.locator('#turnClock').innerText(),/Ход \d+:\d\d/);
     await a.locator('#remainingPanel summary').click();
@@ -54,7 +56,11 @@ async function clickPlacement(page){
     assert.match(await a.locator('#remainingTotal').innerText(),/70/);
     await a.locator('#remainingPanel summary').click();
     await clickPlacement(a);
+    await b.waitForRequest(r=>r.url().includes("wait=1"),{timeout:12000});
+    const deltaReceived=b.waitForResponse(r=>r.url().includes('delta=1')&&r.status()===200,{timeout:10000});
     await a.locator('#btnConfirmMove').click();
+    const patch=await (await deltaReceived).json();
+    assert.equal(patch.baseRevision,0);assert.ok(patch.boardPatch&&!('board' in patch));
     await b.locator('.ghost-slot').first().waitFor({timeout:8000});
     await clickPlacement(b);
     await b.locator('#btnConfirmMove').click();
