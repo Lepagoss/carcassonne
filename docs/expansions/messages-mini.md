@@ -1,0 +1,17 @@
+# Mini #2 — Messages / Messengers
+Separate from the numbered 2025 #5 Messengers & Mayors expansion: this mini uses **scoreboard markers and eight message cards**, not special followers on the land.
+
+## Sources
+- Publisher classic Big Box rulebook, pp.15–16 and combined Robbers note p.21.
+- Publisher modern 3.1 Big Box rulebook p.16, turn sequence p.24. The 3.1 Messages text is materially different from the earlier Big Box edition.
+- Rules index https://cundco.de/en/rules/cc-mini-expansions.
+
+No artwork reproduced. Eight abstract numbered cards in each edition. C2 #1 shortest road/#2 smallest city; C3.1 #1 city/#2 road. Both cards 3–8: smallest monastery, extra turn, coats of arms, knights, farmers, score/return. The fallback is two points. Recycle the resolved card at the bottom, never reveal future order before allocation is finalized.
+
+## Edition-specific decisions
+C2: allocate each scoring award to either marker (including scores earned on other players' turns, though only the active player draws). A positive score ending on a dark physical scoreboard square may trigger one message from ordinary scoring, but another player's marker occupying that square prevents the draw. A reward score from a message can trigger another message. The turn-sequence summary places draws after feature scoring, so the kernel processes the individual awards in order and resolves the eligible message once the score allocation stage finishes. The competing timing in the earlier prose is recorded as a provisional interpretation. Big followers count once for per-figure cards, each city counts coats once despite multiple knights. C2 card 8 permits scoring the chosen feature even without majority per the printed wording, or returning without scoring.
+
+C3.1: aggregate all Step 3 awards for a player into one marker choice per turn, then the active player's positive score ending on a dark square triggers a single message; occupancy restriction and reward-chain draw are absent from this edition's instructions. Reward points go to the same marker. Card 8 scores/returns only a controlled road, city, monastery or field; where a player lacks majority on such a feature, a return without score may be chosen. Monastery card 3 includes a monk or abbot actually occupying a monastery, not a garden. At game end marker totals combine with no new messages; the final scoring pass must not expose another card.
+
+## Status
+Isolated kernel tests: both 8-card inventories, one-marker modern aggregate, C2 occupied-scoreboard exclusion and chain, per-feature values, exact follower identity/return, private future deck redaction and final marker combination. **No play session admission yet**. Next integrate the authoritative Step 3 and extra-turn pipeline for base/Abbot/River/Inns, then independently verify Flying, Traders and later expansions. Some combined rules (Robbers, marker adjustments outside normal scoring, builders, minority card interpretation) require separate policy and publisher verification.
