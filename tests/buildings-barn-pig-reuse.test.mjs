@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame,getOfficialBuildingOptions,getValidSpecialSpots,getValidMeepleSpots,applyMove} from '../src/engine/index.js';
+const p=(x,y,tileId,rotation=0,meeple=null)=>({x,y,tileId,rotation,meeple});
+let s=createOfficialBaseGame({edition:'modern-2025',expansions:['castles-bridges','traders-builders'],experimentalBuildings:true,seed:1});
+s.board={'0,0':{...p(0,0,'B',0,{playerId:'p1',type:'field',segmentId:'f1'}),special:{type:'pig',playerId:'p1',segmentId:'f1'}},'1,0':p(1,0,'B'),'0,1':p(0,1,'B')};s.players[0].meeplesLeft--;s.players[0].pigLeft=0;s.currentTileId='V';s.deck=['B'];
+const placement={x:1,y:1,rotation:3},b=getOfficialBuildingOptions(s,placement).barns[0];assert.ok(b);
+const f=b.farmers[0],building={kind:'barn',vertex:{x:b.x,y:b.y},farmer:{x:f.x,y:f.y,segmentId:f.segmentId}},move={...placement,building,meeple:{type:'field',segmentId:'f2'}};
+assert.ok(getValidMeepleSpots(s,move).some(m=>m.segmentId==='f2'));assert.ok(getValidSpecialSpots(s,move).some(a=>a.type==='pig'));
+s=applyMove(s,{...move,special:{type:'pig',segmentId:'f2'}});
+assert.equal(s.board['0,0'].special,undefined);assert.equal(s.board['1,1'].special.type,'pig');assert.equal(s.players[0].pigLeft,0);assert.equal(s.players[0].score,2);
+console.log('Pig returned in Step 1 by building barn can be attached again in Step 2, exactly one pig conserved.');

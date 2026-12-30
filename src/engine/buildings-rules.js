@@ -36,6 +36,9 @@ function cityCandidates(s,placed,defs=tileDefinitions(s)){
   if(seen.has(root)||!feature||feature.openEdges||feature.segments.length!==2)continue;seen.add(root);
   const cells=feature.segments.map(p=>({...p}));if(!adjacent(...cells)||cells.some(p=>defs.get(at(s,p).tileId)?.townHall||at(s,p).setup))continue;
   if(classic(s)&&cells.some(p=>!classicCap(defs.get(at(s,p).tileId),p.segmentId)))continue;
+  // A hall closes city edges without adding a city segment to the DSU;
+  // check actual adjacent city-edge neighbors, not merely feature members.
+  if(!classic(s)&&cells.some(p=>{const cell=at(s,p),part=defs.get(cell.tileId).cities.find(c=>c.id===p.segmentId);return part.edges.some(d=>{const n=getNeighbor(cell.x,cell.y,rotateDir(d,cell.rotation));return defs.get(at(s,n)?.tileId)?.townHall;});}))continue;
   if(s.buildings.castles.some(c=>c.cells.some(a=>cells.some(b=>a.x===b.x&&a.y===b.y&&a.segmentId===b.segmentId))))continue;
   const figures=cells.flatMap(p=>followersAt(at(s,p)).filter(m=>m.segmentId===p.segmentId).map(m=>({...p,m})));
   if(classic(s)){if(figures.length!==1||!canBuild(s,'castle',figures[0].m.playerId)||!['normal','big','wagon','mayor'].includes(figures[0].m.piece??'normal'))continue;}
@@ -78,7 +81,7 @@ export function scoreClassicCastles(s,completedInOrder,allowedIds=null){
   if(!Number.isFinite(feature.points)||!Array.isArray(feature.cells))fail();
   const queue=[feature.cells];
   while(queue.length){const cells=queue.shift();for(const c of next.buildings.castles)if(c.figure&&c.createdTurn!==next.turnNumber&&(!allowedIds||allowedIds.includes(c.id))&&touches(c,cells)){
-   const m=c.figure,p=player(next,m.playerId),fairy=next.fantasy?.fairy?.castleId===c.id;const points=(m.piece==='mayor'?0:feature.points)+(fairy?3:0);p.score+=points;if(fairy)next.fantasy.fairy=null;returnFollowerToSupply(p,m.piece);c.figure=null;queue.push(c.cells);next.lastEvents.push({type:'classic_castle_scored',playerId:p.id,castleId:c.id,points});
+   const m=c.figure,p=player(next,m.playerId),fairy=next.fantasy?.fairy?.castleId===c.id;const points=(m.piece==='mayor'?0:feature.points)+(fairy?3:0);p.score+=points;if(fairy)next.fantasy.fairy=null;if(m.piece==="wagon"&&next.civic)next.civic.transfers.push({piece:{...m},origin:c.cells[0],segments:c.cells,castleFief:castleNeighborhood(c)});else returnFollowerToSupply(p,m.piece);c.figure=null;queue.push(c.cells);next.lastEvents.push({type:'classic_castle_scored',playerId:p.id,castleId:c.id,points});
   }}
  }
  return next;

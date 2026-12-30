@@ -1,7 +1,7 @@
-import {shouldStartBazaar,startBazaar,chooseBazaar,beginBazaarPlacements,completeBazaarPlacement} from "./bazaar-stage.js";
+import {shouldStartBazaar,startBazaar,chooseBazaar,beginBazaarPlacements,completeBazaarPlacement,resumeBazaarBonus} from "./bazaar-stage.js";
 import {classicBuildingsEnabled,advanceClassicCastles,decideClassicCastle} from "./classic-buildings-stage.js";
 import {initBuildings,buildCastle,placeMaiden,redeemMaiden,buildModernBarn,scoreModernBarn,castleCoversFeature} from "./buildings-rules.js";
-import {validateModernBuildingChoice} from "./building-stage.js";
+import {validateModernBuildingChoice,getOfficialBuildingOptions} from "./building-stage.js";
 import {prepareBridgeMove,bridgeActionsEnabled} from "./bridge-overlay.js";
 import {siegeFortressCells,FORTRESS_SOURCE,FORTRESS_LAKE,FORTRESS_RIVER_TIP} from "../../data/siege-setup-graph.js";
 import {initSiegeState,beginSiegeDraw,chooseSiegePost,removeSiegeVictim,defensePostOptions,investDefender,resolveCounterAttack,finalSiegeScoring} from "./siege-rules.js";
@@ -162,6 +162,7 @@ export function applyOfficialPersonalChoice(state,id,usePersonal){
     next.joust.personalPassedTurn=next.turnNumber;return drawJoustTurn(next);
   }
   if(usePersonal){next.civic.selectedPersonal=true;next.currentTileId=isClassic(next)?ABBEY_TILE.id:TOWN_HALL_TILE.id;return next;}
+  if(next.bazaar?.active?.mode==="bonus"){const result=resumeBazaarBonus(next,next.fantasy?drawClassicLand:undefined);if(result.resumeDraw)drawNext(result.state);return result.state;}
   drawNext(next,{skipPersonal:true});return next;
 }
 
@@ -259,7 +260,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if(experimentalBuildings&&(!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!["standard","river-i"].includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves"].includes(x))))throw new RangeError("Buildings experiment supports standard/River start and modules through Dragon/Towers");
+  if(experimentalBuildings&&(!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!["standard","river-i"].includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors"].includes(x))))throw new RangeError("Buildings experiment supports standard/River start and modules through Abbey/Mayors");
   if(experimentalBridgeOnly&&(ruleset.start!=="standard"||ruleset.expansions.some(x=>!["abbot","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Bridge-only sandbox supports base, Abbot, Inns and Traders only");
   if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")&&!ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders",...(experimentalBuildings?["castles-bridges","bridges-castles-bazaars"]:[])].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,experimentalBridgeOnly,experimentalBuildings}, ruleset);
@@ -360,6 +361,8 @@ function offerModernEnclosures(next,resume){
   return true;
 }
 function stageModernCivicPlacement(state,move){
+  let bridgeRecord=null;
+  if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));state=prepared.state;move=prepared.move;bridgeRecord=prepared.record;}
   validatePlacement(state,move);
   if(Object.keys(move).some(k=>!["x","y","rotation","flip","tileId","meeple",...(state.joust?["joustNomination"]:[])].includes(k))||move.meeple!=null)throw new EngineError("CIVIC_PLACE_TILE_FIRST");
   const tileId=state.currentTileId,def=tileDefinition(state,tileId),{x,y,rotation}=move;
@@ -369,11 +372,11 @@ function stageModernCivicPlacement(state,move){
   else if(tileId===DOUBLE_LAKE_A){next.board=putDoubleLake({...state,board:next.board},move);cells=footprintCells(lakeFootprint(move.flip),move);}
   else next.board[coordKey(x,y)]={x,y,rotation,tileId,meeple:null};
   if(next.joust&&move.joustNomination!=null)next=nominateJoust(state,next,cells,state.players[state.currentPlayerIndex].id,move.joustNomination);
-  const builderTriggered=detectBuilderTrigger(state,next,[next.board[coordKey(x,y)],...(state.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])]);
-  next.civic.stagedMove={x,y,rotation,tileId,...(tileId===DOUBLE_LAKE_A?{flip:move.flip}:{}),cells,personal:!!def.personal,builderTriggered};
+  const builderTriggered=detectBuilderTrigger(state,next,[...cells.map(p=>next.board[coordKey(p.x,p.y)]),...(state.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])]);
+  next.civic.stagedMove={x,y,rotation,tileId,...(tileId===DOUBLE_LAKE_A?{flip:move.flip}:{}),cells,personal:!!def.personal,builderTriggered,...(bridgeRecord?{bridgeRecord}: {})};
   next.currentTileId=null;
   next.lastEvents=next.lastEvents.filter(e=>e.type!=="personal_tile_placed");
-  next.lastEvents.push({type:"tile_staged",playerId:next.players[next.currentPlayerIndex].id,x,y,tileId,rotation});
+  next.lastEvents.push({type:"tile_staged",playerId:next.players[next.currentPlayerIndex].id,x,y,tileId,rotation});if(bridgeRecord)next.lastEvents.push({type:"bridge_staged",...bridgeRecord});
   if(offerModernEnclosures(next,"placement"))return next;
   next.civic.pending={kind:"follower",actorId:next.players[next.currentPlayerIndex].id};
   return next;
@@ -386,11 +389,12 @@ function restoreModernCivicPlacement(state){
   next.currentTileId=stage.tileId;
   if(stage.personal){next.players[next.currentPlayerIndex].townHallLeft=1;next.civic.selectedPersonal=true;}
   delete next.civic.stagedMove;delete next.civic.resume;next.civic.pending=null;next.civic.stagedBuilderTriggered=stage.builderTriggered;
+  if(stage.bridgeRecord)next.buildings.stagedBridgeRecord=stage.bridgeRecord;
   const {x,y,rotation}=stage;
   return {state:next,placement:{x,y,rotation,...(stage.flip!==undefined?{flip:stage.flip}:{})}};
 }
 export function applyOfficialCivicFollower(state,id,action){
-  if(state.civic?.pending?.kind!=="follower"||state.civic.pending.actorId!==id||!action||typeof action!=="object"||Array.isArray(action)||Object.keys(action).some(k=>!["meeple","special","recallAbbot","towerAction","portalMeeple",...(state.siege?["siegeDefense"]:[])].includes(k)))throw new EngineError("CIVIC_INVALID_FOLLOWER_ACTION");
+  if(state.civic?.pending?.kind!=="follower"||state.civic.pending.actorId!==id||!action||typeof action!=="object"||Array.isArray(action)||Object.keys(action).some(k=>!["meeple","special","recallAbbot","towerAction","portalMeeple",...(state.buildings?.experimentalBuildings?["building","maiden"]:[]),...(state.siege?["siegeDefense"]:[])].includes(k)))throw new EngineError("CIVIC_INVALID_FOLLOWER_ACTION");
   const restored=restoreModernCivicPlacement(state);
   return resolveMove(restored.state,{...restored.placement,...action},true);
 }
@@ -408,7 +412,8 @@ export function applyOfficialCivicEnclosure(state,id,selection){
 }
 
 function resolveMove(state, move, advance) {
-  let bridgeRecord=null;
+  let bridgeRecord=state.buildings?.stagedBridgeRecord??null;
+  if(bridgeRecord){state=structuredClone(state);delete state.buildings.stagedBridgeRecord;if(move&&Object.hasOwn(move,"bridge"))throw new EngineError("INVALID_BUILDING_ACTION");}
   if(move&&Object.hasOwn(move,"bridge")){
     const prepared=prepareBridgeMove(state,move,tileDefinitions(state));
     state=prepared.state;move=prepared.move;bridgeRecord=prepared.record;
@@ -490,7 +495,6 @@ function resolveMove(state, move, advance) {
       featureType: meeple.type, segmentId: meeple.segmentId, ...(meeple.piece?{piece:meeple.piece}:{}) });
   }
   if(move.siegeDefense!=null){if(!next.siege||!assignedMeeple)throw new EngineError("INVALID_SIEGE_DEFENSE");next=investDefender(next,playerId,assignedMeeple,move.siegeDefense);next.lastMove.siegeDefense=structuredClone(move.siegeDefense);}
-  if(special&&!move.portalMeeple){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
   if(personal)next.lastEvents.push({type:"personal_tile_placed",playerId,x,y,tileId});
   if(move.barn){next=placeBarn(next,{x,y},move.barn,tileDefinitions(next),{score:false});next.lastMove.barn=structuredClone(move.barn);}
   if(buildingChoice){
@@ -500,6 +504,7 @@ function resolveMove(state, move, advance) {
     if(maiden&&maiden!=="place")next.buildings.pendingMaidenScore={playerId,castleId:maiden.redeemCastleId};
     if(maiden)next.lastMove.maiden=structuredClone(maiden);
   }
+  if(special&&!move.portalMeeple){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
   if(hasTraders(next))next.pendingBonus=triggered&&(!isClassic(next)||move.takeExtraTurn!==false);
   if(next.tower){
     const definition=tileDefinition(next,tileId);
@@ -626,9 +631,10 @@ export function getOfficialSiegeDefenseOptions(state,move){
 }
 export function getOfficialCivicOptions(state,move){
   if(!state.civic)return {};
+  if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getOfficialCivicOptions(prepared.state,prepared.move);}
   if(state.civic.pending?.kind==="follower"){
     const restored=restoreModernCivicPlacement(state),s=restored.state,p=restored.placement;
-    return {decision:structuredClone(state.civic.pending),meeples:getValidMeepleSpots(s,p),tower:getOfficialTowerOptions(s,p),fantasy:getClassicFantasyOptions(s,p),recallAbbot:canRecallAbbot(s,p),specials:move?getValidSpecialSpots(s,{...p,...move}):[]};
+    return {decision:structuredClone(state.civic.pending),...(s.buildings?.experimentalBuildings?{buildings:getOfficialBuildingOptions(s,p)}:{}),meeples:getValidMeepleSpots(s,move?{...p,...move}:p),tower:getOfficialTowerOptions(s,p),fantasy:getClassicFantasyOptions(s,p),recallAbbot:canRecallAbbot(s,p),specials:move?getValidSpecialSpots(s,{...p,...move}):[]};
   }
   if(state.civic.pending)return {decision:structuredClone(state.civic.pending)};
   if(!move)return {};
@@ -648,10 +654,10 @@ export function applyOfficialCivicTransfer(state,id,target){
 function finishPlacement(next,advance){
   const {x,y}=next.lastMove;
   if(classicBuildingsEnabled(next)){next=advanceClassicCastles(next);if(next.buildings.pending)return next;}
-  if(next.buildings?.pendingBarnScore){const id=next.buildings.pendingBarnScore;delete next.buildings.pendingBarnScore;next=scoreModernBarn(next,id);}
-  if(next.buildings?.pendingMaidenScore){const {playerId,castleId}=next.buildings.pendingMaidenScore;delete next.buildings.pendingMaidenScore;next=redeemMaiden(next,playerId,castleId);}
   if(next.count?.cityEnabled&&next.count.deferredPlan){next.count.pending=next.count.deferredPlan;delete next.count.deferredPlan;next.count.pending.features.push(...countBarnScoringFeatures(next));return progressCountScoring(next,advance);}
   if(next.civic&&!isClassic(next)&&offerModernEnclosures(next,"score")){next.currentTileId=null;return next;}
+  if(next.buildings?.pendingBarnScore){const id=next.buildings.pendingBarnScore;delete next.buildings.pendingBarnScore;next=scoreModernBarn(next,id);}
+  if(next.buildings?.pendingMaidenScore){const {playerId,castleId}=next.buildings.pendingMaidenScore;delete next.buildings.pendingMaidenScore;next=redeemMaiden(next,playerId,castleId);}
   if(next.fantasy&&!isClassic(next)){
     // Completed unoccupied features also qualify; inspect all components before
     // normal scoring removes their followers. Other players may score points.

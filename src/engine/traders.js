@@ -32,7 +32,9 @@ export function getValidSpecialSpots(state,move){
  const p=state.players[state.currentPlayerIndex];
  if(!isClassic(state)){
    if(!meeple || (meeple.piece&&meeple.piece!=="big"))return [];
-   return ["builder","pig"].filter(type=>proper(type,meeple.type)&&available(p,type)).map(type=>({type,segmentId:meeple.segmentId}));
+   const barnFarmer=move.building?.kind==="barn"?move.building.farmer:null;
+   const returnedPig=barnFarmer&&specialsAt(state.board[coordKey(barnFarmer.x,barnFarmer.y)]).some(v=>v.type==="pig"&&v.playerId===p.id&&v.segmentId===barnFarmer.segmentId&&(!v.followerUid||v.followerUid===barnFarmer.uid));
+   return ["builder","pig"].filter(type=>proper(type,meeple.type)&&(available(p,type)||type==="pig"&&returnedPig)).map(type=>({type,segmentId:meeple.segmentId}));
  }
  if(meeple)return [];
  const tile=tileDefinition(state,state.currentTileId);

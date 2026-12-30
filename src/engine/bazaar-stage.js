@@ -1,3 +1,4 @@
+import {personalTileOptions} from "./civic-rules.js";
 import {tileDefinition} from "./tile-registry.js";
 import {classicFairyStartBonus} from "./dragon-rules.js";
 // Classic #8 authoritative auction and awarded-card round. German 2017
@@ -72,9 +73,25 @@ export function completeBazaarPlacement(s,{discarded=false,drawBonus=drawOfficia
    // Any builder continuation is an ordinary draw but cannot trigger a
    // nested auction while the awarded round is active.
    s.pendingBonus=false;s.bonusTurn=true;
+   const abbey=s.civic?personalTileOptions(s):[];
+   if(abbey.length){
+    s.turnNumber++;b.active.mode='bonus';s.currentTileId=null;if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));
+    s.civic.pending={kind:"personal",actorId:id,options:abbey,mustPlace:false};
+    s.lastEvents.push({type:'bazaar_builder_turn',playerId:id,personalChoice:true});return {state:s,resumeDraw:false};
+   }
    const draw=drawBonus(s);s.deck=draw.deck;s.discardedTiles.push(...draw.events.filter(e=>e.type==="tile_discarded").map(e=>e.tileId));s.lastEvents.push(...draw.events);
    if(draw.currentTileId){s.turnNumber++;s.currentTileId=draw.currentTileId;b.active.mode='bonus';if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_builder_turn',playerId:id});return {state:s,resumeDraw:false};}
   }
  }
  s.currentTileId=null;s.pendingBonus=false;s.bonusTurn=false;s.turnNumber++;b.cursor++;return advanceAward(s);
+}
+
+// The bought tile cannot be replaced by an Abbey, but its own builder
+// continuation can choose one. Declining that option draws normally without
+// ending the whole game while reserved auction tiles still exist.
+export function resumeBazaarBonus(s,drawBonus=drawOfficialPlayableTile){
+ if(s.bazaar?.active?.mode!=="bonus"||s.currentTileId!==null)fail();
+ const draw=drawBonus(s);s.deck=draw.deck;s.discardedTiles.push(...draw.events.filter(e=>e.type==="tile_discarded").map(e=>e.tileId));s.lastEvents.push(...draw.events);s.currentTileId=draw.currentTileId;
+ if(s.currentTileId)return {state:s,resumeDraw:false};
+ return completeBazaarPlacement(s,{discarded:true,drawBonus});
 }

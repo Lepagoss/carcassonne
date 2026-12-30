@@ -1,3 +1,5 @@
+import {tileDefinition} from "./tile-registry.js";
+import {getNeighbor,rotateDir,coordKey} from "./geometry.js";
 // Classic #8 castle choices are by the actual owner, not the current player.
 // German 2017 rulebook p3–4 takes precedence on semicircular caps and later turns.
 import {castleOptions,buildCastle,castleNeighborhood,scoreClassicCastles} from './buildings-rules.js';
@@ -8,9 +10,14 @@ const key=parts=>parts.map(p=>p.x+','+p.y+':'+p.segmentId).sort().join('|');
 export const classicBuildingsEnabled=s=>s.version===2&&s.ruleset.edition==='classic-2.1'&&s.buildings?.experimentalBuildings===true;
 const touches=(c,cells)=>castleNeighborhood(c).some(a=>cells.some(b=>at(a,b)));
 function completedThisTurn(s){
- const m=s.lastMove;
+ const m=s.lastMove,personal=tileDefinition(s,m.tileId)?.personal;
+ const closedByAbbey=(f,p)=>{
+  if(!personal)return false;
+  const cell=s.board[coordKey(p.x,p.y)],tile=tileDefinition(s,cell.tileId),part=(f.type==="city"?tile.cities:tile.roads).find(q=>q.id===p.segmentId);
+  return part?.edges.some(d=>at(getNeighbor(p.x,p.y,rotateDir(d,cell.rotation)),m));
+ };
  return [...inspectFeatures(s)].filter(f=>f.complete&&(f.type==='monastery'||f.type==='garden'?Math.abs(f.segments[0].x-m.x)<=1&&Math.abs(f.segments[0].y-m.y)<=1:
-  f.segments.some(p=>at(p,m)||m.bridge&&at(p,m.bridge)&&p.segmentId==='bridge'))&&!s.buildings.castles.some(c=>f.type==='city'&&key(c.cells)===key(f.segments)))
+  f.segments.some(p=>at(p,m)||m.bridge&&at(p,m.bridge)&&p.segmentId==='bridge'||closedByAbbey(f,p)))&&!s.buildings.castles.some(c=>f.type==='city'&&key(c.cells)===key(f.segments)))
   .map(f=>({key:key(f.segments),type:f.type,points:f.points,cells:f.segments}));
 }
 function linkedGroup(s,castle){

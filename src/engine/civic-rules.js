@@ -1,3 +1,4 @@
+import {classicCastleFarmBonus} from "./buildings-rules.js";
 import {validShrineAdjacency} from "./count-rules.js";
 // Expansion #5 primitives, not yet integrated into authoritative profiles.
 // The civic rule families differ substantially; personal cards are not random.
@@ -142,7 +143,7 @@ function scoreBarnFarm(s,index,root,rate){
  if(!occupants.length)return;
  const complete=[...feature.cities].filter(id=>index.features.get(id)?.openEdges===0).length;
  const leaders=civicMajority(s,feature,occupants.map(x=>x.m));
- for(const id of leaders)player(s,id).score+=complete*rate+classicPigBonus(s,feature,id,index);
+ for(const id of leaders)player(s,id).score+=complete*rate+classicCastleFarmBonus(s,index,feature)+classicPigBonus(s,feature,id,index);
  for(const {cell,m} of occupants){if(s.fantasy)fairyScoreBonus(s,cell,m);removePiece(s,cell,m);}
  s.lastEvents.push({type:"barn_farm_scored",rate,completeCities:complete,playerIds:leaders});
 }
@@ -167,16 +168,16 @@ export function barnFinalBonus(s,id,defs=tileDefinitions(s)){
  const i=graph(s,defs);let n=0;
  for(const b of s.civic.barns.filter(b=>b.playerId===id)){
   const feature=i.features.get(component(i,b.anchor,b.anchor.segmentId));
-  n+=4*[...feature.cities].filter(root=>i.features.get(root)?.openEdges===0).length;
+  n+=4*[...feature.cities].filter(root=>i.features.get(root)?.openEdges===0).length+classicCastleFarmBonus(s,i,feature);
  }
  return n;
 }
 // Any relocation is a meeple placement: never the occupied dragon tile,
 // and 2025 rulebook p3 forbids moving a figure onto any dragon hoard.
 const safeDestination=(s,where)=>!same(s.fantasy?.dragon,where)&&(classic(s)||!s.fantasy?.hoards?.some(h=>same(h,where)));
-export function wagonDestinations(s,origin,defs=tileDefinitions(s)){
+export function wagonDestinations(s,origin,defs=tileDefinitions(s),castleFief=null){
  const i=graph(s,defs),out=[];
- for(const cell of Object.values(s.board).filter(c=>Math.abs(c.x-origin.x)<=1&&Math.abs(c.y-origin.y)<=1&&safeDestination(s,c))){
+ for(const cell of Object.values(s.board).filter(c=>(castleFief?castleFief.some(q=>same(q,c)):Math.abs(c.x-origin.x)<=1&&Math.abs(c.y-origin.y)<=1)&&safeDestination(s,c))){
   const t=defs.get(cell.tileId);if(!t||t.townHall)continue;
   for(const [role,parts] of [["city",t.cities],["road",t.roads]])for(const p of parts.filter(p=>p.placeable!==false)){
    const root=component(i,cell,p.id),feature=i.features.get(root);
@@ -259,8 +260,8 @@ export function advanceCivicTransfers(s){
  const next=structuredClone(s),distance=id=>(next.players.findIndex(p=>p.id===id)-next.currentPlayerIndex+next.players.length)%next.players.length;
  next.civic.transfers.sort((a,b)=>distance(a.piece.playerId)-distance(b.piece.playerId));
  while(next.civic.transfers.length){
-  const {piece,origin,segments}=next.civic.transfers.shift();
-  const options=piece.piece==="wagon"?wagonDestinations(next,origin):messengerDestinations(next,segments);
+  const {piece,origin,segments,castleFief}=next.civic.transfers.shift();
+  const options=piece.piece==="wagon"?wagonDestinations(next,origin,tileDefinitions(next),castleFief):messengerDestinations(next,segments);
   if(options.length)return beginCivicTransfer(next,piece,options);
   player(next,piece.playerId)[supplyKey(piece.piece)]++;
  }

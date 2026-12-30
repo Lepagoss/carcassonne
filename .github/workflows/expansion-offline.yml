@@ -85,6 +85,11 @@ jobs:
       - run: node tests/buildings-dragon-interactions.test.mjs
       - run: node tests/buildings-double-river.test.mjs
       - run: node tests/buildings-tower-interactions.test.mjs
+      - run: node tests/buildings-civic-interactions.test.mjs
+      - run: node tests/buildings-barn-pig-reuse.test.mjs
+      - run: node tests/buildings-civic-profile.test.mjs
+      - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
+      - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BT_EDITION=classic-2.1 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
       - run: BT_EDITION=modern-2025 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
       - run: BD_DOUBLE=1 BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
@@ -308,3 +313,19 @@ jobs:
         with:
           node-version: '24'
       - run: BT_EDITION=${{ matrix.edition }} BT_START=${{ matrix.start }} BT_LIMIT=24 node tests/buildings-tower-game.test.mjs
+
+  buildings-civic:
+    if: github.ref_name == 'expansions/buildings-civic-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [classic-2.1, modern-2025]
+        start: [0, 24, 48, 72, 96, 120, 144, 168, 192, 216, 240, 264]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: BC_EDITION=${{ matrix.edition }} BC_START=${{ matrix.start }} BC_LIMIT=24 node tests/buildings-civic-game.test.mjs
