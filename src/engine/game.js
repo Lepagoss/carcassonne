@@ -267,7 +267,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false,experimentalCircus=false,experimentalFlying=false,experimentalMessages=false,experimentalFerries=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
-  if(experimentalFerries!==ruleset.expansions.includes("ferries")||(experimentalFerries&&ruleset.expansions.some(x=>!["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini"].includes(x))))throw new RangeError("Ferries experiment supports early modules, Flying and Messages only");
+  if(experimentalFerries!==ruleset.expansions.includes("ferries")||(experimentalFerries&&ruleset.expansions.some(x=>!["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini","princess-dragon","dragon-fairy"].includes(x))))throw new RangeError("Ferries experiment supports through Dragon/Fairy and early minis only");
   if(ruleset.expansions.includes("messages-mini")&&(!experimentalMessages||ruleset.expansions.some(x=>!["messages-mini","abbot","river","inns-cathedrals","ferries","flying-machines","traders-builders","princess-dragon","dragon-fairy","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds","under-big-top","circus-artists"].includes(x))))throw new RangeError("Messages mini experiment incomplete");
   if(experimentalMessages&&ruleset.expansions.includes("bridges-castles-bazaars")&&ruleset.classicBazaarMode!=="draft")throw new RangeError("Messages + Bazaar auction marker payment unspecified");
   if(experimentalMessages&&!ruleset.expansions.includes("messages-mini"))throw new RangeError("Messages mini required");
@@ -737,6 +737,7 @@ export function applyOfficialCivicTransfer(state,id,target){
   if(next.joust?.prizeResume){const final=next.joust.prizeResume.final;delete next.joust.prizeResume;return resumeJoustAfterPrize(next,final);}
   return afterScoring(next,true);
 }
+const ferryRoadKey=f=>f.segments.map(s=>coordKey(s.x,s.y)+":"+s.segmentId).sort().join("|");
 export function getOfficialFerryOptions(state){return state.ferries?.pending?structuredClone(state.ferries.pending):null;}
 function offerFerryRepositions(next){
  const {x,y}=next.lastMove,defs=tileDefinitions(next),cell=next.board[coordKey(x,y)];
@@ -773,6 +774,7 @@ export function applyOfficialFerryDecision(state,id,action){
 }
 function finishPlacement(next,advance){
   if(next.ferries&&next.ferries.lastResolvedTurn!==next.turnNumber){
+    if(next.fantasy&&!isClassic(next))next.ferries.beforeCompleteRoads=[...inspectFeatures(next)].filter(f=>f.type==="road"&&f.complete).map(ferryRoadKey);
     const {x,y}=next.lastMove,cell=next.board[coordKey(x,y)],def=tileDefinition(next,cell.tileId);
     if(def.ferryLake&&!cell.ferryPair){
       if(next.ferries.supply<1)throw new RangeError("Ferry supply exhausted");
@@ -806,13 +808,14 @@ function finishPlacement(next,advance){
     // normal scoring removes their followers. Other players may score points.
     const actor=next.players[next.currentPlayerIndex].id;
     next.fantasy.fairyEligible=!!next.joust?.prizeFairyEligible||[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="road"||f.type==="city")&&!castleCoversFeature(next,f)&&
-      f.segments.some(s=>{
+      ((f.type==="road"&&next.ferries?.beforeCompleteRoads&&next.lastEvents.some(e=>e.type==="ferry_placed"||e.type==="ferry_repositioned")&&!next.ferries.beforeCompleteRoads.includes(ferryRoadKey(f)))||f.segments.some(s=>{
         if((s.x===x&&s.y===y)||next.joust?.insertionCells?.some(p=>p.x===s.x&&p.y===s.y)||((next.lastMove.tileId===DOUBLE_LAKE_A||next.lastMove.tileId===DOUBLE_LAKE_FLIP)&&(tileDefinition(next,next.board[coordKey(s.x,s.y)]?.tileId)?.aliasOf??next.board[coordKey(s.x,s.y)]?.tileId)===DOUBLE_LAKE_B))return true;
         if(!tileDefinition(next,next.lastMove.tileId)?.townHall)return false;
         const cell=next.board[coordKey(s.x,s.y)],def=tileDefinition(next,cell.tileId),part=(f.type==="city"?def.cities:def.roads).find(p=>p.id===s.segmentId);
         return part.edges.some(d=>{const p=getNeighbor(s.x,s.y,rotateDir(d,cell.rotation));return p.x===x&&p.y===y;});
-      })&&!f.playerIds.includes(actor));
+      }))&&!f.playerIds.includes(actor));
   }
+  if(next.ferries)delete next.ferries.beforeCompleteRoads;
   if(next.joust)delete next.joust.prizeFairyEligible;
   if(next.siege?.counterAttack)next=resolveCounterAttack(next);
   scoreCompleted(next);

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
-import {enumerateFerryProfiles,enumerateFerryTraderProfiles,enumerateFerryMiniProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {enumerateFerryProfiles,enumerateFerryTraderProfiles,enumerateFerryMiniProfiles,enumerateFerryDragonProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
-import {getOfficialFerryOptions,getOfficialFlightOptions,getOfficialMessageOptions,canRecallAbbot} from "../src/engine/game.js";
+import {getOfficialFerryOptions,getOfficialFlightOptions,getOfficialMessageOptions,getClassicFantasyOptions,canRecallAbbot} from "../src/engine/game.js";
 import {getValidPlacements} from "../src/engine/placements.js";
 import {getValidMeepleSpots} from "../src/engine/meeples.js";
 import {tileDefinitions} from "../src/engine/tile-registry.js";
 import {getValidSpecialSpots} from "../src/engine/traders.js";
 import {followersAt,specialsAt} from "../src/engine/pieces.js";
 import {seededRandom} from "../src/engine/deck.js";
+import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {sampleOfficialLand} from "../src/engine/official-observation.js";
-const profiles=process.env.FERRY_MINIS?enumerateFerryMiniProfiles():process.env.FERRY_TRADERS?enumerateFerryTraderProfiles():enumerateFerryProfiles();assert.equal(profiles.length,process.env.FERRY_MINIS?432:72);
-const selected=profiles.slice(+(process.env.FERRY_START??0),+(process.env.FERRY_START??0)+ +(process.env.FERRY_LIMIT??72));let games=0,steps=0,positions=0,repositions=0,declines=0,withoutFollower=0,specials=0,bonusTurns=0,pigChoices=0,flights=0,landings=0,allocations=0,messages=0;const keys=new Set();
+const profiles=process.env.FERRY_DRAGON?enumerateFerryDragonProfiles():process.env.FERRY_MINIS?enumerateFerryMiniProfiles():process.env.FERRY_TRADERS?enumerateFerryTraderProfiles():enumerateFerryProfiles();assert.equal(profiles.length,process.env.FERRY_DRAGON?576:process.env.FERRY_MINIS?432:72);
+const selected=profiles.slice(+(process.env.FERRY_START??0),+(process.env.FERRY_START??0)+ +(process.env.FERRY_LIMIT??72));let games=0,steps=0,positions=0,repositions=0,declines=0,withoutFollower=0,specials=0,bonusTurns=0,pigChoices=0,flights=0,landings=0,allocations=0,messages=0,dragonSteps=0,fairies=0,portals=0;const keys=new Set();
 for(const profile of selected){
  const k=await profileDigest(profile);assert.ok(!keys.has(k));keys.add(k);assert.equal(offlineProfile(profile).trainingEligible,false);
  const seed="ferries:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
@@ -44,6 +45,7 @@ for(const profile of selected){
    if(q.kind==="allocate")allocations++;else messages++;
    continue;
   }
+  if(s.fantasy?.pending||s.pendingFairy){const q=s.pendingFairy;let action;if(q){action={chooseFairy:rand()<.8?choose(q.options):null};if(action.chooseFairy)fairies++;}else{const d=dragonDecision(s);action=d.kind==="return-hoard"?{dragonHoard:choose(d.options)}:{dragonDirection:choose(d.options)};dragonSteps++;}session=submitOfficialMove(session,obs.decisionActorId,action);continue;}
   if(s.pendingPigChoices?.length){session=submitOfficialMove(session,obs.decisionActorId,{returnFarmer:rand()<.5});pigChoices++;continue;}
   const q=getOfficialFerryOptions(s);assert.deepEqual(obs.ferries.pending,q);
   if(q){
@@ -63,7 +65,11 @@ for(const profile of selected){
   }
   const placements=getValidPlacements(s);assert.ok(placements.length);
   const move={...choose(placements)};const spots=getValidMeepleSpots(s,move);
-  const f=getOfficialFlightOptions(s,move);const choices=getValidSpecialSpots(s,move);if(f.length&&rand()<.8){move.fly=choose(f);flights++;}
+  const fantasy=s.fantasy?getClassicFantasyOptions(s,move):{};
+  const f=getOfficialFlightOptions(s,move);const choices=getValidSpecialSpots(s,move);if(fantasy.portal?.length&&rand()<.60){move.portalMeeple=choose(fantasy.portal);portals++;}
+  else if(fantasy.princess?.length&&rand()<.5)move.princessRemoval=choose(fantasy.princess);
+  else if(fantasy.fairy?.length&&rand()<.2)move.fairyTarget=choose(fantasy.fairy);
+  else if(f.length&&rand()<.8){move.fly=choose(f);flights++;}
   else if(choices.length&&rand()<.7){move.special=choose(choices);specials++;}
   else if(spots.length&&rand()<.8)move.meeple=choose(spots);else if(canRecallAbbot(s,move)&&rand()<.5)move.recallAbbot=true;
   if(s.bonusTurn)bonusTurns++;
@@ -72,4 +78,4 @@ for(const profile of selected){
  assert.equal(session.state.phase,"finished");assert.equal(session.state.ferries.pending,null);
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,session.state);games++;
 }
-console.log(JSON.stringify({games,steps,positions,repositions,declines,withoutFollower,specials,bonusTurns,pigChoices,flights,landings,allocations,messages}));
+console.log(JSON.stringify({games,steps,positions,repositions,declines,withoutFollower,specials,bonusTurns,pigChoices,flights,landings,allocations,messages,dragonSteps,fairies,portals}));

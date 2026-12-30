@@ -239,3 +239,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages complex through Sheep/Circus: 71,424 unique candidate identities across 25 groups, including the three Building groups previously sampled; 44/44 new endpoint matches/exact replay, 19,562 decisions. Full bounded manual matrix provided. Classical Tower and paid Bazaar remain gated; no training or production.
 
 - Mini #3 Ferries + Flying/Messages (each alone or combined): 432/432 full seeded games and exact replay, 57,986 decisions; targeted flight→ferry relocation and ferry→score→message ordering in both editions. Cumulative branch includes previously verified Messages complex candidate matrix. No production or model training.
+
+- Mini #3 Ferries + Dragon/Fairy: 576/576 complete seeded games/exact replays, 123,839 decisions; target verifies remote closure after ferry relocation, correct fairy assignment and no duplicate scoring. Both editions, modern double River, prior early minis. No production or training.

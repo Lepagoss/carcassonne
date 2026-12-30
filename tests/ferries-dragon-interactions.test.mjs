@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {createOfficialBaseGame,applyMove,applyOfficialFerryDecision,getOfficialFerryOptions,applyModernFairyChoice} from "../src/engine/game.js";
+import {tileDefinitions} from "../src/engine/tile-registry.js";
+import {buildFeatures,segmentKey} from "../src/engine/dsu.js";
+const s=createOfficialBaseGame({edition:"modern-2025",expansions:["ferries","dragon-fairy"],experimentalFerries:true,seed:1,players:[{id:"a",name:"A"},{id:"b",name:"B"}]});
+s.board={"0,0":{tileId:"MFERH",x:0,y:0,rotation:0,meeple:null,ferryPair:["r1","r3"]},"0,1":{tileId:"A",x:0,y:1,rotation:2,meeple:{playerId:"a",type:"monastery",segmentId:"monastery"}},"-1,0":{tileId:"A",x:-1,y:0,rotation:3,meeple:null}};
+s.players[0].meeplesLeft--;s.ferries.supply=7;s.currentTileId="U";
+let n=applyMove(s,{tileId:"U",x:0,y:-1,rotation:0,meeple:null});
+assert.equal(getOfficialFerryOptions(n).kind,"reposition");
+const idx=buildFeatures(n.board,tileDefinitions(n));assert.ok(idx.features.get(idx.bySegment.get(segmentKey(0,0,"r3"))).openEdges>0);
+n=applyOfficialFerryDecision(n,"a",{moves:[{x:0,y:0,pair:["r3","r4"]}]});
+assert.ok(n.pendingFairy,"Remote road completion must offer fairy");
+assert.equal(n.players[0].score,0);
+const m=n.pendingFairy.options.find(v=>v.x===0&&v.y===1&&v.segmentId==="monastery");assert.ok(m);
+n=applyModernFairyChoice(n,"a",m);assert.equal(n.fantasy.fairy.playerId,"a");assert.equal(n.fantasy.fairy.segmentId,"monastery");
+assert.equal(n.ferries.beforeCompleteRoads,undefined);assert.equal(n.ferries.pending,null);
+console.log("Modern Ferry split closes remote road with no actor award, offers fairy once.");
