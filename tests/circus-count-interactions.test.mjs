@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame} from '../src/engine/index.js';
+import {countDistrictOptions,placeCountFigure,countReleaseOptions,releaseCountFigures,returnCountScored} from '../src/engine/count-rules.js';
+const fresh=()=>createOfficialBaseGame({edition:'classic-2.1',expansions:['under-big-top','count-king-robber'],classicSixMode:'count-city-only',classicStart:'count-city',experimentalClassicCountCity:true,experimentalCircus:true,seed:1});
+let s=fresh();
+assert.equal(countDistrictOptions(s,'p1').filter(o=>o.piece==='ringmaster').length,4);
+const ledger=[{playerId:'p1',points:0},{playerId:'p2',points:2,completedFeature:true}];
+s=placeCountFigure(s,'p1',{district:'blacksmith',piece:'ringmaster'},ledger);
+assert.equal(s.players[0].ringmasterLeft,0);assert.equal(s.players[0].score,0);
+const piece=countReleaseOptions(s,'road','p1')[0];assert.equal(piece.piece,'ringmaster');
+const released=releaseCountFigures(s,'p1','road',[piece.uid]);assert.equal(released.figures[0].piece,'ringmaster');
+s=returnCountScored(released.state,released.figures);assert.equal(s.players[0].ringmasterLeft,1);
+assert.throws(()=>placeCountFigure(fresh(),'p1',{district:'market',piece:'ringmaster'},[{playerId:'p1',points:5},{playerId:'p2',points:2,completedFeature:true}]));
+console.log('Classical ringmaster district custody, normal release and disqualifying own points verified.');

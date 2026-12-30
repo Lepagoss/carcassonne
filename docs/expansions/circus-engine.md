@@ -47,3 +47,9 @@ All 144 new candidate profiles across both editions, earlier River/Abbot/Inns/Tr
 ## Civic + Circus
 
 576 additional candidate identities. 16 representative complete seeded matches and exact replays pass locally (4,971 decisions), including classic Abbey/Barn and all six seats in modern full prior-module combinations. Classic Barn returns a ringmaster and awards the independent neighborhood bonus; modern Civic staged follower action exposes adjacent acrobat, pyramid and portal actions, exclusive with ordinary placement or specials. Town Hall conservatively forbids circus alternatives until publisher clarification. Targeted actual barn, staged acrobat and Town Hall fixtures pass; full CI matrix configured. Training and production still gated.
+
+## Classic Count, King/Robber, Cultists and River II + Circus
+
+6,336 distinct candidate identities verified by digest. Local representative complete matches/replays include Count City with and without flags, River II and civic combinations. The classic ringmaster uses ordinary Count districts, retains identity upon release, has no neighborhood bonus while resident in the city, and receives ordinary feature bonus when scored on land. Targeted district admission, supply custody and disqualifying own points fixture passes. Performance or other own points disqualify entry under the actual-score ledger; publisher ordering of cross-expansion points and shrine challenge remains provisional. Fixed the inherited legal-special query: a classic barn action can never also offer a pig/builder. Full CI matrix configured, training/production gated.
+
+Completed 26 representative full matches/replays (3,637 decisions, 21 Count entries, 15 releases, one market release); 6,336/6,336 distinct profile IDs. One sampled case found the classic Barn/pig query conflict; fixed and reran all four complex samples in that shard successfully.

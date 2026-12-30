@@ -56,7 +56,7 @@ export function countEntryAllowed(s,actorId,ledger){
 }
 export function countDistrictOptions(s,id){
  const p=player(s,id);if(!p||!s.count.cityEnabled)return [];
- return districts.flatMap(d=>[...(p.meeplesLeft>0?[{district:d}]:[]),...(p.bigLeft>0?[{district:d,piece:"big"}]:[]),...(p.abbotLeft>0&&d==="cathedral"?[{district:d,piece:"abbot"}]:[]),...(p.wagonLeft>0&&d!=="market"?[{district:d,piece:"wagon"}]:[]),...(p.mayorLeft>0&&d==="castle"?[{district:d,piece:"mayor"}]:[])]);
+ return districts.flatMap(d=>[...(p.meeplesLeft>0?[{district:d}]:[]),...(p.ringmasterLeft>0?[{district:d,piece:"ringmaster"}]:[]),...(p.bigLeft>0?[{district:d,piece:"big"}]:[]),...(p.abbotLeft>0&&d==="cathedral"?[{district:d,piece:"abbot"}]:[]),...(p.wagonLeft>0&&d!=="market"?[{district:d,piece:"wagon"}]:[]),...(p.mayorLeft>0&&d==="castle"?[{district:d,piece:"mayor"}]:[])]);
 }
 export function placeCountFigure(s,id,choice,ledger,{moveCountTo=null}={}){
  if(!countEntryAllowed(s,id,ledger)||!countDistrictOptions(s,id).some(o=>o.district===choice?.district&&o.piece===choice?.piece)||(moveCountTo!==null&&!districts.includes(moveCountTo)))fail("COUNT_INVALID_DISTRICT_ENTRY");
