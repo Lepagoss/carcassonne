@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame,applyMove,getValidPlacements,getOfficialSheepOptions} from '../src/engine/index.js';
+const c=(x,y,tileId,rotation=0)=>({x,y,tileId,rotation,meeple:null});
+let s=createOfficialBaseGame({edition:'modern-2025',expansions:['jousts-crests','sheep-shepherds'],experimentalJousts:true,experimentalSheep:true,seed:1});
+s.board['10,9']=c(10,9,'E',2);s.board['9,10']=c(9,10,'E',1);s.board['9,9']=c(9,9,'B');
+s.sheep.shepherds=[{id:'one',playerId:'p1',x:10,y:9,segmentId:'f1',tokens:[2],createdTurn:0}];s.players[0].shepherdLeft=0;s.sheep.bag.splice(s.sheep.bag.indexOf(2),1);
+s.joust.awarded=[{playerId:'p1',tileId:'MJCI',emblem:5}];s.joust.heldLand='B';s.joust.prizeActive={playerId:'p1',final:false};s.currentTileId='MJCI';
+const original=structuredClone(s.sheep),turn=s.turnNumber;let next=applyMove(s,{x:10,y:10,rotation:0,meeple:null});assert.deepEqual(next.sheep,original);assert.equal(getOfficialSheepOptions(next),null);assert.equal(next.currentTileId,'B');assert.equal(next.turnNumber,turn);
+next=applyMove(next,getValidPlacements(next)[0]);assert.ok(getOfficialSheepOptions(next));assert.ok(next.sheep.stage);
+console.log('Tournament prize never grows or herds sheep, and does not consume normal staged turn.');

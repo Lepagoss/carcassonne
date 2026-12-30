@@ -127,3 +127,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + classic #6 Count, Cultists, King/Robber, River II: 20 complete sampled seeded matches and exact replays in completed shards; 6,336 candidate profiles, targeted fork restoration/volcanic continuation, full CI matrix configured. Four provisional discarded River cards in completed shards. Count/own sheep points precedence remains provisional. Next modern Jousts.
+
+
+- #9 + modern #6 Jousts/Crests: 16 complete sampled seeded matches and exact replays in completed shards, 140 nominations, 68 prizes, 69 reveals, 4 River board insertions. Targeted prize does not grow/herd shepherds; 576 additional candidate profiles, full CI configured. No training or production. Next Siege.
