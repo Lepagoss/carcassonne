@@ -74,6 +74,25 @@ const base='http://127.0.0.1:18082';
     await player.locator('#elapsedClock').waitFor({timeout:12000});
     assert.equal(new URL(admin.url()).hash.split('.')[0],new URL(player.url()).hash.split('.')[0]);
     assert.notEqual(new URL(admin.url()).hash,new URL(player.url()).hash);
+    const second=await page({viewport:{width:1280,height:900}});
+    await signIn(second,'admin@example.invalid');
+    await second.locator('[data-tab="play"]').click();
+    await second.locator('#continueGame').waitFor();
+    await second.locator('#continueGame').click();
+    await second.locator('#elapsedClock').waitFor({timeout:10000});
+    assert.match(new URL(second.url()).hash,/^#account=[a-f0-9]{32}$/);
+    assert.equal(new URL(second.url()).hash.slice(9),new URL(admin.url()).hash.slice(1).split('.')[0]);
+    assert.equal(await second.locator('#connectionStatus').innerText(),await admin.locator('#connectionStatus').innerText());
+    await admin.locator('#btnCenter').click();
+    const slot=await admin.evaluate(()=>[...document.querySelectorAll('.ghost-slot')].findIndex(e=>{
+      const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      return r.width>0&&r.height>0&&x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&e.contains(document.elementFromPoint(x,y));
+    }));
+    assert.ok(slot>=0);await admin.locator('.ghost-slot').nth(slot).click();
+    await admin.locator('#btnConfirmMove').click();
+    await second.waitForFunction(()=>document.querySelector('#logCount')?.textContent.includes('Ходов: 1'),{},{timeout:12000});
+    await second.reload();
+    await second.waitForFunction(()=>document.querySelector('#logCount')?.textContent.includes('Ходов: 1'),{},{timeout:12000});
     assert.equal(errors.length,0,errors.join('; '));
     console.log('Product browser OK: mobile menu/settings/guest rejoin; verified-email login; profile; protected admin charts; public lobby and 2-player readiness');
   }finally{if(browser)await browser.close();if(child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}await fs.rm(dir,{recursive:true,force:true});}

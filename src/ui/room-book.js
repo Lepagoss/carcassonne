@@ -5,12 +5,12 @@ export function getPreferences(){
   try{
     const v=JSON.parse(localStorage.getItem(PREF)||'{}');
     return {name:typeof v.name==='string'?v.name.trim().slice(0,45)||defaults.name:defaults.name,
-      timerSeconds:[0,60,90,120,180].includes(v.timerSeconds)?v.timerSeconds:0,
+      timerSeconds:[0,30,60,90,120,180].includes(v.timerSeconds)?v.timerSeconds:0,
       showTileCounts:v.showTileCounts===true,reducedMotion:v.reducedMotion===true};
   }catch{return {...defaults};}
 }
 export function savePreferences(v){try{localStorage.setItem(PREF,JSON.stringify(v));return true;}catch{return false;}}
-function valid(r){return r&&typeof r.room==='string'&&/^[a-f0-9]{32}$/.test(r.room)&&typeof r.token==='string'&&/^[a-f0-9]{64}$/.test(r.token);}
+function valid(r){return r&&typeof r.room==='string'&&/^[a-f0-9]{32}$/.test(r.room)&&(r.accountSeat===true||(typeof r.token==='string'&&/^[a-f0-9]{64}$/.test(r.token)));}
 export function readRooms(){try{return JSON.parse(sessionStorage.getItem(BOOK)||'[]').filter(valid).slice(0,30);}catch{return [];}}
 export function saveRoom(room){
   if(!valid(room))return;
@@ -31,4 +31,4 @@ export function parseInvitation(value,origin){
     return {room,token,url:u.origin+'/online.html#'+room+'.'+token};
   }catch{return null;}
 }
-export function roomLink(r){return '/online.html#'+r.room+'.'+r.token;}
+export function roomLink(r){return r.accountSeat===true?'/online.html#account='+r.room:'/online.html#'+r.room+'.'+r.token;}

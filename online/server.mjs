@@ -7,6 +7,7 @@ import { createSession, submitCommand, getPublicState, getPlayerStats } from '..
 import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts, checkedRoomTitle } from './security.mjs';
 import { createAccounts } from './accounts.mjs';
 import {RoomWaiters,boardPatch} from './transport.mjs';
+import {waitingPlayers,gameOptions,setReady,latePenalty,adjustedResults,RoomChat} from './gameplay.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
@@ -18,7 +19,7 @@ const code = n => randomBytes(n).toString('hex');
 const hash = s => createHash('sha256').update(s).digest('hex');
 const palette = ['#2563eb','#dc2626','#16a34a','#d97706','#9333ea'];
 const rooms = new Map(), archives=new Map(), limit = new RateLimiter();
-const waiters=new RoomWaiters();
+const waiters=new RoomWaiters(),chat=new RoomChat();
 const sizes=new Map();
 const trustedProxy=process.env.TRUST_GAME_PROXY==='1';
 const createEnabled=process.env.ALLOW_ROOM_CREATION!=='false';
@@ -113,30 +114,39 @@ async function body(req) {
 }
 function clean() {
   const now=Date.now();
-  limit.clean(now);
+  limit.clean(now);chat.clean();
   // Expired games stop consuming memory. Files are retained for recovery, not erased.
   for(const [k,v] of rooms) if(now-v.updated>ttl){rooms.delete(k);waiters.notify(k);}
   for(const [k,v] of archives)if(now-v.updated>ttl)archives.delete(k);
 }
 setInterval(clean,60000).unref();
 function auth(req,r) {
-  const tok=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-  if(!tok) fail(401,'UNAUTHORIZED');
+  const user=accounts.user(req),owned=user&&Array.isArray(r.accountIds)?r.accountIds.indexOf(user.id):-1;
+  const header=req.headers.authorization;
+  if(header===undefined){
+    if(owned<0)fail(401,'UNAUTHORIZED');
+    if(req.method!=='GET')requireAuthOrigin(req);
+    return 'p'+(owned+1);
+  }
+  const tok=header?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  if(!tok)fail(401,'UNAUTHORIZED');
   const h=Buffer.from(hash(tok),'hex');
   const i=r.seats.findIndex(s=>typeof s==='string'&&timingSafeEqual(Buffer.from(s,'hex'),h));
-  if(i<0) fail(401,'UNAUTHORIZED');
-  if(r.accountIds?.[i]&&accounts.user(req)?.id!==r.accountIds[i])fail(401,'LOGIN_REQUIRED');
+  if(i<0)fail(401,'UNAUTHORIZED');
+  if(r.accountIds?.[i]&&user?.id!==r.accountIds[i])fail(401,'LOGIN_REQUIRED');
+  if(owned>=0&&owned!==i)fail(409,'ACCOUNT_SEAT_CONFLICT');
   return 'p'+(i+1);
 }
-function snapshot(r, actor, from=0, delta=false) {
-  const timerSeconds=[60,90,120,180].includes(r.timerSeconds)?r.timerSeconds:0;
-  const waitingForPlayers=r.seats.flatMap((h,i)=>h===null?['p'+(i+1)]:[]);
+function snapshot(r, actor, from=0, delta=false,chatCursor=null) {
+  const timerSeconds=[30,60,90,120,180].includes(r.timerSeconds)?r.timerSeconds:0;
+  const waitingForPlayers=waitingPlayers(r);
   const start=Math.min(Math.max(0,from),r.session.revision);
   const historyDelta=r.session.history.slice(start).map(({revision,playerId,move,events})=>({revision,playerId,move,
-    events:events.filter(e=>e.type!=='tile_returned_to_deck')}));
+    events:[...events.filter(e=>e.type!=='tile_returned_to_deck'),...(r.turnPenalties?.[revision]?[{type:'time_penalty',playerId,points:r.turnPenalties[revision]}]:[])]}));
   const patch=deltaEnabled&&delta?boardPatch(r.session,from):null;
   const publicState=getPublicState(r.session,{includeBoard:!patch});
-  return {...publicState,...(patch||{}),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
+  return {...publicState,...(patch||{}),...adjustedResults(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
+    ...(r.chatEnabled===true&&chatCursor!==null?{chat:chat.snapshot(r.id,chatCursor)}:{}),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
     waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,roomTitle:r.lobbyTitle||"Дружеская партия",publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
     startedAt:Number.isFinite(r.createdAt)?r.createdAt:null,
@@ -169,18 +179,31 @@ function claimRematch(oldRoom,actor,oldToken,ip,user) {
     requireRoomCapacity();
     const players=oldRoom.session.state.players.map(({id,name,color})=>({id,name,color}));
     next={id,parentRoom:oldRoom.id,seats:players.map(()=>null),session:createSession({players,seed:code(32)}),
-      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,lobbyTitle:oldRoom.lobbyTitle||"Реванш",createdAt:null,updated:Date.now()};
+      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,lobbyTitle:oldRoom.lobbyTitle||"Реванш",...gameOptions(oldRoom,oldRoom.timerSeconds||0,players.length),createdAt:null,updated:Date.now()};
     persistRoom(next);
   }
   if(next.parentRoom!==oldRoom.id||Date.now()-next.updated>=ttl)fail(410,'REMATCH_UNAVAILABLE');
+  if(oldUser&&user?.id===oldUser){
+    const ids=Array.isArray(next.accountIds)?[...next.accountIds]:Array(next.seats.length).fill(null);
+    const claims=Array.isArray(next.accountClaimRev)?[...next.accountClaimRev]:Array(next.seats.length).fill(null);
+    if((ids[index]&&ids[index]!==user.id)||ids.some((v,i)=>i!==index&&v===user.id))fail(409,'ACCOUNT_SEAT_CONFLICT');
+    if(next.seats[index]===null){
+      const seats=[...next.seats];seats[index]=hash(code(32));ids[index]=user.id;claims[index]=0;
+      const ready=seats.every(s=>s!==null)&&next.requireReady!==true,now=Date.now();
+      next={...next,seats,accountIds:ids,accountClaimRev:claims,lobbyRevision:(next.lobbyRevision||0)+1,...(ready?{createdAt:now,updated:now}:{})};
+      persistRoom(next);
+    }else if(ids[index]!==user.id)fail(409,'SEAT_ALREADY_CLAIMED');
+    return {room:id,accountSeat:true,snapshot:snapshot(next,actor)};
+  }
+  if(!oldToken)fail(401,'UNAUTHORIZED');
   // Derive a new token from the authenticated old token, not from its stored hash.
   // Retries recover exactly the same new credential without storing it in plaintext.
   const token=createHmac('sha256',Buffer.from(oldToken,'hex')).update('carcassonne-rematch-v1:'+id).digest('hex');
   const h=hash(token);
   if(next.seats[index]===null) {
     const seats=[...next.seats];seats[index]=h;
-    const ready=seats.every(s=>s!==null), now=Date.now();
-    const updated={...next,seats,...(ready?{createdAt:now,updated:now}:{})};
+    const ready=seats.every(s=>s!==null)&&next.requireReady!==true, now=Date.now();
+    const updated={...next,seats,lobbyRevision:(next.lobbyRevision||0)+1,...(ready?{createdAt:now,updated:now}:{})};
     persistRoom(updated);next=updated;
   } else if(next.seats[index]!==h)fail(409,'SEAT_ALREADY_CLAIMED');
   if(user&&next.session.state.phase==='playing')next=bindAccount(next,actor,user);
@@ -273,9 +296,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     }
     if(p==='/api/account/rejoin'&&req.method==='POST'){
       requireAuthOrigin(req);const user=requireAccount(req);limit.charge('rejoin:'+user.id,8);
-      const input=exactBody(await body(req),['room']);if(typeof input.room!=='string'||!/^[a-f0-9]{32}$/.test(input.room))fail(400,'INVALID_ROOM');
+      const input=exactBody(await body(req),['room','mode']);if(typeof input.room!=='string'||!/^[a-f0-9]{32}$/.test(input.room)||(input.mode!==undefined&&!['account','rotate'].includes(input.mode)))fail(400,'INVALID_ROOM');
       const r=getRoom(input.room);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
       const index=r.accountIds?.indexOf(user.id)??-1;if(index<0)fail(403,'NOT_YOUR_ROOM');
+      if(input.mode==='account')return json(res,200,{room:r.id,accountSeat:true,actor:'p'+(index+1)});
       const token=code(32),seats=[...r.seats];seats[index]=hash(token);
       const next={...r,seats};persistRoom(next);
       return json(res,200,{room:r.id,token});
@@ -283,19 +307,19 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     if(p==='/api/public/rooms'&&req.method==='GET'){
       requireAccount(req);const now=Date.now(),result=[];
       for(const r of rooms.values())if(r.publicLobby===true&&r.seats.includes(null)&&r.session.revision===0&&r.updated+30*60_000>now)
-        result.push({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true});
+        result.push({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true});
       return json(res,200,{rooms:result.slice(0,100)});
     }
     if(p==='/api/public/create'&&req.method==='POST'){
       requireAuthOrigin(req);const user=requireAccount(req);
       if(!createEnabled)fail(503,'CREATION_PAUSED');limit.charge('public-create:'+user.id,3);limit.charge('create-global',20);
-      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts']);
+      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts','requireReady','chatEnabled','timePenaltyEnabled']);
       if(![2,3,4,5].includes(input.capacity)||typeof input.title!=='string'||!input.title.trim()||input.title.length>45||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(input.title))fail(400,'INVALID_ROOM_OPTION');
       requireRoomCapacity();
       const players=checkedPlayers({players:Array.from({length:input.capacity},(_,i)=>({name:i===0?user.name:'Свободное место '+(i+1)}))},palette);
       const token=code(32),id=code(16),seats=players.map((_,i)=>i===0?hash(token):null),now=Date.now();
       const r={id,seats,publicLobby:true,lobbyTitle:input.title.trim(),session:createSession({players,seed:code(32)}),
-        timerSeconds:checkedTimer(input),showTileCounts:checkedTileCounts(input),createdAt:null,updated:now,
+        timerSeconds:checkedTimer(input),showTileCounts:checkedTileCounts(input),...gameOptions(input,checkedTimer(input),players.length),createdAt:null,updated:now,
         accountIds:players.map((_,i)=>i===0?user.id:null),accountClaimRev:players.map((_,i)=>i===0?0:null)};
       // Only public lobbies are discoverable; the private bearer never appears in the list.
       persistRoom(r);return json(res,201,{room:id,token,snapshot:snapshot(r,'p1')});
@@ -310,10 +334,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       seats[index]=hash(token);accountIds[index]=user.id;accountClaimRev[index]=0;
       const players=r.session.state.players.map(p=>({id:p.id,name:p.name,color:p.color}));
       players[index].name=user.name;
-      const ready=seats.every(s=>s!==null),now=Date.now();
+      const ready=seats.every(s=>s!==null)&&r.requireReady!==true,now=Date.now();
       // No moves have been accepted. Keep the existing shuffled deck and change only names until everyone is ready.
       const state={...r.session.state,players:r.session.state.players.map((p,i)=>({...p,name:players[i].name}))};
-      const next={...r,seats,accountIds,accountClaimRev,session:{...r.session,state},...(ready?{createdAt:now,updated:now}:{})};
+      const next={...r,seats,accountIds,accountClaimRev,lobbyRevision:(r.lobbyRevision||0)+1,session:{...r.session,state},...(ready?{createdAt:now,updated:now}:{})};
       persistRoom(next);
       return json(res,200,{room:next.id,token,snapshot:snapshot(next,'p'+(index+1))});
     }
@@ -337,14 +361,14 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       const timerSeconds=checkedTimer(input);
       const showTileCounts=checkedTileCounts(input),lobbyTitle=checkedRoomTitle(input);
       const tokens=players.map(()=>code(32));
-      const createdAt=Date.now();
-      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,lobbyTitle,createdAt,updated:createdAt};
+      const now=Date.now(),options=gameOptions(input,timerSeconds,players.length);
+      const r={id:code(16),seats:tokens.map(hash),session:createSession({players,seed:code(32)}),timerSeconds,showTileCounts,lobbyTitle,...options,createdAt:options.requireReady?null:now,updated:now};
       const user=accounts.user(req);
       if(user){r.accountIds=players.map((_,i)=>i===0?user.id:null);r.accountClaimRev=players.map((_,i)=>i===0?0:null);}
       persistRoom(r);
       return json(res,201,{room:r.id,tokens,snapshot:snapshot(r,'p1')});
     }
-    const match=p.match(/^\/api\/rooms\/([a-f0-9]{32})(\/move|\/rematch|\/claim)?$/);
+    const match=p.match(/^\/api\/rooms\/([a-f0-9]{32})(\/move|\/rematch|\/claim|\/ready|\/chat)?$/);
     if(match) {
       limit.charge('room-read:'+ip,420);
       let r=getRoom(match[1]);
@@ -356,7 +380,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         if(since!==null && (!/^\d{1,2}$/.test(since)||Number(since)>71))fail(400,'INVALID_REVISION');
         const wantsWait=url.searchParams.get('wait')==='1',wantsDelta=url.searchParams.get('delta')==='1';
         const from=since===null?0:Number(since);
-        const unchanged=since!==null&&from===r.session.revision&&!r.seats.includes(null);
+        const chatCursor=url.searchParams.get('chat');
+        if(chatCursor!==null&&chatCursor!=='0'&&!/^[a-f0-9]{16}\.\d{1,12}$/.test(chatCursor))fail(400,'INVALID_CHAT_CURSOR');
+        const chatUnchanged=room=>!room.chatEnabled||chatCursor===null||chat.cursor(room.id)===chatCursor;
+        const unchanged=since!==null&&from===r.session.revision&&!waitingPlayers(r).length&&chatUnchanged(r);
         const noChange=()=>{res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end();};
         if(unchanged){
           if(longPollEnabled&&wantsWait&&r.session.state.phase==='playing'&&waiters.add(r.id,actor,ip,res,()=>{
@@ -364,13 +391,33 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
               const latest=getRoom(r.id);
               if(!latest||Date.now()-latest.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
               const checkedActor=auth(req,latest);
-              if(latest.session.revision===from&&!latest.seats.includes(null))return noChange();
-              return json(res,200,snapshot(latest,checkedActor,from,wantsDelta));
+              if(latest.session.revision===from&&!waitingPlayers(latest).length&&chatUnchanged(latest))return noChange();
+              return json(res,200,snapshot(latest,checkedActor,from,wantsDelta,chatCursor));
             }catch(e){if(!res.headersSent)json(res,e.status||500,{error:e.status?e.message:'SERVER_ERROR'});else res.end();}
-          }))return;
+          },{perSeat:r.accountIds?.[Number(actor.slice(1))-1]?2:1}))return;
           return noChange();
         }
-        return json(res,200,snapshot(r,actor,from,since!==null&&wantsDelta));
+        return json(res,200,snapshot(r,actor,from,since!==null&&wantsDelta,chatCursor));
+      }
+      if(req.method==='POST'&&match[2]==='/ready'){
+        limit.charge('ready:'+r.id+':'+actor,10);
+        const input=exactBody(await body(req),['ready']);if(typeof input.ready!=='boolean')fail(400,'INVALID_COMMAND');
+        r=getRoom(match[1]);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
+        const checked=auth(req,r);if(r.publicLobby&&waitingPlayers(r).length&&Date.now()-r.updated>=30*60_000)fail(410,'LOBBY_EXPIRED');
+        const next=setReady(r,Number(checked.slice(1))-1,input.ready,Date.now());
+        if(next!==r)persistRoom(next);
+        return json(res,200,snapshot(next,checked));
+      }
+      if(req.method==='POST'&&match[2]==='/chat'){
+        limit.charge('chat-ip:'+ip,30);limit.charge('chat-seat:'+r.id+':'+actor,6,10000);
+        const input=exactBody(await body(req),['text','cursor']);
+        if(input.cursor!==undefined&&input.cursor!=='0'&&(typeof input.cursor!=='string'||!/^[a-f0-9]{16}\.\d{1,12}$/.test(input.cursor)))fail(400,'INVALID_CHAT_CURSOR');
+        r=getRoom(match[1]);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
+        const checked=auth(req,r);
+        if(!r.chatEnabled||r.session.state.phase==='finished')fail(409,'CHAT_DISABLED');
+        chat.send(r.id,r.session.state.players.find(p=>p.id===checked),input.text);
+        waiters.notify(r.id,{defer:true});
+        return json(res,200,{chat:chat.snapshot(r.id,input.cursor||'0')});
       }
       if(req.method==='POST'&&match[2]==='/claim'){
         requireAuthOrigin(req);const user=requireAccount(req);exactBody(await body(req),[]);
@@ -383,7 +430,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         r=getRoom(match[1]);
         if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         const checkedActor=auth(req,r);
-        return json(res,200,claimRematch(r,checkedActor,req.headers.authorization.slice(7),ip,accounts.user(req)));
+        return json(res,200,claimRematch(r,checkedActor,req.headers.authorization?.slice(7)||null,ip,accounts.user(req)));
       }
       if(req.method==='POST'&&match[2]==='/move') {
         limit.charge('move-ip:'+ip,120);
@@ -392,10 +439,12 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         r=getRoom(match[1]);
         if (!r) fail(404,'ROOM_NOT_FOUND');
         if(Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
-        if(r.seats.includes(null))fail(409,'WAITING_FOR_PLAYERS');
+        if(waitingPlayers(r).length)fail(409,'WAITING_FOR_PLAYERS');
+        const acceptedAt=Date.now();
         const next=submitCommand(r.session,auth(req,r),input);
         if(next!==r.session) {
-          const updated={...r,session:next,updated:Date.now()};
+          const penalty=latePenalty(r,acceptedAt);
+          const updated={...r,session:next,updated:acceptedAt,...(r.timePenaltyEnabled?{turnPenalties:[...(r.turnPenalties||[]),penalty]}:{})};
           persistRoom(updated);recordFinished(updated);
           return json(res,200,snapshot(updated,actor,input.revision));
         }

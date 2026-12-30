@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fail} from './security.mjs';
 import {createTelegramOIDC} from './telegram-oidc.mjs';
+import {adjustedResults} from './gameplay.mjs';
 import {INITIAL_RATING,levelFromXp} from './rating.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const random=n=>randomBytes(n).toString('hex');
@@ -191,6 +192,7 @@ export function createAccounts(dir,env=process.env){
   function recordFinished(room){
     if(room.session.state.phase!=='finished'||!Array.isArray(room.accountIds))return;
     const ids=room.accountIds;
+    const results=adjustedResults(room);
     const eligible=ids.length===room.session.state.players.length&&ids.every(Boolean)&&new Set(ids).size===ids.length&&Array.isArray(room.accountClaimRev)&&room.accountClaimRev.every(v=>v===0);
     transaction(()=>{
       for(let i=0;i<ids.length;i++){
@@ -199,7 +201,7 @@ export function createAccounts(dir,env=process.env){
         if(get('SELECT room FROM match_results WHERE room=? AND user_id=?',room.id,userId))continue;
         const day=Math.floor(room.updated/DAY)*DAY, earned=get('SELECT COALESCE(SUM(xp),0) AS total FROM match_results WHERE user_id=? AND finished>=? AND finished<?',userId,day,day+DAY).total;
         const xp=eligible?Math.max(0,Math.min(10,50-earned)):0;
-        exec('INSERT INTO match_results VALUES(?,?,?,?,?,?)',room.id,userId,p.score,room.session.state.winnerIds.includes(p.id)?1:0,room.updated,xp);
+        exec('INSERT INTO match_results VALUES(?,?,?,?,?,?)',room.id,userId,results.effectiveScores[p.id],results.winnerIds.includes(p.id)?1:0,room.updated,xp);
       }
     });
   }

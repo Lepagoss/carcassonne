@@ -1,24 +1,24 @@
 // Bounded, authenticated long-poll wakeups. No credentials in URL or shared payload.
 export class RoomWaiters {
   constructor({limit=128,perIp=12,timeoutMs=8000}={}){this.limit=limit;this.perIp=perIp;this.timeoutMs=timeoutMs;this.rooms=new Map();this.ips=new Map();this.total=0;}
-  add(room,actor,ip,res,onReady){
+  add(room,actor,ip,res,onReady,{perSeat=1}={}){
     let seats=this.rooms.get(room);
-    if(this.total>=this.limit||(this.ips.get(ip)||0)>=this.perIp||seats?.has(actor))return false;
+    if(this.total>=this.limit||(this.ips.get(ip)||0)>=this.perIp||(seats&&[...seats.values()].filter(row=>row.actor===actor).length>=perSeat))return false;
     if(!seats){seats=new Map();this.rooms.set(room,seats);}
-    this.total++;this.ips.set(ip,(this.ips.get(ip)||0)+1);
+    this.total++;this.ips.set(ip,(this.ips.get(ip)||0)+1);const waiterKey=Symbol(actor);
     let closed=false,timer;
     const cleanup=()=>{
       if(closed)return false;closed=true;clearTimeout(timer);res.off('close',cancel);
-      seats.delete(actor);if(!seats.size)this.rooms.delete(room);this.total--;const remaining=this.ips.get(ip)-1;if(remaining)this.ips.set(ip,remaining);else this.ips.delete(ip);return true;
+      seats.delete(waiterKey);if(!seats.size)this.rooms.delete(room);this.total--;const remaining=this.ips.get(ip)-1;if(remaining)this.ips.set(ip,remaining);else this.ips.delete(ip);return true;
     };
     const cancel=()=>cleanup();
     const wake=()=>{if(cleanup()&&!res.destroyed&&!res.writableEnded)onReady();};
-    seats.set(actor,wake);res.once('close',cancel);
+    seats.set(waiterKey,{actor,wake});res.once('close',cancel);
     timer=setTimeout(wake,this.timeoutMs);timer.unref?.();
     return true;
   }
   notify(room,{defer=false}={}){
-    const pending=[...(this.rooms.get(room)?.values()||[])];
+    const pending=[...(this.rooms.get(room)?.values()||[])].map(row=>row.wake);
     if(!pending.length)return;
     const run=()=>{for(const wake of pending)wake();};
     if(defer)setImmediate(run);else run();
