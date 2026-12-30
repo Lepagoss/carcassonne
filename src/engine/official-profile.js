@@ -2,17 +2,17 @@
 import { normalizeRuleset } from "./ruleset-config.js";
 import { tileDefinitions } from "./tile-registry.js";
 const modules=["river","abbot","inns-cathedrals","traders-builders"];
-export const OFFLINE_ENGINE_VERSION="official-offline-v2.4";
+export const OFFLINE_ENGINE_VERSION="official-offline-v2.5";
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?
   Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export function offlineProfile(selection){
  const profile=normalizeRuleset(selection);
- if(profile.expansions.some(x=>!modules.includes(x)&&!(x==="princess-dragon"&&profile.edition==="classic-2.1")&&!(x==="dragon-fairy"&&profile.edition==="modern-2025"))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river"))||!["standard","river-i"].includes(profile.start))
+ if(profile.expansions.some(x=>!modules.includes(x)&&!(x==="princess-dragon"&&profile.edition==="classic-2.1")&&!(x==="dragon-fairy"&&profile.edition==="modern-2025"))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||!["standard","river-i"].includes(profile.start))
    throw new RangeError("Ruleset not implemented in the offline engine");
  const tiles=[...tileDefinitions({version:2,ruleset:profile}).values()].sort((a,b)=>a.id.localeCompare(b.id,"en"));
  const tileManifest=canonical(tiles);
  return {profile,engine:OFFLINE_ENGINE_VERSION,tileManifest,trainingEligible:false,
-   reason:"Physical tile/interaction review and signed-off per-profile evidence are not complete"};
+   reason:profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")?"Provisional river-discard/end handling requires official interaction review":"Physical tile/interaction review and signed-off per-profile evidence are not complete"};
 }
 export async function profileDigest(selection){
  const spec=offlineProfile(selection);
@@ -30,4 +30,12 @@ export function enumerateOfflineProfiles(){
    out.push({edition,expansions,playerCount});
  }}
  return out;
+}
+
+// Separate provisional profiles: callers must consciously opt in. Never train.
+export function enumerateDoubleRiverCandidates(){
+ const result=[];for(let mask=0;mask<8;mask++){
+  const expansions=["river","dragon-fairy",...["abbot","inns-cathedrals","traders-builders"].filter((_,i)=>mask&(1<<i))];
+  for(let playerCount=2;playerCount<=(expansions.includes("inns-cathedrals")?6:5);playerCount++)result.push({edition:"modern-2025",expansions,playerCount,experimentalDoubleRiver:true});
+ }return result;
 }

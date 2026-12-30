@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +33,8 @@ jobs:
       - run: node tests/classic-dragon-game.test.mjs
       - run: node tests/modern-dragon-manifest.test.mjs
       - run: node tests/modern-dragon-game.test.mjs
+      - run: node tests/double-river.test.mjs
+      - run: node tests/modern-double-river-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -1,3 +1,5 @@
+import { DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP } from "../../data/tiles-dragon-river.js";
+import { putDoubleLake } from "./double-river.js";
 import { followersAt } from "./pieces.js";
 // @ts-check
 import { tileDefinitions, tileDefinition } from "./tile-registry.js";
@@ -9,9 +11,9 @@ import { validatePlacement } from "./placements.js";
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 function candidates(state, move) {
   const { x, y, rotation } = move;
-  const tile = tileDefinition(state,state.currentTileId);
+  const card=state.currentTileId, tile = tileDefinition(state,card===DOUBLE_LAKE_A&&move.flip?DOUBLE_LAKE_FLIP:card);
   if (!tile) throw new EngineError("INVALID_TILE");
-  const board = { ...state.board, [coordKey(x, y)]: { x, y, rotation, tileId: tile.id } };
+  const board = card===DOUBLE_LAKE_A?putDoubleLake(state,move):{ ...state.board, [coordKey(x, y)]: { x, y, rotation, tileId: tile.id } };
   const { bySegment } = buildFeatures(board,tileDefinitions(state));
   const taken = new Set();
   for (const cell of Object.values(state.board)) {

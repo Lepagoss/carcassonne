@@ -16,7 +16,7 @@ export function publicObservation(state){
  const hiddenRemovalCount=state.hiddenRemoved?.length??0;
  const knownLandDeckLength=state.deck.length;
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
-   river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length}:undefined,
+   river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length,...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
    decisionActorId:state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
  if(state.fantasy)view.fantasy=select(state.fantasy,fantasyKeys);
  return structuredClone(view);

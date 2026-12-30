@@ -1,6 +1,7 @@
 import { BASE_TILES } from "../../data/tiles-base.js";
 import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
 import { CLASSIC_TRADERS, MODERN_TRADERS } from "../../data/tiles-traders.js";
+import { MODERN_DRAGON_RIVER } from "../../data/tiles-dragon-river.js";
 import { MODERN_DRAGON_FAIRY } from "../../data/tiles-dragon-fairy.js";
 import { CLASSIC_PRINCESS_DRAGON } from "../../data/tiles-princess-dragon.js";
 import { CLASSIC_INNS, MODERN_INNS } from "../../data/tiles-inns.js";
@@ -18,7 +19,7 @@ export function tileDefinitions(state) {
   const key=edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon;
   if(!maps.has(key)){
     const land=abbot?BASE_WITH_GARDENS:BASE_TILES;
-    const riverTiles=river?(edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER):[];
+    const riverTiles=river?(edition==="classic-2.1"?CLASSIC_RIVER:dragon?[...MODERN_RIVER.slice(1),...MODERN_DRAGON_RIVER]:MODERN_RIVER):[];
     const innsTiles=inns?(edition==="classic-2.1"?CLASSIC_INNS:MODERN_INNS.filter(t=>river||t.expansion!=="river")):[];
     const tradersTiles=traders?(edition==="classic-2.1"?CLASSIC_TRADERS:MODERN_TRADERS.filter(t=>river||t.expansion!=="river")):[];
     maps.set(key,new Map([...land,...riverTiles,...innsTiles,...tradersTiles,...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[])].map(t=>[t.id,t])));

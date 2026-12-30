@@ -1,6 +1,6 @@
 # Expansion #3: experimental mechanics checkpoint
 
-Classic and modern without River are now playable in the experimental offline engine only. The 2025 double River profile is still not admitted. Neither edition is approved for deployment or training.
+Classic and modern without River are now playable in the experimental offline engine only. The 2025 double River profile is available only under explicit experimental opt-in and not admitted as a verified profile. Neither edition is approved for deployment or training.
 
 ## Implemented primitives
 - Classic Princess & Dragon: six alternating movement decisions, no repeated cells or entry onto fairy tile, early termination, volcano relocation, delayed dragon draws before arrival, fairy assignment/start and scoring bonuses, optional princess removal targeting the connected city segment, remote portal placement on unoccupied incomplete features away from the dragon.
@@ -9,8 +9,8 @@ Classic and modern without River are now playable in the experimental offline en
 - Isolated fixtures cover both rule families, removal, bonus accounting, portal and princess targeting, plus multi-follower scoring. Full regression: 216 Traders, 160 Abbot and 200 Inns completed games, including replay checks.
 
 ## Required before playable profiles
-1. Classic 30-card topology transcribed from the complete C2 physical inventory and checked against publisher symbol counts; independent geometry review still required. Modern: all 26 individual C31 normal tile pictures were located through the indexed community inventory and accessed for visual geometry review; abstract modern manifest and double source/lake rules still need implementation. Do not copy tile artwork.
-2. Classic authoritative draw/deferral, actor-by-actor movement before scoring, portal/princess/fairy choices, scoring, and replay are implemented in offline v2.3. Modern normal-land draw interrupts, hidden removals, fairy timing, hoard choice and portal including attached special pieces are integrated; double river still needs authoritative integration.
+1. Classic 30-card topology transcribed from the complete C2 physical inventory and checked against publisher symbol counts; independent geometry review still required. Modern: all 26 C31 normal tiles and both faces of the double lake have been visually inspected and transcribed as abstract topology. Double source/lake and field connectivity independently need review. Do not copy tile artwork.
+2. Classic authoritative draw/deferral, actor-by-actor movement before scoring, portal/princess/fairy choices, scoring, and replay are implemented in offline v2.3. Modern normal-land draw interrupts, hidden removals, fairy timing, hoard choice and portal including attached special pieces are integrated; double River has a separate provisional implementation; see [double-river-engine.md](double-river-engine.md).
 3. Audit interactions with River, Abbot, Inns, Traders, and all compatible combinations. Recheck rules for big meeples, builders/pigs, fairy assignment, final score, losing ownership and all deferred card cases.
 4. Redact hidden draws in previews; validate UI and complete games across every profile and seat count. Keep training off until acceptance.
 
@@ -18,7 +18,10 @@ Classic and modern without River are now playable in the experimental offline en
 144 complete seeded classic Dragon games across all 72 Dragon-enabled profiles; 72 full replays, 8,035 dragon steps, 442 remote placements, 133 princess removals, 4,154 fairy assignments, 864 volcano placements. Regression checks cover card and follower conservation, previews, legal actors, and deck-order invariance. 216 distinct offline profiles total; all train-disabled.
 
 ## Modern without River integration results
-108 complete seeded games on all 36 non-River profiles, 36 full replays, 2,133 orientation decisions, 77 dragon returns, 1,238 fairy assignments, 350 remote placements, 29 portal-attached specials, 646 hoards, 124 pig decisions. 1,178 paired real-profile positions with different hidden removals produced identical observations, previews and sampled worlds. 252 total offline profiles, all training-disabled. A literal draw triggers dragon movement before checking a blocked tile; the unplaceable-symbol edge case awaits independent official ruling.
+108 complete seeded games on all 36 non-River profiles, 36 full replays, 2,133 orientation decisions, 77 dragon returns, 1,238 fairy assignments, 350 remote placements, 29 portal-attached specials, 646 hoards, 124 pig decisions. 1,178 paired real-profile positions with different hidden removals produced identical observations, previews and sampled worlds. 252 ordinary offline profiles plus 36 explicitly provisional double River profiles; all training-disabled. A literal draw triggers dragon movement before checking a blocked tile; the unplaceable-symbol edge case awaits independent official ruling.
+
+## Modern double River provisional results
+72 complete games over 36 opt-in Dragon+River profiles, 36 full replays, 864 paired hidden-information checks. 560 river-only start trials with both lake faces: 558 ordinary closed results; in two trials the final double lake could not be legally placed. General unplaceable-card fallback is implemented only in this experimental opt-in and records open river ends. No claim of official acceptance.
 
 ## Hidden information acceptance (2025)
 The five face-down land cards removed during setup are private (see [publisher's 2025 rules, p. 1](https://cundco.de/media/4c/6e/bc/1759058778/CC_ERW_3_2025_rules_EN.pdf?ts=1773929081#page=1)). This is an integration risk, not an observed production leak: Dragon is not yet a playable profile.

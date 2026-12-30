@@ -1,3 +1,4 @@
+import { doubleRiverStep } from "./double-river.js";
 import { MODERN_TRADERS } from "../../data/tiles-traders.js";
 import { MODERN_INNS } from "../../data/tiles-inns.js";
 import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
@@ -13,7 +14,9 @@ export function createRiver(edition,{seed,inns=false,traders=false}={}){
  if(edition==="modern-2025"&&traders)middle.push(...MODERN_TRADERS.filter(t=>t.expansion==="river").map(t=>t.id));
  return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }
-export function riverStep(state,tileId,{x,y,rotation}){
+export function riverStep(state,tileId,move){
+ if(state.river?.double)return doubleRiverStep(state,tileId,move);
+ const {x,y,rotation}=move;
  const river=state.river;
  if(!river?.tip)return null;
  const {tip,lastBend}=river;

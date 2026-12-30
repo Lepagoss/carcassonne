@@ -1,4 +1,7 @@
 // @ts-check
+import {DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP,DOUBLE_LAKE_B,lakeFootprint} from "../../data/tiles-dragon-river.js";
+import {footprintCells} from "./multi-tile-placement.js";
+import {createDoubleRiver,putDoubleLake} from "./double-river.js";
 import { BASE_TILES } from "../../data/tiles-base.js";
 import { createDeck, createLandDeck, drawPlayableTile, drawOfficialPlayableTile } from "./deck.js";
 import { EngineError } from "./errors.js";
@@ -40,10 +43,26 @@ function createPlayers(inputs,allowSix=false) {
 function drawNext(draft) {
   if(draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));
   if (draft.river?.tip) {
-    const next = draft.river.deck.pop();
-    if (!next || !getValidPlacements(draft,next).length) throw new EngineError("RIVER_BLOCKED");
-    draft.currentTileId=next;
-    return;
+    if(draft.river.double){
+      // Provisional interpretation for experimental-only tests: the base
+      // unplaceable-card discard rule applies to river draws too. Mandatory
+      // lake discards / open ends are explicitly recorded for independent review.
+      while(draft.river.deck.length){
+        const id=draft.river.deck.pop();
+        if(getValidPlacements(draft,id).length){draft.currentTileId=id;return;}
+        draft.discardedTiles.push(id);
+        if(id===DOUBLE_LAKE_A)draft.discardedTiles.push(DOUBLE_LAKE_B);
+        if(id==="MR12")draft.river.normalLakeDiscarded=true;
+        draft.lastEvents.push({type:"tile_discarded",tileId:id,river:true,...(id===DOUBLE_LAKE_A?{double:true}:{})});
+      }
+      draft.river.openEndsAtExhaustion=structuredClone(draft.river.tips);
+      draft.river.tip=null;draft.river.tips=[];
+    }else{
+      const next = draft.river.deck.pop();
+      if (!next || !getValidPlacements(draft,next).length) throw new EngineError("RIVER_BLOCKED");
+      draft.currentTileId=next;
+      return;
+    }
   }
   if(draft.fantasy&&!isClassic(draft))return drawModernLand(draft);
   const { deck, currentTileId, events } = draft.fantasy ? drawClassicLand(draft) : draft.version === 2 ? drawOfficialPlayableTile(draft) : drawPlayableTile(draft);
@@ -106,13 +125,13 @@ export function createGame(options = {}) {
 }
 
 /**
- * Experimental official engine, offline (base, both River I drafts, Abbot, Inns/Cathedrals and Traders/Builders). Reject unsupported rules
+ * Experimental official engine, offline (through Dragon/Fairy; double River opt-in only). Reject unsupported rules
  * rather than silently pretending to implement an expansion.
- * @param {{edition:string, players?:PlayerInput[], expansions?:string[], seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
+ * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if (ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(id))||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river"))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if((ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options}, ruleset);
 }
 
@@ -144,8 +163,12 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     if(ruleset.expansions.includes("inns-cathedrals"))for(const p of state.players)p.bigLeft=1;
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
     if (ruleset.start==="river-i") {
-      state.river=createRiver(ruleset.edition,{...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders")});
-      state.board["0,0"].tileId=ruleset.edition==="classic-2.1"?"CR1":"MR1";
+      const riverOptions={...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders")};
+      if(ruleset.expansions.includes("dragon-fairy"))Object.assign(state,createDoubleRiver(state,riverOptions));
+      else{
+       state.river=createRiver(ruleset.edition,riverOptions);
+       state.board["0,0"].tileId=ruleset.edition==="classic-2.1"?"CR1":"MR1";
+      }
     }
   }
   drawNext(state);
@@ -163,8 +186,9 @@ export function canRecallAbbot(state,move){
   if(!cell)return false;
   if(state.ruleset.edition==="classic-2.1")return true;
   let points=0;
+  const cells=state.currentTileId===DOUBLE_LAKE_A?footprintCells(lakeFootprint(move.flip),move):[move];
   for(let i=cell.x-1;i<=cell.x+1;i++)for(let j=cell.y-1;j<=cell.y+1;j++)
-    if(state.board[coordKey(i,j)]||(move.x===i&&move.y===j))points++;
+    if(state.board[coordKey(i,j)]||cells.some(p=>p.x===i&&p.y===j))points++;
   return points<9;
 }
 
@@ -194,10 +218,21 @@ function resolveMove(state, move, advance) {
   const player = next.players[next.currentPlayerIndex];
   const playerId = player.id;
   const { x, y, rotation } = move;
-  const placement = { tileId, x, y, rotation };
-  next.board[coordKey(x, y)] = { ...placement, meeple: meeple && { ...meeple, playerId } };
-  next.lastMove = { ...placement, playerId, meeple };
-  next.lastEvents = [{ type: "tile_placed", playerId, ...placement }];
+  const double=tileId===DOUBLE_LAKE_A;
+  const placement = { tileId:double&&move.flip?DOUBLE_LAKE_FLIP:tileId, x, y, rotation };
+  if(double){
+    // Use the pre-placement river state for footprint validation; its tips were
+    // already updated on the copy, but the original state still has the last tip.
+    next.board=putDoubleLake({...state,board:next.board},move);
+    next.board[coordKey(x,y)].meeple=meeple&&{...meeple,playerId};
+  }else next.board[coordKey(x, y)] = { ...placement, meeple: meeple && { ...meeple, playerId } };
+  next.lastMove = { ...placement, playerId, meeple,...(double?{flip:move.flip}:{}) };
+  next.lastEvents = [{ type:"tile_placed",playerId,...placement,...(double?{cardKey:"double-lake",flip:move.flip}:{}) }];
+  if(double){
+    const lake=Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B);
+    next.lastMove.footprint=[{x,y,tileId:placement.tileId,rotation},{x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation}];
+    next.lastEvents.push({type:"tile_placed",playerId,x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation,cardKey:"double-lake"});
+  }
   const triggered=detectBuilderTrigger(state,next,next.board[coordKey(x,y)]);
   if(move.takeExtraTurn!==undefined&&(typeof move.takeExtraTurn!=="boolean"||!hasTraders(state)||!isClassic(state)||(!triggered&&!move.takeExtraTurn)))throw new EngineError("INVALID_BONUS_CHOICE");
   if(move.takeExtraTurn!==undefined)next.lastMove.takeExtraTurn=move.takeExtraTurn;
@@ -250,9 +285,10 @@ function resolveMove(state, move, advance) {
         next.deck=result.deck;next.deferredDragonTiles=result.deferred;
       }
     }
-    if(tile.symbol==="hoard"){
+    if(tile.symbol==="hoard"||double){
+      const hoard=double?Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B):{x,y};
       next.fantasy.resume="finish-placement";
-      next=placeVolcanoOrHoard(next,{x,y});next.currentTileId=null;
+      next=placeVolcanoOrHoard(next,hoard);next.currentTileId=null;
       if(next.fantasy.pending)return next;
     }
     if(tile.symbol==="dragon"&&isClassic(next)){
@@ -270,7 +306,7 @@ function finishPlacement(next,advance){
     // normal scoring removes their followers. Other players may score points.
     const actor=next.players[next.currentPlayerIndex].id;
     next.fantasy.fairyEligible=[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="road"||f.type==="city")&&
-      f.segments.some(s=>s.x===x&&s.y===y)&&!f.playerIds.includes(actor));
+      f.segments.some(s=>(s.x===x&&s.y===y)||((next.lastMove.tileId===DOUBLE_LAKE_A||next.lastMove.tileId===DOUBLE_LAKE_FLIP)&&next.board[coordKey(s.x,s.y)]?.tileId===DOUBLE_LAKE_B))&&!f.playerIds.includes(actor));
   }
   scoreCompleted(next);
   cleanupSpecials(next);
@@ -309,7 +345,8 @@ export function getClassicFantasyOptions(state,move){
   if(!state.fantasy||state.fantasy.pending) return {};
   validateMove(state,{...move,meeple:null});
   const tile=tileDefinition(state,state.currentTileId),next=structuredClone(state);
-  next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
+  if(tile.id===DOUBLE_LAKE_A)next.board=putDoubleLake({...state,board:next.board},move);
+  else next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
   const fairy=!isClassic(state)?[]:Object.values(state.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===state.players[state.currentPlayerIndex].id).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
   return {fairy,princess:tile.symbol==="princess"?princessTargets(next,move,tile.princessSegmentId):[],portal:tile.symbol==="portal"?remotePortalOptions(next).filter(o=>o.x!==move.x||o.y!==move.y):[]};
 }

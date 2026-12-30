@@ -1,6 +1,8 @@
 // @ts-check
 
 import { tileDefinitions } from "./tile-registry.js";
+import { DOUBLE_LAKE_A } from "../../data/tiles-dragon-river.js";
+import { getDoubleLakePlacements } from "./double-river.js";
 import { riverStep } from "./river.js";
 import { EngineError, ERROR_CODES } from "./errors.js";
 import { coordKey, getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
@@ -10,7 +12,7 @@ const rotations = /** @type {const} */ ([0, 1, 2, 3]);
 const edgeCache = new WeakMap();
 
 /** @typedef {typeof directions[number]} Direction */
-/** @typedef {{x: number, y: number, rotation: 0|1|2|3}} Placement */
+/** @typedef {{x: number, y: number, rotation: 0|1|2|3,flip?:boolean}} Placement */
 /** @typedef {Record<string, Placement & {tileId: string}>} Board */
 /** @typedef {{board: Board, phase: "playing"|"finished", currentTileId: string|null}} State */
 
@@ -37,6 +39,7 @@ function constraints(board, x, y, definitions) {
 /** @param {State} state @param {string|null} [tileId] @returns {Placement[]} */
 export function getValidPlacements(state, tileId = state.currentTileId) {
   if (state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.phase === "finished" || tileId === null) return [];
+  if(tileId===DOUBLE_LAKE_A&&state.river?.double)return getDoubleLakePlacements(state);
   const definitions = tileDefinitions(state);
   const edges = edgesFor(tileId, definitions);
   const cells = new Map();
@@ -68,6 +71,11 @@ export function validatePlacement(state, placement) {
   if (placement == null) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   const { x, y, rotation, tileId = state.currentTileId } = placement;
   if (tileId !== state.currentTileId) throw new EngineError(ERROR_CODES.INVALID_TILE);
+  if(tileId===DOUBLE_LAKE_A&&state.river?.double){
+    if(!getDoubleLakePlacements(state).some(m=>m.x===x&&m.y===y&&m.rotation===rotation&&m.flip===placement.flip))throw new EngineError(ERROR_CODES.EDGE_MISMATCH);
+    return;
+  }
+  if(placement.flip!==undefined)throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   const definitions = tileDefinitions(state);
   const edges = edgesFor(tileId, definitions);
   if (!rotations.includes(rotation)) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
