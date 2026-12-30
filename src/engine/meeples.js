@@ -1,3 +1,4 @@
+import {validateModernBuildingChoice} from "./building-stage.js";
 import {prepareBridgeMove} from "./bridge-overlay.js";
 import { DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP } from "../../data/tiles-dragon-river.js";
 import { putDoubleLake } from "./double-river.js";
@@ -49,14 +50,17 @@ function candidates(state, move) {
 export function getValidMeepleSpots(state, move) {
   if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getValidMeepleSpots(prepared.state,prepared.move);}
   validatePlacement(state, move);
+  const action=validateModernBuildingChoice(state,move);
+  if(action?.maiden!=null)return [];
   const p=state.players[state.currentPlayerIndex];
-  return candidates(state, move).free.filter(s=>p[followerSupplyKey(s.piece)]>0);
+  return candidates(state, move).free.filter(s=>p[followerSupplyKey(s.piece)]>0&&!(s.type==="city"&&s.segmentId===action?.blockedSegment));
 }
 
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 export function validateMove(state, move) {
   if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return validateMove(prepared.state,prepared.move);}
   validatePlacement(state, move);
+  validateModernBuildingChoice(state,move);
   const choice = move.meeple;
   if (choice == null) return null;
   if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))throw new EngineError("FORBIDDEN_VOLCANO");
@@ -74,9 +78,11 @@ export function getMeepleRestrictions(state, move) {
   if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getMeepleRestrictions(prepared.state,prepared.move);}
   validatePlacement(state, move);
   const { spots, free } = candidates(state, move);
+  const action=validateModernBuildingChoice(state,move);
   const p=state.players[state.currentPlayerIndex];
+  const excluded=spot=>action?.maiden!=null||spot.type==="city"&&spot.segmentId===action?.blockedSegment;
   const empty = spot=>!(p[followerSupplyKey(spot.piece)]>0);
-  return spots.filter(spot => empty(spot) || !free.includes(spot)).map(spot => ({
-    ...spot, code: (tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
+  return spots.filter(spot => excluded(spot)||empty(spot) || !free.includes(spot)).map(spot => ({
+    ...spot, code: excluded(spot)?"BUILDING_ALREADY_CHOSEN":(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
   }));
 }

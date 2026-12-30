@@ -1,3 +1,4 @@
+import {CLASSIC_BUILDINGS,MODERN_BUILDINGS} from "../../data/tiles-buildings.js";
 import {bridgeVariantsFor} from "./bridge-overlay.js";
 import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
 import {SIEGE_FORTRESS_DEFINITIONS} from "../../data/siege-setup-graph.js";
@@ -32,9 +33,10 @@ export function tileDefinitions(state) {
   const riverII=isOfficial&&["river-ii","river-i-ii"].includes(state.ruleset.start);
   const countCity=isOfficial&&state.ruleset.start==="count-city";
   const jousts=modules.includes("jousts-crests"),siege=modules.includes("sieges-defenders");
-  const edition=siege||jousts||countCity||river||inns||traders||dragon||tower||civic||king||cultists||riverII?state.ruleset.edition:"base";
-  const bridges=!!state?.buildings;
-  const key=bridges+":"+edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic+":"+king+":"+cultists+":"+riverII+":"+countCity+":"+jousts+":"+siege;
+  const fullBuildings=modules.includes("castles-bridges")||modules.includes("bridges-castles-bazaars");
+  const edition=fullBuildings||siege||jousts||countCity||river||inns||traders||dragon||tower||civic||king||cultists||riverII?state.ruleset.edition:"base";
+  const bridges=!!state?.buildings||fullBuildings;
+  const key=fullBuildings+":"+bridges+":"+edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic+":"+king+":"+cultists+":"+riverII+":"+countCity+":"+jousts+":"+siege;
   if(!maps.has(key)){
     const baseLand=abbot?BASE_WITH_GARDENS:BASE_TILES;
     const land=baseLand;
@@ -42,7 +44,7 @@ export function tileDefinitions(state) {
     const riverTiles=riverII?[...rII,...(river?CLASSIC_RIVER.slice(1,-1):[])]:river?(edition==="classic-2.1"?CLASSIC_RIVER:dragon?[...MODERN_RIVER.slice(1),...MODERN_DRAGON_RIVER]:MODERN_RIVER):siege?[MODERN_RIVER[0],MODERN_RIVER.at(-1)]:[];
     const innsTiles=inns?(edition==="classic-2.1"?CLASSIC_INNS:MODERN_INNS.filter(t=>river||t.expansion!=="river")):[];
     const tradersTiles=traders?(edition==="classic-2.1"?CLASSIC_TRADERS:MODERN_TRADERS.filter(t=>river||t.expansion!=="river")):[];
-    const cards=[...land,...(siege?[...MODERN_SIEGE_TILES.filter(t=>river||t.deckGroup!=="river"),...SIEGE_FORTRESS_DEFINITIONS]:[]),...(jousts?[...MODERN_JOUSTS_LAND.filter(t=>river||t.deckGroup!=="river"),...MODERN_JOUSTS_PRIZES,...JOUST_SETUP_DEFINITIONS.filter(t=>t.id.startsWith(river?"MJTR":"MJTP"))]:[]),...(countCity?CLASSIC_COUNT_DEFINITIONS:[]),...(king?CLASSIC_KING_ROBBER:[]),...(cultists?CLASSIC_CULTISTS:[]),...riverTiles,...innsTiles,...tradersTiles,...(tower?(edition==="classic-2.1"?CLASSIC_TOWER:MODERN_TOWERS_THIEVES.filter(t=>river||t.expansion!=="river")):[]),...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[]),...(civic?(edition==="classic-2.1"?[...CLASSIC_CIVIC,ABBEY_TILE]:[...MODERN_CIVIC.filter(t=>river||t.expansion!=="river"),TOWN_HALL_TILE]):[])].map(t=>civic&&edition==="modern-2025"?withMessengerEnds(t):t);
+    const cards=[...land,...(fullBuildings?(edition==="classic-2.1"?CLASSIC_BUILDINGS:MODERN_BUILDINGS.filter(t=>river||t.deckGroup!=="river")):[]),...(siege?[...MODERN_SIEGE_TILES.filter(t=>river||t.deckGroup!=="river"),...SIEGE_FORTRESS_DEFINITIONS]:[]),...(jousts?[...MODERN_JOUSTS_LAND.filter(t=>river||t.deckGroup!=="river"),...MODERN_JOUSTS_PRIZES,...JOUST_SETUP_DEFINITIONS.filter(t=>t.id.startsWith(river?"MJTR":"MJTP"))]:[]),...(countCity?CLASSIC_COUNT_DEFINITIONS:[]),...(king?CLASSIC_KING_ROBBER:[]),...(cultists?CLASSIC_CULTISTS:[]),...riverTiles,...innsTiles,...tradersTiles,...(tower?(edition==="classic-2.1"?CLASSIC_TOWER:MODERN_TOWERS_THIEVES.filter(t=>river||t.expansion!=="river")):[]),...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[]),...(civic?(edition==="classic-2.1"?[...CLASSIC_CIVIC,ABBEY_TILE]:[...MODERN_CIVIC.filter(t=>river||t.expansion!=="river"),TOWN_HALL_TILE]):[])].map(t=>civic&&edition==="modern-2025"?withMessengerEnds(t):t);
     maps.set(key,new Map([...cards,...(bridges?bridgeVariantsFor(cards):[])].map(t=>[t.id,t])));
   }
   return maps.get(key);

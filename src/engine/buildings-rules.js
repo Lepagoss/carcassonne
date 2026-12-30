@@ -50,7 +50,7 @@ export function buildCastle(s,placed,chosen,defs=tileDefinitions(s),{actorId=act
 export function placeMaiden(s,id,castleId){
  const mark=s.buildings?.castles.find(c=>c.id===castleId);
  if(classic(s)||id!==actor(s)||!mark||mark.figure||mark.createdTurn!==s.turnNumber||!player(s,id).meeplesLeft)fail();
- const next=structuredClone(s);player(next,id).meeplesLeft--;next.buildings.castles.find(c=>c.id===castleId).figure={playerId:id,type:'city',segmentId:'maiden'};return next;
+ const next=structuredClone(s);player(next,id).meeplesLeft--;next.buildings.castles.find(c=>c.id===castleId).figure={playerId:id,type:'city',segmentId:'maiden'};next.lastEvents.push({type:'maiden_placed',playerId:id,castleId});return next;
 }
 export function redeemMaiden(s,id,castleId,{placedFollower=false,recalledAbbot=false}={}){
  const mark=s.buildings?.castles.find(c=>c.id===castleId);
@@ -99,7 +99,7 @@ export function buildModernBarn(s,placed,vertex,target,defs=tileDefinitions(s)){
  // Publisher FAQ p4: moving a farmer onto barn immediately returns its pig.
  for(const special of specialsAt(cell).filter(a=>a.type==="pig"&&a.playerId===m.playerId&&a.segmentId===m.segmentId&&(!a.followerUid||a.followerUid===m.uid))){removeSpecialPiece(cell,special);player(next,m.playerId).pigLeft=1;}
  if(next.joust){for(const nom of next.joust.nominations.filter(n=>n.x===cell.x&&n.y===cell.y&&matchesFollowerReference(m,n))){next.joust.emblemsByPlayer[nom.playerId].push(nom.emblem);next.joust.emblemsByPlayer[nom.playerId].sort((a,b)=>a-b);next.joust.nominations=next.joust.nominations.filter(n=>n!==nom);}}
- next.buildings.barns.push({id,x:choice.x,y:choice.y,anchor:choice.anchor,farmer:pick,playerId:actor(next),scored:false,createdTurn:next.turnNumber});return next;
+ next.buildings.barns.push({id,x:choice.x,y:choice.y,anchor:choice.anchor,farmer:pick,playerId:actor(next),scored:false,createdTurn:next.turnNumber});next.lastEvents.push({type:'modern_barn_built',barnId:id,playerId:actor(next),x:choice.x,y:choice.y});return next;
 }
 export function scoreModernBarn(s,id){
  const barn=s.buildings?.barns.find(b=>b.id===id);if(!barn||barn.scored||barn.createdTurn!==s.turnNumber||classic(s))fail();

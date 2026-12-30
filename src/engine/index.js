@@ -20,3 +20,5 @@ export {getOfficialJoustNominationOptions,applyOfficialJoustReveal} from "./game
 export {getOfficialJoustRiverOptions,applyOfficialJoustRiverInsertion} from "./game.js";
 
 export {getOfficialSiegeDefenseOptions,applyOfficialSiegeDecision} from "./game.js";
+
+export {getOfficialBuildingOptions} from './building-stage.js';
