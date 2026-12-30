@@ -1,3 +1,4 @@
+import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
 import {MODERN_JOUSTS_LAND} from "../../data/tiles-jousts.js";
 import {classicRiverIIStep} from "./classic-river-ii.js";
 import {tileDefinitions} from "./tile-registry.js";
@@ -11,7 +12,7 @@ import { getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
 import { tileDefinition } from "./tile-registry.js";
 import { shuffle, seededRandom } from "./deck.js";
 const dirs=["N","E","S","W"];
-export function createRiver(edition,{seed,inns=false,traders=false,tower=false,civic=false,jousts=false}={}){
+export function createRiver(edition,{seed,inns=false,traders=false,tower=false,civic=false,jousts=false,siege=false}={}){
  const tiles=edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER;
  const random=seed===undefined?Math.random:seededRandom("river:"+seed);
  const middle=tiles.slice(1,-1).map(t=>t.id);
@@ -20,6 +21,7 @@ export function createRiver(edition,{seed,inns=false,traders=false,tower=false,c
  if(edition==="modern-2025"&&tower)middle.push(...MODERN_TOWERS_THIEVES.filter(t=>t.expansion==="river").map(t=>t.id));
  if(edition==="modern-2025"&&jousts)middle.push(...MODERN_JOUSTS_LAND.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(edition==="modern-2025"&&civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
+ if(edition==="modern-2025"&&siege)middle.push(...MODERN_SIEGE_TILES.filter(t=>t.deckGroup==="river").map(t=>t.id));
  return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }
 export function riverStep(state,tileId,move){
@@ -45,8 +47,9 @@ export function riverStep(state,tileId,move){
  if(delta===2)return null;
  const bend=delta===0?null:delta===1?"right":"left";
  // 3.1 p.9 forbids adjacent same-direction bends and any bend back against source flow.
+ if(river.siegeFirst&&bend&&direction!=="E")return null;
  if(bend && (bend===lastBend || (modern && direction==="N")))return null;
  const future=getNeighbor(x,y,direction);
  if(state.board[future.x+","+future.y])return null;
- return {tip:{x,y,direction},lastBend:modern?bend:bend??lastBend};
+ return {tip:{x,y,direction},lastBend:modern?bend:bend??lastBend,...(river.siegeFirst?{siegeFirst:false}:{})};
 }

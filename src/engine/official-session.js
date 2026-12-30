@@ -1,15 +1,17 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision,applyOfficialJoustReveal,applyOfficialJoustRiverInsertion } from "./game.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision,applyOfficialJoustReveal,applyOfficialJoustRiverInsertion,applyOfficialSiegeDecision } from "./game.js";
 import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { OFFLINE_ENGINE_VERSION } from "./official-profile.js";
-export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false}){
+export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false}){
  if(typeof seed!=="string"&&typeof seed!=="number")throw new RangeError("Invalid seed");
- const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII,experimentalClassicCountCity,classicCountFlags,experimentalJousts});
- return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalJousts?{experimentalJousts:true}:{}),...(experimentalClassicCountCity?{experimentalClassicCountCity:true,classicCountFlags}:{}),...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
+ const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII,experimentalClassicCountCity,classicCountFlags,experimentalJousts,experimentalSiege});
+ return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalSiege?{experimentalSiege:true}:{}),...(experimentalJousts?{experimentalJousts:true}:{}),...(experimentalClassicCountCity?{experimentalClassicCountCity:true,classicCountFlags}:{}),...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
+ if(session.state.siege?.pending){if(!move||Object.keys(move).length!==1||!Object.hasOwn(move,"siegeAction"))throw new RangeError("Siege decision required");const state=applyOfficialSiegeDecision(session.state,actor,move.siegeAction);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
+ if(Object.hasOwn(move,"siegeAction"))throw new RangeError("No siege decision pending");
  if(session.state.joust?.riverPending){if(session.state.players[session.state.currentPlayerIndex].id!==actor||!move||Object.keys(move).length!==1||!Object.hasOwn(move,"joustRiverInsertion"))throw new RangeError("Tournament River insertion required");const state=applyOfficialJoustRiverInsertion(session.state,actor,move.joustRiverInsertion);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
  if(Object.hasOwn(move,"joustRiverInsertion"))throw new RangeError("No Tournament River insertion pending");
  const jout=session.state.joust?.pending;
@@ -49,7 +51,7 @@ export function replayOfficialSession(json,through){
  if(!Number.isInteger(n)||n<0||n>saved.history.length)throw new RangeError("Invalid revision");
  let result=createOfficialSession(saved.initial);
  const max=[...tileDefinitions(result.state).values()].reduce((n,t)=>n+t.count,0)-1-(result.state.river?1:0);
- if(saved.history.length>max*(result.state.count?.cityEnabled?64:12))throw new RangeError("History exceeds manifest");
+ if(saved.history.length>max*(result.state.count?.cityEnabled?64:result.state.siege?32:12))throw new RangeError("History exceeds manifest");
  for(const {actor,move} of saved.history.slice(0,n))result=submitOfficialMove(result,actor,move);
  return result;
 }

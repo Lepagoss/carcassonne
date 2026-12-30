@@ -18,3 +18,5 @@ export {getOfficialCountOptions,applyOfficialCountDecision} from "./game.js";
 export {getOfficialJoustNominationOptions,applyOfficialJoustReveal} from "./game.js";
 
 export {getOfficialJoustRiverOptions,applyOfficialJoustRiverInsertion} from "./game.js";
+
+export {getOfficialSiegeDefenseOptions,applyOfficialSiegeDecision} from "./game.js";

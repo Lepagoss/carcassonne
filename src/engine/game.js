@@ -1,3 +1,5 @@
+import {siegeFortressCells,FORTRESS_SOURCE,FORTRESS_LAKE,FORTRESS_RIVER_TIP} from "../../data/siege-setup-graph.js";
+import {initSiegeState,beginSiegeDraw,chooseSiegePost,removeSiegeVictim,defensePostOptions,investDefender,resolveCounterAttack,finalSiegeScoring} from "./siege-rules.js";
 import {joustRiverInsertionOptions,stageJoustRiverInsertion} from "./joust-river-placement.js";
 import {joustSetupCells} from "../../data/joust-setup-graph.js";
 import {initJoustProtocol,nextJoustLand,reconcileJoustNominations,joustNominationOptions,nominateJoust,beginJoustTournament,joustRevealOptions,revealJoustEmblem,prepareJoustPrize,recordJoustPrize,finishJoustNominations} from "./joust-protocol.js";
@@ -53,6 +55,7 @@ function drawNext(draft,{skipPersonal=false}={}) {
   if(draft.joust){Object.assign(draft,draft.river?.tip?drawJoustRiver(draft):drawJoustTurn(draft));return;}
   if(draft.fantasy&&isClassic(draft)&&!draft.civic)Object.assign(draft,classicFairyStartBonus(draft));
   const payCivicFairy=()=>{if(draft.civic&&draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));};
+  if(draft.river?.tip&&draft.siege){if(drawSiegeRiver(draft))return;}
   if (draft.river?.tip) {
     if(draft.river.classicII){
       while(draft.river.deck.length){const id=draft.river.deck.pop();if(getValidPlacements(draft,id).length){draft.currentTileId=id;payCivicFairy();return;}
@@ -99,7 +102,7 @@ function drawNext(draft,{skipPersonal=false}={}) {
       return;
     }
   }
-  if((draft.fantasy||draft.tower)&&!isClassic(draft))return drawModernLand(draft);
+  if((draft.fantasy||draft.tower||draft.siege)&&!isClassic(draft))return drawModernLand(draft);
   const { deck, currentTileId, events } = draft.fantasy ? drawClassicLand(draft) : draft.version === 2 ? drawOfficialPlayableTile(draft) : drawPlayableTile(draft);
   if (draft.version === 2) {
     for (const event of events) if (event.type === "tile_discarded") (draft.discardedTiles??=[]).push(event.tileId);
@@ -158,6 +161,29 @@ export function applyOfficialPersonalChoice(state,id,usePersonal){
 }
 
 // A modern held dragon must return before exposing the next land card.
+// Resolve every symbol on a drawn River card before allowing placement.
+function drawSiegeRiver(draft){
+ while(draft.river.deck.length){
+  const id=draft.river.deck.pop();draft.currentTileId=id;const def=tileDefinition(draft,id);
+  if(def?.siegeSymbols){draft.siege.resume="river";Object.assign(draft,beginSiegeDraw(draft,def.siegeSymbols));if(draft.siege.pending)return true;delete draft.siege.resume;}
+  if(getValidPlacements(draft,id).length)return true;
+  draft.discardedTiles.push(id);draft.lastEvents.push({type:"tile_discarded",tileId:id,river:true,provisional:true});draft.currentTileId=null;
+ }
+ draft.river.openEndsAtExhaustion=[structuredClone(draft.river.tip)];draft.river.tip=null;return false;
+}
+export function applyOfficialSiegeDecision(state,id,action){
+ const pending=state.siege?.pending;if(!pending||pending.actorId!==id||!action||typeof action!=="object")throw new EngineError("INVALID_SIEGE_DECISION");
+ let next;if(pending.kind==="choose-post"&&Object.keys(action).length===1&&Object.hasOwn(action,"post"))next=chooseSiegePost(state,id,action.post);
+ else if(pending.kind==="remove"&&Object.keys(action).length===1&&Object.hasOwn(action,"victim"))next=removeSiegeVictim(state,id,action.victim);
+ else throw new EngineError("INVALID_SIEGE_DECISION");
+ if(next.siege.pending)return next;
+ const resume=next.siege.resume;delete next.siege.resume;
+ if(getValidPlacements(next,next.currentTileId).length)return next;
+ next.discardedTiles.push(next.currentTileId);next.lastEvents.push({type:"tile_discarded",tileId:next.currentTileId,...(resume==="river"?{river:true,provisional:true}:{})});next.currentTileId=null;
+ if(resume==="river"){if(drawSiegeRiver(next))return next;drawNext(next);return next;}
+ if(resume==="land"){drawModernLand(next,{returnCheck:false});return next;}
+ throw new EngineError("INVALID_SIEGE_DECISION");
+}
 function drawModernLand(draft,{returnCheck=true}={}){
   const hasReplacement=()=>draft.tower?.replacement==="tower-stack"&&draft.towerDeck?.length;
   if(!draft.deck.length&&!hasReplacement()){draft.currentTileId=null;if(draft.civic)return finishOrOfferFinalHalls(draft);if(hasTraders(draft))draft.bonusTurn=false;finishGameWithCount(draft);return;}
@@ -172,6 +198,7 @@ function drawModernLand(draft,{returnCheck=true}={}){
     if(draft.tower)draft.tower.replacement=null;
     draft.currentTileId=id;
     const def=tileDefinition(draft,id);
+    if(def?.siegeSymbols&&draft.siege){draft.siege.resume="land";Object.assign(draft,beginSiegeDraw(draft,def.siegeSymbols));if(draft.siege.pending)return;delete draft.siege.resume;}
     if(def?.thiefValue&&draft.tower){
       Object.assign(draft,beginModernThief(draft,id,def.thiefValue));
       if(draft.tower.pending)return;
@@ -222,9 +249,9 @@ export function createGame(options = {}) {
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if((ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")||ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
 }
 
@@ -257,6 +284,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
       const towerDeck=shuffle([...tileDefinitions(state).values()].filter(t=>t.deckGroup==="tower").map(t=>t.id),options.seed===undefined?Math.random:seededRandom("tower:"+options.seed));
       Object.assign(state,initTowerState(state,{towerDeck,experimentalSupply:options.experimentalTowerSupply===true}));
     }
+    if(ruleset.expansions.includes("sieges-defenders")){Object.assign(state,initSiegeState(state));state.board=siegeFortressCells();state.board[coordKey(FORTRESS_SOURCE.x,FORTRESS_SOURCE.y)]={...FORTRESS_SOURCE};if(ruleset.start!=="river-i")state.board[coordKey(FORTRESS_LAKE.x,FORTRESS_LAKE.y)]={...FORTRESS_LAKE};}
     state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"),options);
     if(state.fantasy&&!isClassic(state)){
       const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
@@ -269,11 +297,11 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
     if(["river-ii","river-i-ii"].includes(ruleset.start)){state.river=createClassicRiverII({combined:ruleset.start==="river-i-ii",seed:options.seed});state.board["0,0"].tileId="RIIA";}
     else if (ruleset.start==="river-i") {
-      const riverOptions={...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders"),tower:ruleset.expansions.includes("towers-thieves"),civic:ruleset.expansions.includes("messengers-mayors"),jousts:ruleset.expansions.includes("jousts-crests")};
+      const riverOptions={...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders"),tower:ruleset.expansions.includes("towers-thieves"),civic:ruleset.expansions.includes("messengers-mayors"),jousts:ruleset.expansions.includes("jousts-crests"),siege:!!state.siege};
       if(ruleset.expansions.includes("dragon-fairy"))Object.assign(state,createDoubleRiver(state,riverOptions));
       else{
        state.river=createRiver(ruleset.edition,riverOptions);
-       state.board["0,0"].tileId=ruleset.edition==="classic-2.1"?"CR1":"MR1";
+       if(state.siege){state.river.tip={...FORTRESS_RIVER_TIP};state.river.siegeFirst=true;}else state.board["0,0"].tileId=ruleset.edition==="classic-2.1"?"CR1":"MR1";
       }
     }
   }
@@ -349,7 +377,7 @@ function restoreModernCivicPlacement(state){
   return {state:next,placement:{x,y,rotation,...(stage.flip!==undefined?{flip:stage.flip}:{})}};
 }
 export function applyOfficialCivicFollower(state,id,action){
-  if(state.civic?.pending?.kind!=="follower"||state.civic.pending.actorId!==id||!action||typeof action!=="object"||Array.isArray(action)||Object.keys(action).some(k=>!["meeple","special","recallAbbot","towerAction","portalMeeple"].includes(k)))throw new EngineError("CIVIC_INVALID_FOLLOWER_ACTION");
+  if(state.civic?.pending?.kind!=="follower"||state.civic.pending.actorId!==id||!action||typeof action!=="object"||Array.isArray(action)||Object.keys(action).some(k=>!["meeple","special","recallAbbot","towerAction","portalMeeple",...(state.siege?["siegeDefense"]:[])].includes(k)))throw new EngineError("CIVIC_INVALID_FOLLOWER_ACTION");
   const restored=restoreModernCivicPlacement(state);
   return resolveMove(restored.state,{...restored.placement,...action},true);
 }
@@ -367,6 +395,7 @@ export function applyOfficialCivicEnclosure(state,id,selection){
 }
 
 function resolveMove(state, move, advance) {
+  if(state.siege?.pending)throw new EngineError("SIEGE_DECISION_REQUIRED");
   if(state.tower?.pending||state.pendingRansom)throw new EngineError("TOWER_DECISION_REQUIRED");
   if(state.fantasy?.pending||state.pendingFairy)throw new EngineError("DRAGON_DECISION_REQUIRED");
   if(state.pendingPigChoices?.length)throw new EngineError("PIG_CHOICE_REQUIRED");
@@ -438,6 +467,7 @@ function resolveMove(state, move, advance) {
     next.lastEvents.push({ type: "meeple_placed", playerId, x, y,
       featureType: meeple.type, segmentId: meeple.segmentId, ...(meeple.piece?{piece:meeple.piece}:{}) });
   }
+  if(move.siegeDefense!=null){if(!next.siege||!assignedMeeple)throw new EngineError("INVALID_SIEGE_DEFENSE");next=investDefender(next,playerId,assignedMeeple,move.siegeDefense);next.lastMove.siegeDefense=structuredClone(move.siegeDefense);}
   if(special&&!move.portalMeeple){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
   if(personal)next.lastEvents.push({type:"personal_tile_placed",playerId,x,y,tileId});
   if(move.barn){next=placeBarn(next,{x,y},move.barn,tileDefinitions(next),{score:false});next.lastMove.barn=structuredClone(move.barn);}
@@ -557,6 +587,13 @@ export function applyOfficialRansom(state,id,prisonerId){
   if(!state.currentTileId||prisonerId===null)throw new EngineError("INVALID_PRISONER_RANSOM");
   return ransomPrisoner(state,prisonerId);
 }
+export function getOfficialSiegeDefenseOptions(state,move){
+ if(!state.siege||state.siege.pending||!move?.meeple||move.portalMeeple)return [];
+ if(state.civic?.pending?.kind==="follower"){const restored=restoreModernCivicPlacement(state);return getOfficialSiegeDefenseOptions(restored.state,{...restored.placement,...move});}
+ const choice=validateMove(state,move);if(!choice)return [];
+ const s=structuredClone(state),p=s.players[s.currentPlayerIndex];p[followerSupplyKey(choice.piece)]--;
+ return defensePostOptions(s,p.id,{...choice,playerId:p.id});
+}
 export function getOfficialCivicOptions(state,move){
   if(!state.civic)return {};
   if(state.civic.pending?.kind==="follower"){
@@ -595,6 +632,7 @@ function finishPlacement(next,advance){
       })&&!f.playerIds.includes(actor));
   }
   if(next.joust)delete next.joust.prizeFairyEligible;
+  if(next.siege?.counterAttack)next=resolveCounterAttack(next);
   scoreCompleted(next);
   if(next.joust)Object.assign(next,reconcileJoustNominations(next));
   if(next.count?.cityEnabled)next.count.completedWinners=[...new Set(next.lastEvents.filter(e=>e.type==="feature_scored"&&e.points>0).flatMap(e=>e.playerIds))];
@@ -730,6 +768,7 @@ function progressCountScoring(s,advance){
  return finishPlacement(s,advance);
 }
 function finishGameWithCount(draft){
+ if(draft.siege&&!draft.siege.finalized)Object.assign(draft,finalSiegeScoring(draft));
  if(draft.count?.cityEnabled&&draft.count.districts.market.length&&draft.count.location!=='market'){
   const actor=draft.lastMove?.playerId??draft.players[draft.currentPlayerIndex].id;
   Object.assign(draft,beginCountMarket(draft,actor));

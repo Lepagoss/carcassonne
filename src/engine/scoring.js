@@ -108,7 +108,7 @@ export function scoreCompleted(draft) {
 export function getScores(state) {
   const isFinal = state.phase === "finished";
   const byPlayer = Object.fromEntries(state.players.map(({ id, score }) => [id, {
-    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}),...(state.joust?{statues:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}),...(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{king:0,robber:0}:{}) },
+    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}),...(state.joust?{statues:0}:{}),...(state.siege?{defenders:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}),...(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{king:0,robber:0}:{}) },
   }]));
   if (!isFinal) {
     const index=buildFeatures(state.board,tileDefinitions(state));
@@ -132,6 +132,10 @@ export function getScores(state) {
     }
     if(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode))for(const player of state.players){
       const bonus=kingRobberBonus(state,player.id);Object.assign(byPlayer[player.id].pending,bonus);byPlayer[player.id].total+=bonus.king+bonus.robber;
+    }
+    if(state.siege&&!state.siege.finalized)for(const player of state.players){
+      const points=3*Object.entries(state.siege.posts).filter(([id])=>!(state.siege.pending?.kind==="remove"&&state.siege.pending.post===id)).flatMap(([,post])=>[...post.row,...post.farmers]).filter(id=>id===player.id).length;
+      byPlayer[player.id].pending.defenders=points;byPlayer[player.id].total+=points;
     }
     if(state.joust)for(const player of state.players){const points=statueBonus(state,player.id);byPlayer[player.id].pending.statues=points;byPlayer[player.id].total+=points;}
     if(hasTraders(state))for(const player of state.players){
