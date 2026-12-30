@@ -57,7 +57,7 @@ export function previewMove(state, move) {
     finalBreakdown: next.finalBreakdown,
     ...(state.civic?{civic:next.civic}:{}),
     ...(["cultists","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{shrineChallenges:currentShrineChallenges(next)}:{}),
-    ...(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{count:next.count}:{}),
+    ...(state.count?{count:next.count}:{}),
     ...(state.tower?{tower:next.tower,pendingRansom:next.pendingRansom}:{}),
     ...(state.fantasy?{fantasy:next.fantasy,pendingFairy:next.pendingFairy}:{}),
     ...(state.ruleset?.expansions.includes("traders-builders")?{pendingPigChoices:next.pendingPigChoices,bonusTurn:next.bonusTurn,pendingBonus:next.pendingBonus}:{})

@@ -94,7 +94,9 @@ function classicOptions(state){
  if(!d||p?.kind!=="classic-step"||!p.remaining)return [];
  return adjacent(state,d).filter(dir=>{
    const pos=getNeighbor(d.x,d.y,dir);
-   return !p.visited.some(v=>same(v,pos))&&!same(pos,state.fantasy.fairy);
+   const cell=at(state,pos),tile=tileDefinition(state,cell.tileId);
+   const outside=!cell.setupGroupId||tile.fields.some(f=>f.placeable!==false)||tile.roads.some(r=>r.placeable!==false)||tile.cities.some(c=>c.placeable!==false);
+   return outside&&!p.visited.some(v=>same(v,pos))&&!same(pos,state.fantasy.fairy);
  });
 }
 export function beginClassicMovement(state){

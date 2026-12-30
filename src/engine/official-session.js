@@ -1,15 +1,18 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure } from "./game.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision } from "./game.js";
 import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { OFFLINE_ENGINE_VERSION } from "./official-profile.js";
-export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false}){
+export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true}){
  if(typeof seed!=="string"&&typeof seed!=="number")throw new RangeError("Invalid seed");
- const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII});
- return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
+ const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII,experimentalClassicCountCity,classicCountFlags});
+ return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalClassicCountCity?{experimentalClassicCountCity:true,classicCountFlags}:{}),...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
+ const count=getOfficialCountOptions(session.state);
+ if(count){if(count.actorId!==actor||!move||Object.keys(move).length!==1||!Object.hasOwn(move,"countAction"))throw new RangeError("Count decision required");const state=applyOfficialCountDecision(session.state,actor,move.countAction);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
+ if(Object.hasOwn(move,"countAction"))throw new RangeError("No Count decision pending");
  const civic=session.state.civic?.pending,tower=session.state.tower?.pending,ransom=session.state.pendingRansom,pending=session.state.pendingPigChoices?.[0],fairy=session.state.pendingFairy,dragon=session.state.fantasy?dragonDecision(session.state):null;
  if((civic?.actorId??tower?.actorId??ransom?.actorId??dragon?.actorId??pending?.actorId??fairy?.actorId??session.state.players[session.state.currentPlayerIndex].id)!==actor)throw new RangeError("Not your turn");
  if(!dragon&&(Object.hasOwn(move,"dragonDirection")||Object.hasOwn(move,"dragonHoard")))throw new RangeError("No dragon decision is pending");
@@ -41,7 +44,7 @@ export function replayOfficialSession(json,through){
  if(!Number.isInteger(n)||n<0||n>saved.history.length)throw new RangeError("Invalid revision");
  let result=createOfficialSession(saved.initial);
  const max=[...tileDefinitions(result.state).values()].reduce((n,t)=>n+t.count,0)-1-(result.state.river?1:0);
- if(saved.history.length>max*12)throw new RangeError("History exceeds manifest");
+ if(saved.history.length>max*(result.state.count?.cityEnabled?64:12))throw new RangeError("History exceeds manifest");
  for(const {actor,move} of saved.history.slice(0,n))result=submitOfficialMove(result,actor,move);
  return result;
 }

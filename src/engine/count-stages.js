@@ -14,7 +14,8 @@ const partAt=(s,defs,p,role)=>{
  if(role==='monastery'||role==='shrine')return t.monastery||t.shrine?{id:'monastery',placeable:true}:null;
  return (role==='city'?t.cities:role==='road'?t.roads:t.fields).find(f=>f.id===p.segmentId);
 };
-const target=(s,defs,p,role)=>!cellAt(s,p)?.setup&&partAt(s,defs,p,role)?.placeable!==false&&!!partAt(s,defs,p,role);
+const target=(s,defs,p,role)=>partAt(s,defs,p,role)?.placeable!==false&&!!partAt(s,defs,p,role);
+const safe=(s,p)=>!s.fantasy?.dragon||s.fantasy.dragon.x!==p.x||s.fantasy.dragon.y!==p.y;
 const adjacentCount=(s,p)=>{let n=0;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(cellAt(s,{x:p.x+dx,y:p.y+dy}))n++;return n;};
 function completedFeatures(s,defs){
  const index=buildFeatures(s.board,defs),result=[];
@@ -37,7 +38,7 @@ export function countScoreOptions(s){
  const feature=p.features[p.featureIndex];if(!feature)return {kind:'done'};
  if(!p.featureSelected&&p.features.length-p.featureIndex>1)return {kind:'feature-order',actorId:p.turnActor,options:p.features.slice(p.featureIndex).map(f=>({key:key(f),role:f.role,targets:structuredClone(f.targets)}))};
  if(p.playerIndex>=p.order.length)return {kind:'ready',feature:structuredClone(feature),released:structuredClone(p.released)};
- const actorId=p.order[p.playerIndex];return {kind:'release',actorId,role:feature.role,targets:structuredClone(feature.targets),figures:structuredClone(countReleaseOptions(s,feature.role,actorId))};
+ const actorId=p.order[p.playerIndex];return {kind:'release',actorId,role:feature.role,targets:structuredClone(feature.targets.filter(p=>safe(s,p))),figures:structuredClone(feature.targets.some(p=>safe(s,p))?countReleaseOptions(s,feature.role,actorId):[])};
 }
 // Multiple completed features have no directly verified publisher ordering.
 // This candidate makes order explicit instead of relying on DSU iteration order.
@@ -70,7 +71,7 @@ export function beginCountMarket(s,actorId,defs=tileDefinitions(s)){
 }
 export function countMarketOptions(s){
  const p=s.count?.pending;if(p?.kind!=='market')return null;
- for(let i=0;i<p.order.length;i++){const index=(p.cursor+i)%p.order.length,actorId=p.order[index],figures=countReleaseOptions(s,'field',actorId);if(figures.length)return {kind:'market-release',actorId,index,figures:structuredClone(figures),targets:structuredClone(p.fields.flat())};}
+ for(let i=0;i<p.order.length;i++){const index=(p.cursor+i)%p.order.length,actorId=p.order[index],figures=countReleaseOptions(s,'field',actorId);if(figures.length)return {kind:'market-release',actorId,index,figures:structuredClone(figures),targets:structuredClone(p.fields.flat().filter(p=>safe(s,p)))};}
  return {kind:'done'};
 }
 export function submitCountMarketRelease(s,id,choice){

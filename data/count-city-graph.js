@@ -5,9 +5,9 @@
 const N='N',E='E',S='S',W='W';
 const width=4,height=3;
 const exterior={N:'FFFR',E:'FFC',S:'CFRF',W:'RFF'};
-const c=(id,edges=[])=>({id,edges,shield:false,placeable:false});
-const r=(id,edges)=>({id,edges,placeable:false});
-const f=(id,ports,touchesCities)=>({id,ports,touchesCities,placeable:false});
+const c=(id,edges=[])=>({id,edges,shield:false,placeable:id!=="core"});
+const r=(id,edges)=>({id,edges,placeable:true});
+const f=(id,ports,touchesCities)=>({id,ports,touchesCities,placeable:true});
 // Clockwise field sectors bounded by three entrance roads. The two exterior
 // city fragments are independent of the closed central City of Carcassonne.
 const sectors={

@@ -15,7 +15,7 @@ for(const enabled of [false,true]){
 for(const enabled of [false,true]){
  const s=make(enabled?['traders-builders','abbey-mayor']:[]);s.board={'0,0':cell(0,0,'RIIF',0,{playerId:'p1',type:'field',segmentId:'f2'}),'1,0':cell(1,0,'E'),'1,-1':cell(1,-1,'E',2)};s.players[0].meeplesLeft--;
  assert.equal(getScores(s).byPlayer.p1.pending.fields,enabled?4:3);
- if(enabled){addSpecial(s.board['0,0'],{playerId:'p1',type:'pig',segmentId:'f2'});assert.equal(getScores(s).byPlayer.p1.pending.fields,5);s.civic.barns=[{playerId:'p1',anchor:{x:0,y:0,segmentId:'f2'}}];assert.equal(barnFinalBonus(s,'p1'),5);}
+ if(enabled){addSpecial(s.board['0,0'],{playerId:'p1',type:'pig',segmentId:'f2'});assert.equal(getScores(s).byPlayer.p1.pending.fields,5);s.civic.barns=[{playerId:'p1',anchor:{x:0,y:0,segmentId:'f2'}}];assert.equal(barnFinalBonus(s,'p1'),4);}
 }
 console.log('River II provisional gate, inn on/off, pigsty with/without own pig and barn checked.');
 import {getValidPlacements,applyMove,getValidMeepleSpots} from '../src/engine/index.js';

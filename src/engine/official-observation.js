@@ -1,3 +1,4 @@
+import {getOfficialCountOptions} from "./game.js";
 import {currentShrineChallenges} from "./count-rules.js";
 // Public observation is deliberately separate from authoritative session/replay.
 // Future hidden mechanics must extend this contract explicitly, not spread state.
@@ -14,14 +15,14 @@ export function publicObservation(state){
  // are unavailable. Exclude publicly revealed deferred cards from sampling.
  const deferred=state.deferredDragonTiles??[];
  const publicUnseenLand=Object.fromEntries([...tileDefinitions(state).values()]
-   .filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&!t.personal).map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
+   .filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&!t.personal).map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
  const hiddenRemovalCount=state.hiddenRemoved?.length??0;
  const knownLandDeckLength=state.deck.length;
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
    river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length,...(state.river.classicII?{classicII:true,tips:state.river.tips,forkPlaced:state.river.forkPlaced,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{}),...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
-   decisionActorId:state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
+   decisionActorId:getOfficialCountOptions(state)?.actorId??state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
  if(state.civic)view.civic=structuredClone(state.civic);
- if(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode))view.count=structuredClone(state.count);
+ if(state.count){view.count=structuredClone(state.count);view.countDecision=getOfficialCountOptions(state);}
  if(["cultists","king-robber-cultists"].includes(state.ruleset?.classicSixMode))view.shrineChallenges=currentShrineChallenges(state);
  if(state.fantasy)view.fantasy=select(state.fantasy,fantasyKeys);
  if(state.tower)view.tower=select(state.tower,towerKeys);

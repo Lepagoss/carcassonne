@@ -7,7 +7,7 @@ import {coordKey,getNeighbor,rotatePort} from "./geometry.js";
 import {buildFeatures,segmentKey} from "./dsu.js";
 import {tileDefinition,tileDefinitions} from "./tile-registry.js";
 import {followersAt,addFollower,removeFollower,matchesFollowerReference} from "./pieces.js";
-import {classicPigBonus,classicPigstyBonus,cleanupSpecials} from "./traders.js";
+import {classicPigBonus,cleanupSpecials} from "./traders.js";
 import {fairyScoreBonus} from "./dragon-rules.js";
 import {EngineError} from "./errors.js";
 const dirs=["N","E","S","W"],same=(a,b)=>!!a&&!!b&&a.x===b.x&&a.y===b.y;
@@ -167,7 +167,7 @@ export function barnFinalBonus(s,id,defs=tileDefinitions(s)){
  const i=graph(s,defs);let n=0;
  for(const b of s.civic.barns.filter(b=>b.playerId===id)){
   const feature=i.features.get(component(i,b.anchor,b.anchor.segmentId));
-  n+=4*[...feature.cities].filter(root=>i.features.get(root)?.openEdges===0).length+classicPigstyBonus(s,feature,i);
+  n+=4*[...feature.cities].filter(root=>i.features.get(root)?.openEdges===0).length;
  }
  return n;
 }
