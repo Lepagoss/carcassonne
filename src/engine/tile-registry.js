@@ -1,4 +1,5 @@
 import {CLASSIC_CIVIC,MODERN_CIVIC,ABBEY_TILE,TOWN_HALL_TILE} from "../../data/tiles-civic.js";
+import {withBaseMessengerEnds} from "../../data/road-ends-civic.js";
 import { BASE_TILES } from "../../data/tiles-base.js";
 import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
 import { CLASSIC_TRADERS, MODERN_TRADERS } from "../../data/tiles-traders.js";
@@ -22,7 +23,8 @@ export function tileDefinitions(state) {
   const edition=river||inns||traders||dragon||tower||civic?state.ruleset.edition:"base";
   const key=edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic;
   if(!maps.has(key)){
-    const land=abbot?BASE_WITH_GARDENS:BASE_TILES;
+    const baseLand=abbot?BASE_WITH_GARDENS:BASE_TILES;
+    const land=civic&&edition==="modern-2025"?baseLand.map(withBaseMessengerEnds):baseLand;
     const riverTiles=river?(edition==="classic-2.1"?CLASSIC_RIVER:dragon?[...MODERN_RIVER.slice(1),...MODERN_DRAGON_RIVER]:MODERN_RIVER):[];
     const innsTiles=inns?(edition==="classic-2.1"?CLASSIC_INNS:MODERN_INNS.filter(t=>river||t.expansion!=="river")):[];
     const tradersTiles=traders?(edition==="classic-2.1"?CLASSIC_TRADERS:MODERN_TRADERS.filter(t=>river||t.expansion!=="river")):[];

@@ -54,3 +54,10 @@ assert.equal(road.complete,true);assert.equal(road.points,1);
 const classic={...modern,ruleset:{edition:"classic-2.1",expansions:["abbey-mayor"]},players:[{id:"p1",abbeyLeft:1}],board:{"0,0":{x:0,y:0,tileId:"B",rotation:0,meeple:null}}};
 assert.equal(personalTileOptions(classic).length,0);assert.ok(tileDefinitions(classic).has("CIV-ABBEY"));
 console.log("Personal wildcard registry, no generic draw, hall adjacency and eight-point complete monastery fixtures passed.");
+import {BASE_TILES} from "../data/tiles-base.js";
+const modernDefs=tileDefinitions(modern);
+for(const t of BASE_TILES)for(const r of t.roads){assert.ok(Array.isArray(modernDefs.get(t.id).roads.find(x=>x.id===r.id).ends),t.id);assert.equal(r.ends,undefined);}
+assert.deepEqual(modernDefs.get("L").roads[0].ends.map(e=>e.segmentId),["r2","r3"]);
+assert.deepEqual(modernDefs.get("T").roads[0].ends,[{type:"city",segmentId:"c1"}]);
+assert.deepEqual(modernDefs.get("J").roads[0].ends,[]);
+console.log("Base messenger road endpoint table covers all road cards without changing legacy definitions.");
