@@ -1,3 +1,4 @@
+import {removeAcrobat} from "./circus-rules.js";
 import {removeShepherd,farmerAllowedByShepherd} from "./sheep-rules.js";
 // Expansion 3 mechanics only. This reducer deliberately is not wired into the
 // live or offline profile factory until the physical tile manifests are verified.
@@ -40,18 +41,20 @@ function consume(next,pos){
  // In 2025 the fairy preserves exactly its linked follower and its linked
  // specials, and hands the dragon to this player until their next turn.
  const protectedPiece=!classic(next)&&followersAt(cell).find(m=>!m.barnId&&assignedFairy(next,cell,m));
+ const protectedAcrobat=!classic(next)&&next.circus?.acrobats.find(a=>same(a,pos)&&a.uid===next.fantasy.fairy?.acrobatUid&&a.playerId===next.fantasy.fairy?.playerId);
  const protectedShepherd=!classic(next)&&next.sheep?.shepherds.find(h=>same(h,pos)&&h.id===next.fantasy.fairy?.shepherdId&&h.playerId===next.fantasy.fairy?.playerId);
  for(const m of followersAt(cell))if(m!==protectedPiece&&!m.barnId)removeDragonFollower(next,cell,m);
  for(const special of specialsAt(cell))if(!protectedPiece||special.playerId!==protectedPiece.playerId||special.segmentId!==protectedPiece.segmentId||(special.followerUid&&special.followerUid!==protectedPiece.uid))
    removeSpecial(next,cell,special);
  for(const h of next.sheep?.shepherds.filter(h=>same(h,pos))??[])if(h.id!==protectedShepherd?.id)Object.assign(next,removeShepherd(next,h.id));
+ for(const a of next.circus?.acrobats.filter(a=>same(a,pos))??[])if(a.uid!==protectedAcrobat?.uid)Object.assign(next,removeAcrobat(next,a.uid));
  cleanupSpecials(next);
- const protectedOwner=protectedPiece?.playerId??protectedShepherd?.playerId;
+ const protectedOwner=protectedPiece?.playerId??protectedShepherd?.playerId??protectedAcrobat?.playerId;
  if(protectedOwner){
    next.fantasy.heldBy=protectedOwner;
    next.fantasy.heldOnTurn=next.turnNumber;
    next.fantasy.dragon=null;
-   next.lastEvents.push({type:"dragon_repelled",playerId:protectedOwner,x:cell.x,y:cell.y,...(protectedShepherd?{shepherdId:protectedShepherd.id}:{})});
+   next.lastEvents.push({type:"dragon_repelled",playerId:protectedOwner,x:cell.x,y:cell.y,...(protectedShepherd?{shepherdId:protectedShepherd.id}:{}),...(protectedAcrobat?{acrobatUid:protectedAcrobat.uid}:{})});
    return true;
  }
  return false;
@@ -65,7 +68,7 @@ export function orientationOptions(state,pos=state.fantasy.dragon){
  const visible=options.filter(dir=>{
    let next=getNeighbor(pos.x,pos.y,dir);
    while(at(state,next)){
-     if(followersAt(at(state,next)).length||state.sheep?.shepherds.some(h=>same(h,next)))return true;
+     if(followersAt(at(state,next)).length||state.sheep?.shepherds.some(h=>same(h,next))||state.circus?.acrobats.some(a=>same(a,next)))return true;
      next=getNeighbor(next.x,next.y,dir);
    }
    return false;
@@ -159,6 +162,7 @@ export function assignFairy(state,actorId,pos,{eligible=false}={}){
   if(!classic(next)||!eligible||actorId!==next.players[next.currentPlayerIndex].id||next.fantasy.pending||castle?.figure?.playerId!==actorId||Object.keys(pos).length!==1)throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
   next.fantasy.fairy={castleId:castle.id,playerId:actorId};return next;
  }
+ if(pos?.acrobatUid!==undefined){const a=next.circus?.acrobats.find(a=>a.uid===pos.acrobatUid&&a.playerId===actorId&&same(a,pos));if(!a||!eligible||actorId!==next.players[next.currentPlayerIndex].id||next.fantasy.pending||Object.keys(pos).some(k=>!["x","y","acrobatUid"].includes(k)))throw new EngineError("FAIRY_INVALID_ASSIGNMENT");next.fantasy.fairy={x:a.x,y:a.y,playerId:actorId,acrobatUid:a.uid,...(classic(next)?{acrobatPyramid:true}:{})};return next;}
  if(pos?.shepherdId!==undefined){
   const h=next.sheep?.shepherds.find(h=>h.id===pos.shepherdId&&h.playerId===actorId&&same(h,pos));
   if(classic(next)||!h||!eligible||actorId!==next.players[next.currentPlayerIndex].id||next.fantasy.pending||Object.keys(pos).some(k=>!["x","y","shepherdId"].includes(k)))throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
@@ -176,6 +180,7 @@ export function classicFairyStartBonus(state){
  if(!classic(next)||next.fantasy.lastFairyStartTurn===next.turnNumber)return next;
  next.fantasy.lastFairyStartTurn=next.turnNumber;
  if(!next.bonusTurn)next.fantasy.fairyStartPaid=false;
+ if(!next.fantasy.fairyStartPaid&&f?.acrobatPyramid){const id=next.players[next.currentPlayerIndex].id,n=next.circus?.acrobats.filter(a=>same(a,f)&&a.playerId===id).length??0;if(n){playerById(next,id).score+=n;next.fantasy.fairyStartPaid=true;}return next;}
  if(!next.fantasy.fairyStartPaid&&f?.playerId===next.players[next.currentPlayerIndex].id&&(assignedFairy(next,at(next,f))||f.castleId&&next.buildings?.castles.some(c=>c.id===f.castleId&&c.figure?.playerId===f.playerId))){
    playerById(next,f.playerId).score++;next.fantasy.fairyStartPaid=true;
  }
@@ -225,6 +230,7 @@ export function remotePortalOptions(state){
        if(occupied.has(root)||(role==="field"&&!farmerAllowedByShepherd(state,{x:cell.x,y:cell.y,segmentId:part.id})))continue;
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"big"});
+       if(player.ringmasterLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"ringmaster"});
        if(state.civic&&classic(state)){
          if(player.mayorLeft>0&&role==="city")options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"mayor"});
          if(player.wagonLeft>0&&role!=="field")options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"wagon"});
@@ -236,6 +242,7 @@ export function remotePortalOptions(state){
      if((tile.monastery||tile.shrine)&&!followersAt(cell).some(m=>m.type==="monastery")){
        if(player.meeplesLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery"});
        if(player.bigLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"big"});
+       if(player.ringmasterLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"ringmaster"});
        if(player.abbotLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"abbot"});
        if(state.civic&&classic(state)&&player.wagonLeft>0)options.push({x:cell.x,y:cell.y,type:"monastery",segmentId:"monastery",piece:"wagon"});
      }
@@ -250,7 +257,7 @@ export function remotePortalOptions(state){
 export function fairyFinalBonus(state,playerId){
  const f=state.fantasy.fairy;
  // Classic towers themselves never score a feature. Modern watchmen do.
- return f?.playerId===playerId&&!(classic(state)&&f.segmentId==="tower")&&(assignedFairy(state,at(state,f))||!classic(state)&&state.sheep?.shepherds.some(h=>h.id===f.shepherdId&&h.playerId===playerId&&same(h,f)))?3:0;
+ return f?.playerId===playerId&&!(classic(state)&&f.segmentId==="tower")&&(assignedFairy(state,at(state,f))||!classic(state)&&state.circus?.acrobats.some(a=>a.uid===f.acrobatUid&&a.playerId===playerId&&same(a,f))||!classic(state)&&state.sheep?.shepherds.some(h=>h.id===f.shepherdId&&h.playerId===playerId&&same(h,f)))?3:0;
 }
 
 

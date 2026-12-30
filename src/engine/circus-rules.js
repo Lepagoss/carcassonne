@@ -51,6 +51,7 @@ export function moveBigTop(s,site,defs=tileDefinitions(s)){
 }
 export function finishCircus(s){
  if(!s.circus||s.circus.finalized)fail();const next=structuredClone(s);reveal(next);
+ const fairy=next.fantasy?.fairy;if(fairy?.acrobatUid&&next.circus.acrobats.some(a=>a.uid===fairy.acrobatUid)){if(!classic(next)){player(next,fairy.playerId).score+=3;next.lastEvents.push({type:"acrobat_fairy_final",playerId:fairy.playerId,points:3});}next.fantasy.fairy=classic(next)?{x:fairy.x,y:fairy.y}:null;}
  // Performance scores before any final acrobat or ordinary feature return.
  for(const a of next.circus.acrobats){player(next,a.playerId).score+=5;player(next,a.playerId).meeplesLeft++;next.lastEvents.push({type:'acrobat_final',playerId:a.playerId,uid:a.uid,points:5});}
  next.circus.acrobats=[];next.circus.finalized=true;return next;
@@ -60,7 +61,7 @@ const bridged=(s,p)=>s.buildings?.bridges?.some(b=>same(b,p));
 export function acrobatPlacementOptions(s,placed,id,{portal=false}={},defs=tileDefinitions(s)){
  if(!s.circus||s.circus.finalized||actor(s)!==id||!player(s,id).meeplesLeft)return [];
  if(!portal&&!placed)return [];
- return Object.values(s.board).filter(c=>defs.get(c.tileId)?.acrobatSite&&!same(s.fantasy?.dragon,c)&&!(classic(s)&&bridged(s,c))&&(portal||near(c,placed))&&stack(s,c).length<3).map(c=>({x:c.x,y:c.y}));
+ return Object.values(s.board).filter(c=>defs.get(c.tileId)?.acrobatSite&&!same(s.fantasy?.dragon,c)&&!(classic(s)&&bridged(s,c))&&(portal||(Array.isArray(placed)?placed:[placed]).some(p=>near(c,p)))&&stack(s,c).length<3).map(c=>({x:c.x,y:c.y}));
 }
 export function placeAcrobat(s,id,placed,target,options={},defs=tileDefinitions(s)){
  if(!acrobatPlacementOptions(s,placed,id,options,defs).some(p=>same(p,target)))fail();
@@ -75,7 +76,7 @@ export function scorePyramid(s,id,target){
  if(!pyramidScoreOptions(s,id).some(p=>same(p,target)))fail();
  const next=structuredClone(s),members=stack(next,target);for(const q of members){player(next,q.playerId).score+=5;player(next,q.playerId).meeplesLeft++;}
  next.circus.acrobats=next.circus.acrobats.filter(q=>!same(q,target));next.lastEvents.push({type:'pyramid_scored',x:target.x,y:target.y,players:members.map(p=>p.playerId),pointsPerMeeple:5});
- if(next.fantasy?.fairy?.acrobatUid&&members.some(a=>a.uid===next.fantasy.fairy.acrobatUid))next.fantasy.fairy=classic(next)?{x:target.x,y:target.y}:null;
+ if(next.fantasy?.fairy?.acrobatUid&&members.some(a=>a.uid===next.fantasy.fairy.acrobatUid)||classic(next)&&next.fantasy?.fairy?.acrobatPyramid&&same(next.fantasy.fairy,target))next.fantasy.fairy=classic(next)?{x:target.x,y:target.y}:null;
  return next;
 }
 export function removeAcrobat(s,uid){

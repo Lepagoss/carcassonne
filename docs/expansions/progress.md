@@ -148,3 +148,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #10 + #2 Traders/Builders: 72/72 additional seeded complete games/replays (9611 decisions, 296 pigs, 286 builders, 142 pig choices, 846 performances), targeted pig-return-before-performance and classic/modern ringmaster distinction pass. All 144 candidate identities through #2; no training or production. Next Dragon/Fairy.
+
+- #10 + #3 Dragon/Fairy: 144/144 full games and exact replays through both editions and all early modules, 28,965 decisions, 429 pyramids, 1,636 performances, 2,599 acrobat fairy assignments, 366 portal acrobats. Targeted classic group/modern individual fairy custody and final bonus; legacy regression 30 games/2,130 moves green after null-action guard. 288 #10 candidate identities through #3. No training or production. Next Towers.

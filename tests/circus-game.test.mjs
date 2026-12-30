@@ -1,31 +1,38 @@
+import {DOUBLE_LAKE_A,DOUBLE_LAKE_B} from "../data/tiles-dragon-river.js";
 import assert from 'node:assert/strict';
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from '../src/engine/official-session.js';
-import {enumerateCircusProfiles,enumerateCircusTraderProfiles,offlineProfile,profileDigest} from '../src/engine/official-profile.js';
-import {getValidPlacements,getValidMeepleSpots,getOfficialCircusOptions,getValidSpecialSpots,previewMove} from '../src/engine/index.js';
+import {enumerateCircusProfiles,enumerateCircusTraderProfiles,enumerateCircusDragonProfiles,offlineProfile,profileDigest} from '../src/engine/official-profile.js';
+import {getValidPlacements,getValidMeepleSpots,getOfficialCircusOptions,getValidSpecialSpots,getClassicFantasyOptions,dragonDecision,previewMove} from '../src/engine/index.js';
 import {canRecallAbbot} from '../src/engine/game.js';
 import {PERFORMANCE_INVENTORY} from '../src/engine/circus-rules.js';
 import {followersAt,specialsAt} from '../src/engine/pieces.js';
 import {tileDefinitions} from '../src/engine/tile-registry.js';
 import {sampleOfficialLand} from '../src/engine/official-observation.js';
 import {seededRandom} from '../src/engine/deck.js';
-const profiles=process.env.CIR_TRADER?enumerateCircusTraderProfiles():enumerateCircusProfiles();assert.equal(profiles.length,72);const keys=new Set();for(const p of profiles)keys.add(await profileDigest(p));assert.equal(keys.size,72);
+const profiles=process.env.CIR_DRAGON?enumerateCircusDragonProfiles():process.env.CIR_TRADER?enumerateCircusTraderProfiles():enumerateCircusProfiles();assert.equal(profiles.length,process.env.CIR_DRAGON?144:72);const keys=new Set();for(const p of profiles)keys.add(await profileDigest(p));assert.equal(keys.size,profiles.length);
 function conserve(s){
  const defs=tileDefinitions(s),counts=Object.fromEntries([...defs.values()].map(t=>[t.id,t.count]));if(s.river)counts.D--;
- for(const id of [...s.deck,...(s.river?.deck??[]),...s.discardedTiles,...Object.values(s.board).map(c=>c.tileId),...(s.currentTileId?[s.currentTileId]:[])])counts[id]--;
+ for(const id of [...s.deck,...(s.river?.deck??[]),...s.discardedTiles,...(s.hiddenRemoved??[]),...(s.deferredDragonTiles??[]),...Object.values(s.board).map(c=>c.tileId),...(s.currentTileId?[s.currentTileId]:[])])counts[defs.get(id)?.aliasOf??id]--;
+ if(s.river?.double&&(s.river.deck.includes(DOUBLE_LAKE_A)||s.currentTileId===DOUBLE_LAKE_A))counts[DOUBLE_LAKE_B]--;
  for(const [id,n] of Object.entries(counts))assert.equal(n,0,id);
  assert.deepEqual([...s.circus.deck,...(s.circus.active?[s.circus.active.value]:[]),...s.circus.revealed.map(r=>r.value)].sort((a,b)=>a-b),PERFORMANCE_INVENTORY.slice().sort((a,b)=>a-b));
  for(const p of s.players){const pieces=Object.values(s.board).flatMap(followersAt).filter(m=>m.playerId===p.id);assert.equal(p.meeplesLeft+pieces.filter(m=>!m.piece).length+s.circus.acrobats.filter(a=>a.playerId===p.id).length,s.ruleset.edition==='classic-2.1'?7:9);assert.equal(p.ringmasterLeft+pieces.filter(m=>m.piece==='ringmaster').length,1);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+pieces.filter(m=>m.piece==='big').length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+pieces.filter(m=>m.piece==='abbot').length,1);const sp=Object.values(s.board).flatMap(specialsAt).filter(m=>m.playerId===p.id);if(p.pigLeft!==undefined)assert.equal(p.pigLeft+sp.filter(q=>q.type==="pig").length,1);if(p.builderLeft!==undefined)assert.equal(p.builderLeft+sp.filter(q=>q.type==="builder").length+(s.pendingBuilder&&s.players[s.currentPlayerIndex].id===p.id?1:0),1);}
 }
-let games=0,steps=0,acrobats=0,pyramids=0,shows=0,ringmasters=0,ringmasterReturns=0,previews=0,recalls=0,finalAcrobats=0,pigs=0,builders=0,pigChoices=0,bonusTurns=0;
+let games=0,steps=0,acrobats=0,pyramids=0,shows=0,ringmasters=0,ringmasterReturns=0,previews=0,recalls=0,finalAcrobats=0,pigs=0,builders=0,pigChoices=0,bonusTurns=0,dragonSteps=0,fairies=0,acrobatFairies=0,portalAcrobats=0,portalMoves=0,removedAcrobats=0;
 for(const profile of profiles.slice(Number(process.env.CIR_START??0),Number(process.env.CIR_START??0)+Number(process.env.CIR_LIMIT??profiles.length))){
  assert.equal(offlineProfile(profile).trainingEligible,false);const seed='circus:'+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
  let session=createOfficialSession({...profile,players:Array.from({length:profile.playerCount},(_,i)=>({name:'P'+i})),seed});
  let n=0;while(session.state.phase==='playing'){
-  if(++n>500)throw new Error('Unbounded circus game');const s=session.state,v=publicOfficialState(session);conserve(s);assert.equal(v.circus.deck,undefined);assert.equal(v.circus.active?.value,undefined);assert.equal(sampleOfficialLand(v,'holdout').deck.length,s.deck.length);
+  if(++n>1000)throw new Error('Unbounded circus game');const s=session.state,v=publicOfficialState(session);conserve(s);assert.equal(v.circus.deck,undefined);assert.equal(v.circus.active?.value,undefined);assert.equal(sampleOfficialLand(v,'holdout').deck.length,s.deck.length);
+  if(s.fantasy?.pending||s.pendingFairy){let action;if(s.pendingFairy){const a=s.pendingFairy.options.find(q=>q.acrobatUid);action={chooseFairy:a&&rand()<.8?a:rand()<.8?choose(s.pendingFairy.options):null};if(action.chooseFairy){fairies++;if(action.chooseFairy.acrobatUid)acrobatFairies++;}}else {const q=dragonDecision(s);action=q.kind==="return-hoard"?{dragonHoard:choose(q.options)}:{dragonDirection:choose(q.options)};dragonSteps++;}session=submitOfficialMove(session,v.decisionActorId,action);for(const e of session.state.lastEvents){if(e.type==="acrobat_removed")removedAcrobats++;}steps++;continue;}
   if(s.pendingPigChoices?.length){session=submitOfficialMove(session,v.decisionActorId,{returnFarmer:rand()<.5});pigChoices++;steps++;for(const e of session.state.lastEvents){if(e.type==="circus_scored")shows++;}continue;}
   if(s.bonusTurn)bonusTurns++;const choices=getValidPlacements(s);assert.ok(choices.length);const compact=choices.filter(p=>Math.abs(p.x)+Math.abs(p.y)<8);let action=choose(compact.length&&rand()<.8?compact:choices),o=getOfficialCircusOptions(s,action);
   if(!o.pyramids.length&&s.players[s.currentPlayerIndex].meeplesLeft>0&&rand()<.6)for(const p of [action,...Array.from({length:6},()=>choose(choices))]){const opts=getOfficialCircusOptions(s,p);if(opts.acrobats.length){action=p;o=opts;break;}}
-  if(o.pyramids.length&&rand()<.88){action={...action,scorePyramid:choose(o.pyramids)};pyramids++;}
+  const f=s.fantasy?getClassicFantasyOptions(s,action):{};if(o.portalAcrobats?.length&&rand()<.7){action={...action,portalAcrobat:choose(o.portalAcrobats)};portalAcrobats++;}
+  else if(f.portal?.length&&rand()<.5){action={...action,portalMeeple:choose(f.portal)};portalMoves++;}
+  else if(f.princess?.length&&rand()<.6){action={...action,princessRemoval:choose(f.princess)};}
+  else if(f.fairy?.length&&rand()<.25){const a=f.fairy.find(q=>q.acrobatUid);action={...action,fairyTarget:a??choose(f.fairy)};fairies++;if(action.fairyTarget.acrobatUid)acrobatFairies++;}
+  else if(o.pyramids.length&&rand()<.88){action={...action,scorePyramid:choose(o.pyramids)};pyramids++;}
   else if(o.acrobats.length&&rand()<.68){const best=o.acrobats.reduce((a,b)=>s.circus.acrobats.filter(q=>q.x===a.x&&q.y===a.y).length>=s.circus.acrobats.filter(q=>q.x===b.x&&q.y===b.y).length?a:b);action={...action,acrobat:best};acrobats++;}
   else {const spots=getValidMeepleSpots(s,action),ring=spots.filter(p=>p.piece==='ringmaster');if(ring.length&&rand()<.65){action={...action,meeple:choose(ring)};ringmasters++;}else if(spots.length&&rand()<.7)action={...action,meeple:choose(spots)};else if(canRecallAbbot(s,action)&&rand()<.4){action={...action,recallAbbot:true};recalls++;}}
   const sp=getValidSpecialSpots(s,action);if(sp.length&&rand()<.8){action={...action,special:choose(sp)};if(action.special.type==="pig")pigs++;else builders++;}
@@ -36,4 +43,4 @@ for(const profile of profiles.slice(Number(process.env.CIR_START??0),Number(proc
  }
  conserve(session.state);assert.equal(session.state.circus.finalized,true);assert.equal(session.state.circus.active,null);assert.equal(session.state.circus.acrobats.length,0);if(session.state.river)assert.equal(session.state.river.tip,null);assert.deepEqual(replayOfficialSession(saveOfficialSession(session)),session);games++;console.log('passed',seed);
 }
-console.log(JSON.stringify({games,steps,acrobats,pyramids,shows,ringmasters,ringmasterReturns,previews,recalls,finalAcrobats,pigs,builders,pigChoices,bonusTurns}));
+console.log(JSON.stringify({games,steps,acrobats,pyramids,shows,ringmasters,ringmasterReturns,previews,recalls,finalAcrobats,pigs,builders,pigChoices,bonusTurns,dragonSteps,fairies,acrobatFairies,portalAcrobats,portalMoves,removedAcrobats}));
