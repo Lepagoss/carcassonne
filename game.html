@@ -503,9 +503,9 @@
     }
 
     .player-card.active {
-      border-color: var(--player-color, var(--accent));
+      border-color: var(--player-accent, var(--player-color, var(--accent)));
       background: #ffffff;
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--player-color, var(--accent)) 22%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--player-accent, var(--player-color, var(--accent))) 22%, transparent);
     }
 
     .player-head {
@@ -527,7 +527,7 @@
       height: 12px;
       border-radius: 999px;
       flex: 0 0 auto;
-      border: 1.5px solid rgba(0, 0, 0, 0.18);
+      border: 1.5px solid rgba(31, 41, 55, 0.45);
     }
 
     .player-name {
@@ -563,12 +563,13 @@
       width: 8px;
       height: 8px;
       border-radius: 999px;
-      border: 1px solid rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(31, 41, 55, 0.42);
     }
 
     .meeple-dot.used {
       background: transparent !important;
-      opacity: 0.35;
+      border-style: dashed;
+      opacity: 0.38;
     }
 
     .pending-line {
@@ -668,19 +669,60 @@
 
     .setup-row {
       display: grid;
-      grid-template-columns: 38px 1fr auto;
+      grid-template-columns: 1fr auto;
       align-items: center;
-      gap: 8px;
+      gap: 6px 10px;
+      padding: 6px 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
     }
 
-    .setup-row input[type="color"] {
-      width: 38px;
-      height: 34px;
-      padding: 2px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: #fff;
+    .setup-row-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      grid-column: 1 / -1;
+    }
+
+    .color-palette {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    button.color-swatch {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid rgba(31, 41, 55, 0.32);
       cursor: pointer;
+      transition: transform 100ms ease, box-shadow 100ms ease;
+    }
+
+    button.color-swatch:hover {
+      transform: scale(1.08);
+    }
+
+    button.color-swatch.selected {
+      border-color: rgba(31, 41, 55, 0.55);
+      box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px #1f2937;
+    }
+
+    button.color-swatch.taken {
+      opacity: 0.42;
+      border-style: dashed;
+      border-color: #334155;
+    }
+
+    button.color-swatch.taken:hover {
+      opacity: 0.8;
+    }
+
+    .color-label {
+      font-size: 0.78rem;
+      color: var(--muted);
     }
 
     .setup-row input[type="text"],
@@ -932,8 +974,28 @@
     const TILE_PX = 104;
     const TILE_MAP = new Map(BASE_TILES.map((t) => [t.id, t]));
     const DIR_INDEX = { N: 0, E: 1, S: 2, W: 3 };
-    const DEFAULT_COLORS = ["#2563eb", "#dc2626", "#16a34a", "#d97706", "#9333ea"];
+    const PLAYER_PALETTE = [
+      { id: "red", name: "Красный", hex: "#dc2626", accent: "#dc2626", isLight: false },
+      { id: "orange", name: "Оранжевый", hex: "#f97316", accent: "#c2410c", isLight: false },
+      { id: "blue", name: "Синий", hex: "#2563eb", accent: "#2563eb", isLight: false },
+      { id: "black", name: "Чёрный", hex: "#1f2937", accent: "#1f2937", isLight: false },
+      { id: "white", name: "Белый", hex: "#f8fafc", accent: "#475569", isLight: true },
+    ];
+    // Для первых 2 игроков по умолчанию берём красный и синий (максимальный контраст)
+    const DEFAULT_COLORS = ["#dc2626", "#2563eb", "#f97316", "#1f2937", "#f8fafc"];
 
+    function getPaletteEntry(hex) {
+      const lower = String(hex ?? "").toLowerCase();
+      return PLAYER_PALETTE.find((c) => c.hex.toLowerCase() === lower) ?? null;
+    }
+
+    function getUiAccent(hex) {
+      return getPaletteEntry(hex)?.accent ?? hex;
+    }
+
+    function isLightPlayerColor(hex) {
+      return Boolean(getPaletteEntry(hex)?.isLight);
+    }
     const EDGE_MID = {
       N: [50, 0],
       E: [100, 50],
@@ -1131,12 +1193,14 @@
     function createMeepleMarkup([cx, cy], color, isFarmer, isPreview = false) {
       const rot = isFarmer ? -90 : 0;
       const opacity = isPreview ? "0.9" : "1";
-      const stroke = isPreview ? "#111827" : "#ffffff";
+      const isLight = isLightPlayerColor(color);
+      const stroke = isLight ? "#1f2937" : "#ffffff";
+      const strokeWidth = isLight || isPreview ? "1.5" : "1.35";
       return `
         <g transform="translate(${cx} ${cy}) rotate(${rot}) scale(1.02)" opacity="${opacity}">
-          <circle cx="0" cy="-8.2" r="3.9" fill="${color}" stroke="${stroke}" stroke-width="1.35"/>
+          <circle cx="0" cy="-8.2" r="3.9" fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
           <path d="M -8.6 -2.4 L -3.3 -3.5 L 3.3 -3.5 L 8.6 -2.4 L 7.6 1.2 L 4.3 0.7 L 5.8 8.6 L 2 8.6 L 0 3.7 L -2 8.6 L -5.8 8.6 L -4.3 0.7 L -7.6 1.2 Z"
-                fill="${color}" stroke="${stroke}" stroke-width="1.35" stroke-linejoin="round"/>
+                fill="${color}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
         </g>
       `;
     }
@@ -1475,7 +1539,7 @@
         g.setAttribute("class", "meeple-spot");
         g.innerHTML = isSelected
           ? `
-            <circle cx="${pos[0]}" cy="${pos[1]}" r="13.5" fill="#ffffff" fill-opacity="0.88" stroke="${currentPlayer.color}" stroke-width="2.5"/>
+            <circle cx="${pos[0]}" cy="${pos[1]}" r="13.5" fill="#ffffff" fill-opacity="0.88" stroke="${getUiAccent(currentPlayer.color)}" stroke-width="2.5"/>
             ${createMeepleMarkup(pos, currentPlayer.color, spot.type === "field", true)}
           `
           : `
@@ -1540,14 +1604,14 @@
 
       if (!ui.draft) {
         phaseLabel.textContent = `Ходит ${currentPlayer.name}`;
-        phaseLabel.style.color = currentPlayer.color;
+        phaseLabel.style.color = getUiAccent(currentPlayer.color);
         phaseNote.textContent = `Выберите синюю клетку на поле (или ↻ для автоповорота).`;
         draftControls.style.display = "none";
         return;
       }
 
       phaseLabel.textContent = `Черновик (${ui.draft.x}, ${ui.draft.y})`;
-      phaseLabel.style.color = currentPlayer.color;
+      phaseLabel.style.color = getUiAccent(currentPlayer.color);
       phaseNote.textContent =
         currentPlayer.meeplesLeft === 0
           ? "Миплы закончились — можно сразу подтвердить ход."
@@ -1596,6 +1660,7 @@
         const card = document.createElement("div");
         card.className = `player-card ${isPlaying && idx === ui.state.currentPlayerIndex ? "active" : ""}`;
         card.style.setProperty("--player-color", p.color);
+        card.style.setProperty("--player-accent", getUiAccent(p.color));
 
         const head = document.createElement("div");
         head.className = "player-head";
@@ -1904,13 +1969,8 @@
         const row = document.createElement("div");
         row.className = "setup-row";
 
-        const colorInput = document.createElement("input");
-        colorInput.type = "color";
-        colorInput.value = p.color;
-        colorInput.ariaLabel = `Цвет игрока ${idx + 1}`;
-        colorInput.addEventListener("input", (e) => {
-          ui.setupDraftPlayers[idx].color = e.target.value;
-        });
+        const rowHead = document.createElement("div");
+        rowHead.className = "setup-row-head";
 
         const nameInput = document.createElement("input");
         nameInput.type = "text";
@@ -1923,8 +1983,59 @@
         const tag = document.createElement("span");
         tag.className = "turn-meta";
         tag.textContent = `p${idx + 1}`;
+        rowHead.append(nameInput, tag);
 
-        row.append(colorInput, nameInput, tag);
+        const swatchGroup = document.createElement("div");
+        swatchGroup.className = "color-palette";
+        swatchGroup.setAttribute("role", "radiogroup");
+        swatchGroup.setAttribute("aria-label", `Цвет игрока ${idx + 1}`);
+
+        const currentLower = p.color.toLowerCase();
+        for (const swatchColor of PLAYER_PALETTE) {
+          const swHexLower = swatchColor.hex.toLowerCase();
+          const isSelected = currentLower === swHexLower;
+          const ownerIdx = ui.setupDraftPlayers.findIndex(
+            (other, otherIdx) =>
+              otherIdx !== idx && other.color.toLowerCase() === swHexLower
+          );
+          const isTaken = ownerIdx !== -1;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "color-swatch";
+          if (isSelected) btn.classList.add("selected");
+          if (isTaken) btn.classList.add("taken");
+          btn.style.background = swatchColor.hex;
+          btn.setAttribute("role", "radio");
+          btn.setAttribute("aria-checked", String(isSelected));
+          btn.setAttribute(
+            "aria-label",
+            isTaken
+              ? `${swatchColor.name} (у игрока ${ui.setupDraftPlayers[ownerIdx].name}, клик поменяет местами)`
+              : swatchColor.name
+          );
+          btn.title = isTaken
+            ? `${swatchColor.name} — занят (${ui.setupDraftPlayers[ownerIdx].name}). Клик поменяет цвета местами`
+            : swatchColor.name;
+
+          btn.addEventListener("click", () => {
+            if (isSelected) return;
+            if (isTaken) {
+              ui.setupDraftPlayers[ownerIdx].color = p.color;
+            }
+            ui.setupDraftPlayers[idx].color = swatchColor.hex;
+            setupError.classList.add("hidden");
+            renderSetupModal();
+          });
+
+          swatchGroup.appendChild(btn);
+        }
+
+        const colorLabel = document.createElement("span");
+        colorLabel.className = "color-label";
+        colorLabel.textContent = getPaletteEntry(p.color)?.name ?? "";
+
+        row.append(rowHead, swatchGroup, colorLabel);
         setupPlayers.appendChild(row);
       });
 
