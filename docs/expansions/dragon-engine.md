@@ -14,4 +14,16 @@ This is not a playable expansion and must not be added to the supported profiles
 3. Audit interactions with River, Abbot, Inns, Traders, and all compatible combinations. Recheck rules for big meeples, builders/pigs, fairy assignment, final score, losing ownership and all deferred card cases.
 4. Redact hidden draws in previews; validate UI and complete games across every profile and seat count. Keep training off until acceptance.
 
+## Hidden information acceptance (2025)
+The five face-down land cards removed during setup are private (see [publisher's 2025 rules, p. 1](https://cundco.de/media/4c/6e/bc/1759058778/CC_ERW_3_2025_rules_EN.pdf?ts=1773929081#page=1)). This is an integration risk, not an observed production leak: Dragon is not yet a playable profile.
+
+- Separate privileged authoritative state/replay from an explicitly allowlisted observation; do not spread arbitrary state fields into the public object.
+- The player may know the public unseen multiset, hidden-removal count and current land-deck length, not identities of the five cards or true post-removal per-type counts. Sample possible future draw orders from public information, with a separate seeded search RNG.
+- Add a paired-state regression: identical public board, actor, current draw and public history, but differing hidden removed identities and compatible draw orders. Serialized observations, legal moves, previews and fixed-budget policy outputs must be identical under the same independent search seed. Existing deck-order invariance tests do not cover differing removal identities.
+- Keep exact identities in authorized replay only. Never condition post-game analysis of a decision on hidden facts unavailable when it was made.
+- Promote a trained policy only on independent held-out match blocks, rotating seats and reporting win rate separately per edition and combination; predictive calibration alone is insufficient.
+
+## UX handoff
+When the engine reports that a connected road already has a meeple, show an occupied-feature explanation and optionally highlight the connected road. A newly placed tile merging two previously occupied roads may contain both players' meeples through their existing pieces; neither player can add another to that road. Both tied majority holders score the full feature. This is a future UI handoff, not a game-rule change or live release.
+
 Sources: publisher's [large expansion rules index](https://cundco.de/en/rules/cc-big-expansions), [classic tile inventory cross-check](https://wikicarpedia.com/car/The_Princess_and_The_Dragon#Tile_distribution), and [modern rule cross-check](https://wikicarpedia.com/car/Dragon_and_Fairy). 
