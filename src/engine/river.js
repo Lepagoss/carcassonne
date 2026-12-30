@@ -1,3 +1,4 @@
+import {MODERN_BUILDINGS} from "../../data/tiles-buildings.js";
 import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
 import {MODERN_JOUSTS_LAND} from "../../data/tiles-jousts.js";
 import {classicRiverIIStep} from "./classic-river-ii.js";
@@ -12,7 +13,7 @@ import { getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
 import { tileDefinition } from "./tile-registry.js";
 import { shuffle, seededRandom } from "./deck.js";
 const dirs=["N","E","S","W"];
-export function createRiver(edition,{seed,inns=false,traders=false,tower=false,civic=false,jousts=false,siege=false}={}){
+export function createRiver(edition,{seed,inns=false,traders=false,tower=false,civic=false,jousts=false,siege=false,buildings=false}={}){
  const tiles=edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER;
  const random=seed===undefined?Math.random:seededRandom("river:"+seed);
  const middle=tiles.slice(1,-1).map(t=>t.id);
@@ -22,6 +23,7 @@ export function createRiver(edition,{seed,inns=false,traders=false,tower=false,c
  if(edition==="modern-2025"&&jousts)middle.push(...MODERN_JOUSTS_LAND.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(edition==="modern-2025"&&civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(edition==="modern-2025"&&siege)middle.push(...MODERN_SIEGE_TILES.filter(t=>t.deckGroup==="river").map(t=>t.id));
+ if(edition==="modern-2025"&&buildings)middle.push(...MODERN_BUILDINGS.filter(t=>t.deckGroup==="river").map(t=>t.id));
  return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }
 export function riverStep(state,tileId,move){
@@ -40,7 +42,8 @@ export function riverStep(state,tileId,move){
  const edges=getRotatedEdges(tile,rotation),entry=oppositeDir(tip.direction);
  if(edges[entry]!=="W")return null;
  const exits=dirs.filter(dir=>dir!==entry&&edges[dir]==="W");
- if(tileId==="CR12"||tileId==="MR12")return exits.length===0?{tip:null,lastBend}:null;
+ const physicalId=tile.aliasOf??tile.id;
+ if(physicalId==="CR12"||physicalId==="MR12")return exits.length===0?{tip:null,lastBend}:null;
  if(exits.length!==1)return null;
  const direction=exits[0];
  const delta=(dirs.indexOf(direction)-dirs.indexOf(tip.direction)+4)%4;

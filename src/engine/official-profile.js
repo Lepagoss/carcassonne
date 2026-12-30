@@ -8,7 +8,7 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 export function offlineProfile(selection){
  if(selection.experimentalBridgeOnly)throw new RangeError("Bridge-only sandbox is not an official profile");
  const profile=normalizeRuleset(selection);
- if(profile.expansions.some(x=>["castles-bridges","bridges-castles-bazaars"].includes(x))&&(!selection.experimentalBuildings||profile.start!=="standard"||profile.expansions.some(x=>!["castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Modern buildings interaction not yet implemented");
+ if(profile.expansions.some(x=>["castles-bridges","bridges-castles-bazaars"].includes(x))&&(!selection.experimentalBuildings||!["standard","river-i"].includes(profile.start)||profile.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Modern buildings interaction not yet implemented");
  if(profile.expansions.includes("sieges-defenders")&&(!selection.experimentalSiege||profile.expansions.includes("jousts-crests")&&!profile.expansions.includes("river")))throw new RangeError("Siege setup interaction not implemented");
  if(profile.expansions.some(x=>!modules.includes(x)&&!(["castles-bridges","bridges-castles-bazaars"].includes(x)&&selection.experimentalBuildings)&&!(x==="sieges-defenders"&&profile.edition==="modern-2025"&&selection.experimentalSiege)&&!((x==="count-king-robber"&&["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(profile.classicSixMode))||((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1"))&&!(x==="jousts-crests"&&profile.edition==="modern-2025"&&selection.experimentalJousts&&profile.expansions.every(y=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders"].includes(y)))&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="messengers-mayors"&&profile.edition==="modern-2025"&&selection.experimentalModernCivic)&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||(!["standard","river-i"].includes(profile.start)&&!(["river-ii","river-i-ii"].includes(profile.start)&&selection.experimentalClassicRiverII)&&!(profile.start==="count-city"&&selection.experimentalClassicCountCity)))
    throw new RangeError("Ruleset not implemented in the offline engine");
@@ -122,4 +122,15 @@ export function enumerateModernSiegeDoubleCandidates(){
 }
 export function enumerateModernSiegeJoustCandidates(){
  return [...enumerateModernJoustBaseCandidates(),...enumerateModernJoustTraderCandidates(),...enumerateModernJoustRiverCandidates(),...enumerateModernJoustDragonCandidates(),...enumerateModernJoustTowerCandidates(),...enumerateModernJoustCivicCandidates()].filter(p=>p.expansions.includes("river")).map(p=>({...p,expansions:[...p.expansions,"sieges-defenders"],experimentalSiege:true}));
+}
+
+// #8 limited candidates: both editions, all first-four module subsets,
+// legal seat counts. Other interactions remain fail-closed.
+export function enumerateBuildingsProfiles(){
+ const rows=[];
+ for(const edition of ["classic-2.1","modern-2025"])for(let mask=0;mask<16;mask++){
+  const expansions=[edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges",...modules.filter((_,i)=>mask&(1<<i))];
+  for(let playerCount=2;playerCount<=(expansions.includes("inns-cathedrals")?6:5);playerCount++)rows.push({edition,expansions,playerCount,experimentalBuildings:true});
+ }
+ return rows;
 }

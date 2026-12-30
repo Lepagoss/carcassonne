@@ -65,7 +65,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
           (!state.river?.tip || riverStep(state,tileId,{x,y,rotation}))) {
         placements.push({ x, y, rotation });
       }
-      if(bridges)for(const opt of bridgePlacementOptions(state,{x,y,rotation},definitions,tileId)){
+      if(bridges&&(!state.river?.tip||riverStep(state,tileId,{x,y,rotation})))for(const opt of bridgePlacementOptions(state,{x,y,rotation},definitions,tileId)){
         placements.push({x,y,rotation,bridge:{x:opt.x,y:opt.y,axis:opt.axis}});
       }
     }

@@ -36,7 +36,8 @@ assert.throws(()=>offlineProfile({edition:'modern-2025',expansions:['castles-bri
 assert.equal(offlineProfile({edition:'modern-2025',expansions:['castles-bridges'],playerCount:2,experimentalBuildings:true}).trainingEligible,false);
 let games=0,bridges=0,castles=0,barns=0,maidens=0,redeemed=0;
 for(const players of (process.env.BUILDINGS_INNS?[2,3,4,5,6]:[2,3,4,5]))for(const mask of [0,1,2,3]){
- const expansions=['castles-bridges',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i)),...(process.env.BUILDINGS_INNS?['inns-cathedrals']:[])],seed='MB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
+ if(process.env.BUILDINGS_LIMIT&&games>=Number(process.env.BUILDINGS_LIMIT))continue;
+ const expansions=['castles-bridges',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i)),...(process.env.BUILDINGS_INNS?['inns-cathedrals']:[]),...(process.env.BUILDINGS_RIVER?['river']:[])],seed='MB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
  let session=createOfficialSession({edition:'modern-2025',experimentalBuildings:true,expansions,players:names,seed});
  for(let turn=0;session.state.phase==='playing'&&turn<180;turn++){
   const s=session.state,id=s.players[s.currentPlayerIndex].id,choices=getValidPlacements(s);assert.ok(choices.length);
@@ -63,7 +64,7 @@ for(const players of (process.env.BUILDINGS_INNS?[2,3,4,5,6]:[2,3,4,5]))for(cons
   assert.ok(Object.values(getRemainingTiles(now)).every(n=>Number.isSafeInteger(n)&&n>=0));const view=publicOfficialState(session,id);assert.ok(view.buildings);
   if(now.phase==='playing')assert.equal(sampleOfficialLand(view,turn).deck.length,now.deck.length);
  }
- assert.equal(session.state.phase,'finished');assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,session.state);games++;
+ if(process.env.BUILDINGS_RIVER)assert.equal(session.state.river.tip,null);assert.equal(session.state.phase,'finished');assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,session.state);games++;
 }
-assert.ok(bridges>0&&castles>0&&barns>0&&maidens>0&&redeemed>0);
+if(!process.env.BUILDINGS_LIMIT)assert.ok(bridges>0&&castles>0&&barns>0&&maidens>0&&redeemed>0);
 console.log(games+' modern #8 full seeded games/replays: '+bridges+' bridges, '+castles+' castles, '+barns+' barns, '+maidens+' maiden placements, '+redeemed+' redemptions; base/Abbot/Traders only; no training.');

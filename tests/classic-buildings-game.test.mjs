@@ -47,7 +47,8 @@ assert.throws(()=>applyMove(discard,{discardBridgeOnly:true}));
 assert.equal(offlineProfile({edition:'classic-2.1',expansions:['bridges-castles-bazaars'],playerCount:2,experimentalBuildings:true}).trainingEligible,false);
 let games=0,bridges=0,castles=0,auctions=0,bids=0,castlePays=0,bonusInAuction=0;
 for(const players of (process.env.BUILDINGS_INNS?[2,3,4,5,6]:[2,3,4,5]))for(const mask of [0,1,2,3]){
- const expansions=['bridges-castles-bazaars',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i)),...(process.env.BUILDINGS_INNS?['inns-cathedrals']:[])],seed='CB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
+ if(process.env.BUILDINGS_LIMIT&&games>=Number(process.env.BUILDINGS_LIMIT))continue;
+ const expansions=['bridges-castles-bazaars',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i)),...(process.env.BUILDINGS_INNS?['inns-cathedrals']:[]),...(process.env.BUILDINGS_RIVER?['river']:[])],seed='CB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
  let session=createOfficialSession({edition:'classic-2.1',experimentalBuildings:true,expansions,players:names,seed});
  for(let step=0;session.state.phase==='playing'&&step<1000;step++){
   const z=session.state;
@@ -79,7 +80,7 @@ for(const players of (process.env.BUILDINGS_INNS?[2,3,4,5,6]:[2,3,4,5]))for(cons
   const view=publicOfficialState(session);assert.equal(view.decisionActorId,now.buildings.pending?.actorId??now.bazaar?.pending?.actorId??now.players[now.currentPlayerIndex].id);
   if(now.phase==='playing')assert.equal(sampleOfficialLand(view,step).deck.length,now.deck.length);
  }
- assert.equal(session.state.phase,'finished',seed);assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,session.state);games++;
+ if(process.env.BUILDINGS_RIVER)assert.equal(session.state.river.tip,null);assert.equal(session.state.phase,'finished',seed);assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,session.state);games++;
 }
-assert.ok(bridges>0&&castles>0&&auctions>0&&bids>0&&castlePays>0);
+if(!process.env.BUILDINGS_LIMIT)assert.ok(bridges>0&&castles>0&&auctions>0&&bids>0&&castlePays>0);
 console.log(games+' classic #8 games/replays, '+bridges+' bridges, '+castles+' castles, '+auctions+' auctions, '+bids+' bids, '+castlePays+' castle payout observations, '+bonusInAuction+' auctioned builder continuations; standard profiles only.');

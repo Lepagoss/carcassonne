@@ -77,11 +77,11 @@ jobs:
       - run: node tests/buildings-inventory-audit.test.mjs
       - run: node tests/buildings-manifest.test.mjs
       - run: node tests/buildings-bridge-game.test.mjs
-      - run: node tests/modern-buildings-game.test.mjs
-      - run: node tests/classic-buildings-game.test.mjs
+      - run: BUILDINGS_LIMIT=2 node tests/modern-buildings-game.test.mjs
+      - run: BUILDINGS_LIMIT=2 node tests/classic-buildings-game.test.mjs
       - run: node tests/buildings-inns.test.mjs
-      - run: BUILDINGS_INNS=1 node tests/modern-buildings-game.test.mjs
-      - run: BUILDINGS_INNS=1 node tests/classic-buildings-game.test.mjs
+      - run: node tests/buildings-river.test.mjs
+      - run: node tests/buildings-profile.test.mjs
       - run: SIEGE_LIMIT=4 node tests/modern-siege-combined-game.test.mjs
       - run: JC_LIMIT=4 node tests/modern-joust-civic-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
@@ -229,3 +229,23 @@ jobs:
         with:
           node-version: '24'
       - run: SIEGE_START=${{ matrix.start }} SIEGE_LIMIT=48 node tests/modern-siege-combined-game.test.mjs
+
+  buildings:
+    if: github.ref_name == 'expansions/buildings-river-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [classic, modern]
+        inns: ["", "1"]
+        river: ["", "1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/${{ matrix.edition }}-buildings-game.test.mjs
+        env:
+          BUILDINGS_INNS: ${{ matrix.inns }}
+          BUILDINGS_RIVER: ${{ matrix.river }}
