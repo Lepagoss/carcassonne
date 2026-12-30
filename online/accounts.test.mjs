@@ -91,6 +91,8 @@ try{
   assert.equal(publ.snapshot.startedAt,null);assert.deepEqual(publ.snapshot.waitingForPlayers,['p2']);
   const list=(await req('/api/public/rooms','GET',undefined,{cookie:player.cookie})).value.rooms;
   assert.equal(list.length,1);assert.equal(list[0].id,publ.room);assert.ok(!('token' in list[0]));
+  assert.deepEqual(list[0].participants,[{name:'Дима',rating:1000,status:'account',ready:null}]);
+  assert.ok(!JSON.stringify(list[0]).includes(admin.user.id));assert.ok(!JSON.stringify(list[0]).includes('example.invalid'));
   assert.equal((await req('/api/public/join','POST',{room},{cookie:player.cookie})).status,404);
   await stop();await start();
   assert.equal((await req('/api/public/rooms','GET',undefined,{cookie:player.cookie})).value.rooms.length,1);
@@ -104,6 +106,7 @@ try{
   const readyRoom=readyCreated.value,readyEndpoint='/api/rooms/'+readyRoom.room;
   const readyJoined=await req('/api/public/join','POST',{room:readyRoom.room},{cookie:player.cookie});
   assert.deepEqual(readyJoined.value.snapshot.waitingForPlayers,['p1','p2']);
+  assert.deepEqual(readyJoined.value.snapshot.seatInfo.map(p=>[p.rating,p.status,p.ready]),[[1000,'account',false],[1000,'account',false]]);
   assert.equal(readyJoined.value.snapshot.startedAt,null);
   assert.equal((await req(readyEndpoint+'/ready','POST',{ready:true},{token:readyRoom.token,cookie:player.cookie})).status,401);
   assert.equal((await req(readyEndpoint+'/ready','POST',{ready:true},{token:readyRoom.token,cookie:admin.cookie})).status,200);
@@ -147,6 +150,11 @@ try{
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.matches,1);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.xp,10);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.rating,1000);
+  const profile=(await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account;
+  assert.equal(profile.averageScore,state.effectiveScores.p1);assert.equal(profile.bestScore,state.effectiveScores.p1);
+  assert.equal(profile.recentMatches.length,1);assert.equal(profile.recentMatches[0].room,room);assert.equal(profile.recentMatches[0].score,state.effectiveScores.p1);
+  const ownPlayer=(await req('/api/auth/me','GET',undefined,{cookie:player.cookie})).value.account;
+  assert.equal(ownPlayer.averageScore,state.effectiveScores.p2);assert.equal(ownPlayer.recentMatches[0].score,state.effectiveScores.p2);
   assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1]})).status,401);
   assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1],cookie:admin.cookie})).status,401);
   const before=await req(endpoint,'GET',undefined,{token:tokens[1],cookie:player.cookie});assert.equal(before.value.phase,'finished');

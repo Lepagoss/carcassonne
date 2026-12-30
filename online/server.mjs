@@ -123,7 +123,7 @@ function bindAccount(r,actor,user){
   if(ids[index]===user.id)return r;
   if(ids[index]||ids.includes(user.id))fail(409,'ACCOUNT_SEAT_CONFLICT');
   ids[index]=user.id;claims[index]=r.session.revision;
-  const next={...r,accountIds:ids,accountClaimRev:claims};persistRoom(next);return next;
+  const next={...r,accountIds:ids,accountClaimRev:claims,lobbyRevision:(r.lobbyRevision||0)+1};persistRoom(next);return next;
 }
 function json(res,status,data,extra={}) {
   res.writeHead(status,{...extra,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',...(status===429?{'Retry-After':'60'}:{})});
@@ -166,6 +166,13 @@ function auth(req,r) {
   if(owned>=0&&owned!==i)fail(409,'ACCOUNT_SEAT_CONFLICT');
   return 'p'+(i+1);
 }
+function seatInfo(r, ratings=accounts.ratingsFor(r.accountIds||[])){
+  return r.session.state.players.map((p,i)=>({
+    name:p.name,rating:ratings.get(r.accountIds?.[i])??null,
+    status:r.seats[i]===null?'open':r.accountIds?.[i]?'account':'invited',
+    ready:r.requireReady===true?r.readySeats?.[i]===true:null
+  }));
+}
 function snapshot(r, actor, from=0, delta=false,chatCursor=null) {
   const timerSeconds=[30,60,90,120,180].includes(r.timerSeconds)?r.timerSeconds:0;
   const waitingForPlayers=waitingPlayers(r);
@@ -174,7 +181,7 @@ function snapshot(r, actor, from=0, delta=false,chatCursor=null) {
     events:[...events.filter(e=>e.type!=='tile_returned_to_deck'),...(r.turnPenalties?.[revision]?[{type:'time_penalty',playerId,points:r.turnPenalties[revision]}]:[])]}));
   const patch=deltaEnabled&&delta?boardPatch(r.session,from):null;
   const publicState=getPublicState(r.session,{includeBoard:!patch});
-  return {...publicState,...(patch||{}),...adjustedResults(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120,afkDeadlineAt:actualAfkDeadline(r),technicalResult:r.forfeit||null,technicalRanking:forfeitRanking(r),chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
+  return {...publicState,...(patch||{}),...adjustedResults(r),seatInfo:seatInfo(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120,afkDeadlineAt:actualAfkDeadline(r),technicalResult:r.forfeit||null,technicalRanking:forfeitRanking(r),chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
     ...(r.chatEnabled===true&&chatCursor!==null?{chat:chat.snapshot(r.id,chatCursor)}:{}),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
     waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,roomTitle:r.lobbyTitle||"Дружеская партия",publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
@@ -345,10 +352,13 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       return json(res,200,{room:r.id,token});
     }
     if(p==='/api/public/rooms'&&req.method==='GET'){
-      requireAccount(req);const now=Date.now(),result=[];
-      for(const r of rooms.values())if(r.publicLobby===true&&r.seats.includes(null)&&r.session.revision===0&&r.updated+30*60_000>now)
-        result.push({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120});
-      return json(res,200,{rooms:result.slice(0,100)});
+      requireAccount(req);const now=Date.now();
+      const open=[...rooms.values()].filter(r=>r.publicLobby===true&&r.seats.includes(null)&&r.session.revision===0&&r.updated+30*60_000>now).slice(0,100);
+      const ratings=accounts.ratingsFor(open.flatMap(r=>r.accountIds||[]));
+      const result=open.map(r=>({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,
+        participants:seatInfo(r,ratings).filter(p=>p.status!=='open'),
+        timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120}));
+      return json(res,200,{rooms:result});
     }
     if(p==='/api/public/create'&&req.method==='POST'){
       requireAuthOrigin(req);const user=requireAccount(req);

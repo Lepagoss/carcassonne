@@ -1104,7 +1104,7 @@
       needFullSnapshot=false;
       if(s.chat)applyChat(s.chat);
       if(ui.state&&s.accountSeatBound)ui.state.accountSeatBound=true;
-      const lobbyChanged=ui.state?.phase!==s.phase||JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[])||Boolean(ui.state?.waitingExpired)!==Boolean(s.waitingExpired);
+      const lobbyChanged=ui.state?.phase!==s.phase||(ui.state?.lobbyRevision||0)!==(s.lobbyRevision||0)||JSON.stringify(ui.state?.waitingForPlayers||[])!==JSON.stringify(s.waitingForPlayers||[])||Boolean(ui.state?.waitingExpired)!==Boolean(s.waitingExpired);
       const unchanged=previousRevision===s.revision&&!lobbyChanged;
       online.revision=s.revision;online.lobbyRevision=s.lobbyRevision||0;
       online.actor=s.actor;
@@ -1189,13 +1189,17 @@
       const s=ui.state;if(!s)return;
       const resumePanel=document.getElementById("resumePanel");resumePanel.hidden=false;resumePanel.style.display="";
       if(chatRoom!==online?.room){chatRoom=online?.room;chatCursor="0";chatRows=[];document.getElementById("chatMessages").replaceChildren();}
-      const readyPanel=document.getElementById("readyPanel"),waiting=s.requireReady&&s.waitingForPlayers?.length&&!s.waitingExpired;
+      const readyPanel=document.getElementById("readyPanel"),waiting=s.waitingForPlayers?.length&&!s.waitingExpired;
       readyPanel.hidden=!waiting;readyPanel.style.display=waiting?"":"none";
       if(waiting){
         const host=document.getElementById("readyPlayers");host.replaceChildren();
-        s.players.forEach((p,i)=>{const line=document.createElement("div");line.textContent=(s.readySeats?.[i]?"✓ ":"○ ")+p.name;host.append(line);});
+        s.players.forEach((p,i)=>{
+          const item=s.seatInfo?.[i],line=document.createElement("div");
+          const status=item?.status==="open"?"Свободно":item?.ready===true?"Готов":item?.status==="account"?(s.requireReady?"Не готов":"Место занято"):s.requireReady?"Ожидает готовности":"Место назначено";
+          line.textContent=p.name+(Number.isInteger(item?.rating)?" · Elo "+item.rating+" (предвар.)":"")+" · "+status;host.append(line);
+        });
         const isReady=s.readySeats?.[Number(online.actor.slice(1))-1]===true,btn=document.getElementById("readyButton");
-        btn.textContent=isReady?"Отменить готовность":"Я готов";
+        btn.hidden=!s.requireReady;btn.style.display=s.requireReady?"":"none";btn.textContent=isReady?"Отменить готовность":"Я готов";
       }
       const chatPanel=document.getElementById("chatPanel");chatPanel.hidden=!s.chatEnabled;chatPanel.style.display=s.chatEnabled?"":"none";
       for(const id of ["chatForm","chatEmojis"]){const el=document.getElementById(id);el.hidden=s.phase==="finished";el.style.display=el.hidden?"none":"";}
@@ -1979,6 +1983,7 @@
         const nameEl = document.createElement("span");
         nameEl.className = "player-name";
         nameEl.textContent = p.name+(p.id===online?.actor?" (вы)":"");
+        const rating=state.seatInfo?.[idx]?.rating;
         if(state.technicalResult?.offenderId===p.id)nameEl.textContent=p.name+" · AFK";
         if (state.winnerIds.includes(p.id)) {
           nameEl.textContent = `★ ${p.name}`;
@@ -2013,6 +2018,7 @@
           : `Если закончить: ${info.total-penalty}`;
         totalSpan.title="Включает незавершённые объекты и поля; может измениться";
         sub.append(dots, totalSpan);
+        if(Number.isInteger(rating)){const badge=document.createElement("span");badge.className="turn-meta";badge.title="Предварительный Elo";badge.textContent="Elo "+rating;sub.append(badge);}
 
         card.append(head, sub);
         if(penalty){const line=document.createElement("div");line.className="pending-line";line.textContent="Штраф за время: −"+penalty;card.append(line);}
