@@ -19,6 +19,7 @@ jobs:
       - run: node tests/tiles-check.mjs
       - run: node tests/engine.test.mjs
       - run: node tests/session.test.mjs
+      - run: node tests/replay.test.mjs
       - run: node online/smoke.mjs
       - run: node online/security.test.mjs
       - run: node online/rating.test.mjs

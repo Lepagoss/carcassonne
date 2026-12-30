@@ -29,6 +29,11 @@ const base='http://127.0.0.1:18126';
     const result=await p.locator('#winnerBanner').innerText();
     assert.match(result,/Техническое поражение: Дима/);assert.match(result,/Паша, Макар/);
     assert.match(await p.locator('#resultsSummary').innerText(),/Ходов: 0/);
+    await p.locator('#btnOpenReplay').click();await p.locator('#replayControls').waitFor();
+    assert.match(await p.locator('#replayLabel').innerText(),/Стартовое поле/);
+    await p.locator('#replayNext').click();assert.match(await p.locator('#replayLabel').innerText(),/Технический итог/);
+    assert.equal(await p.locator('#boardLayer .tile-cell').count(),1);
+    await p.locator('#replayExit').click();await p.locator('#resultsModal').waitFor();
     assert.equal(errors.length,0,errors.join('; '));
     console.log('AFK browser OK: grace countdown and same-revision terminal result with tied survivors');
   }finally{if(browser)await browser.close();if(child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}await fs.rm(dir,{recursive:true,force:true});}
