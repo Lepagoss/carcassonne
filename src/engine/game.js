@@ -1,3 +1,4 @@
+import {joustRiverInsertionOptions,stageJoustRiverInsertion} from "./joust-river-placement.js";
 import {joustSetupCells} from "../../data/joust-setup-graph.js";
 import {initJoustProtocol,nextJoustLand,reconcileJoustNominations,joustNominationOptions,nominateJoust,beginJoustTournament,joustRevealOptions,revealJoustEmblem,prepareJoustPrize,recordJoustPrize,finishJoustNominations} from "./joust-protocol.js";
 import {classicCountBoard} from "../../data/count-city-graph.js";
@@ -49,7 +50,7 @@ function createPlayers(inputs,allowSix=false) {
 
 /** @param {State} draft */
 function drawNext(draft,{skipPersonal=false}={}) {
-  if(draft.joust){Object.assign(draft,drawJoustTurn(draft));return;}
+  if(draft.joust){Object.assign(draft,draft.river?.tip?drawJoustRiver(draft):drawJoustTurn(draft));return;}
   if(draft.fantasy&&isClassic(draft)&&!draft.civic)Object.assign(draft,classicFairyStartBonus(draft));
   const payCivicFairy=()=>{if(draft.civic&&draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));};
   if (draft.river?.tip) {
@@ -219,7 +220,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if((ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if((ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
 }
 
@@ -254,8 +255,8 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     }
     state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"),options);
     if(ruleset.expansions.includes("jousts-crests")){
-      state.board=joustSetupCells();const defs=[...tileDefinitions(state).values()],prizes=shuffle(defs.filter(t=>t.deckGroup==="prize").flatMap(t=>Array(t.count).fill(t.id)),options.seed===undefined?Math.random:seededRandom("joust-prizes:"+options.seed));
-      const additionalLandTiles=defs.filter(t=>["inns-cathedrals","traders-builders"].includes(t.expansion)).reduce((n,t)=>n+t.count,0);Object.assign(state,initJoustProtocol(state,{land:[...state.deck].reverse(),prizes,additionalLandTiles}));
+      if(ruleset.start!=="river-i")state.board=joustSetupCells();const defs=[...tileDefinitions(state).values()],prizes=shuffle(defs.filter(t=>t.deckGroup==="prize").flatMap(t=>Array(t.count).fill(t.id)),options.seed===undefined?Math.random:seededRandom("joust-prizes:"+options.seed));
+      const additionalLandTiles=defs.filter(t=>["inns-cathedrals","traders-builders"].includes(t.expansion)).reduce((n,t)=>n+t.count,0);Object.assign(state,initJoustProtocol(state,{land:[...state.deck].reverse(),prizes,additionalLandTiles}));state.joust.boardInserted=ruleset.start!=="river-i";
     }
     if(state.fantasy&&!isClassic(state)){
       const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
@@ -264,7 +265,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
     if(["river-ii","river-i-ii"].includes(ruleset.start)){state.river=createClassicRiverII({combined:ruleset.start==="river-i-ii",seed:options.seed});state.board["0,0"].tileId="RIIA";}
     else if (ruleset.start==="river-i") {
-      const riverOptions={...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders"),tower:ruleset.expansions.includes("towers-thieves"),civic:ruleset.expansions.includes("messengers-mayors")};
+      const riverOptions={...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders"),tower:ruleset.expansions.includes("towers-thieves"),civic:ruleset.expansions.includes("messengers-mayors"),jousts:ruleset.expansions.includes("jousts-crests")};
       if(ruleset.expansions.includes("dragon-fairy"))Object.assign(state,createDoubleRiver(state,riverOptions));
       else{
        state.river=createRiver(ruleset.edition,riverOptions);
@@ -277,7 +278,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
 }
 
 /** @param {State} state @param {import("./types.js").Move} move */
-export function applyMove(state, move) { if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,true);return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,true); }
+export function applyMove(state, move) { if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,true);return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,true); }
 
 // An abbot about to complete its feature must be scored normally in 3.1.
 export function canRecallAbbot(state,move){
@@ -298,6 +299,7 @@ export function canRecallAbbot(state,move){
 export function previewOfficialPlacement(state,move){
   if(state.version!==2)throw new RangeError("Official preview expects v2");
   if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");
+  if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");
   if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,false);
   return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,false);
 }
@@ -381,6 +383,7 @@ function resolveMove(state, move, advance) {
   if (!tileId) throw new EngineError("INVALID_TILE");
   let next = structuredClone(state);
   if(state.river?.tip)Object.assign(next.river,riverStep(state,tileId,move));
+  if(next.joust?.requiredBend)delete next.joust.requiredBend;
   const player = next.players[next.currentPlayerIndex];
   const playerId = player.id;
   const { x, y, rotation } = move;
@@ -408,7 +411,8 @@ function resolveMove(state, move, advance) {
   if(next.count?.cityEnabled){next.count.turnScores=Object.fromEntries(state.players.map(p=>[p.id,p.score]));next.count.deferredPlan=beginCountScoringPlan(state,next,playerId).count.pending;}
   const stagedTrigger=next.civic?.stagedBuilderTriggered;
   if(next.civic)delete next.civic.stagedBuilderTriggered;
-  const triggered=stagedTrigger===undefined?detectBuilderTrigger(state,next,next.board[coordKey(x,y)]):stagedTrigger;
+  const placedForBuilder=[next.board[coordKey(x,y)],...(state.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])];
+  const triggered=stagedTrigger===undefined?detectBuilderTrigger(state,next,placedForBuilder):stagedTrigger;
   if(stagedTrigger)next.lastEvents.push({type:"builder_triggered",playerId});
   if(move.takeExtraTurn!==undefined&&(typeof move.takeExtraTurn!=="boolean"||!hasTraders(state)||!isClassic(state)||(!triggered&&!move.takeExtraTurn)))throw new EngineError("INVALID_BONUS_CHOICE");
   if(move.takeExtraTurn!==undefined)next.lastMove.takeExtraTurn=move.takeExtraTurn;
@@ -586,7 +590,8 @@ function finishPlacement(next,advance){
   if(next.joust)Object.assign(next,reconcileJoustNominations(next));
   if(next.count?.cityEnabled)next.count.completedWinners=[...new Set(next.lastEvents.filter(e=>e.type==="feature_scored"&&e.points>0).flatMap(e=>e.playerIds))];
   cleanupSpecials(next);
-  scoreGoodsAndPigs(next,next.board[coordKey(x,y)]);
+  scoreGoodsAndPigs(next,[next.board[coordKey(x,y)],...(next.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])]);
+  if(next.joust)delete next.joust.insertionCells;
   next.currentTileId=null;
   if(next.pendingPigChoices?.length)return next;
   if(next.civic){
@@ -792,3 +797,34 @@ export function getOfficialJoustNominationOptions(state,placement,viewerId){
  const next=structuredClone(state),{x,y,rotation}=placement;next.board[coordKey(x,y)]={x,y,rotation,tileId:state.currentTileId,meeple:null};return joustNominationOptions(state,next,{x,y},viewerId);
 }
 export function applyOfficialJoustReveal(state,actorId,choice){const next=revealJoustEmblem(state,actorId,choice);return next.joust.pending?next:drawJoustTurn(next);}
+
+// Single-tip modern River with tournaments. First bend requires a staged board
+// choice, then the ordinary bend placement and one scoring phase for both.
+function drawJoustRiver(state){
+ let next=structuredClone(state);next.currentTileId=null;
+ while(next.river.deck.length){
+  const id=next.river.deck.pop(),def=tileDefinition(next,id);
+  const waters=Object.entries(def.edges).filter(([_,v])=>v==='W').map(([d])=>d),bend=waters.length===2&&!((waters.includes('N')&&waters.includes('S'))||(waters.includes('E')&&waters.includes('W')));
+  next.currentTileId=id;
+  if(id==="MR12"&&!next.joust.boardInserted)throw new EngineError("JOUST_RIVER_INSERTION_BLOCKED");
+  if(!next.joust.boardInserted&&bend){if(joustRiverInsertionOptions(next,id,tileDefinitions(next)).length){next.joust.riverPending=true;return next;}}
+  else if(getValidPlacements(next,id).length)return next;
+  next.discardedTiles.push(id);next.lastEvents.push({type:'tile_discarded',tileId:id,river:true,provisional:true});next.currentTileId=null;
+ }
+ if(!next.joust.boardInserted)throw new EngineError('JOUST_RIVER_INSERTION_BLOCKED');
+ next.river.openEndsAtExhaustion=next.river.tip?[structuredClone(next.river.tip)]:[];next.river.tip=null;return drawJoustTurn(next);
+}
+export function getOfficialJoustRiverOptions(s,viewerId=null){
+ if(!s.joust?.riverPending||s.joust.observationOnly)return null;const actorId=s.players[s.currentPlayerIndex].id,defs=tileDefinitions(s);
+ const options=joustRiverInsertionOptions(s,s.currentTileId,defs).map(option=>{
+  if(viewerId!==actorId)return option;const staged=stageJoustRiverInsertion(s,s.currentTileId,option,defs),cells=Object.values(staged.board).filter(c=>c.setupGroupId==='modern-joust');
+  return {...option,nominationOptions:joustNominationOptions(s,staged,cells,actorId,defs)};
+ });return {kind:'river-insertion',actorId,options};
+}
+export function applyOfficialJoustRiverInsertion(s,id,action){
+ const o=getOfficialJoustRiverOptions(s,id);if(!o||o.actorId!==id||!action||typeof action!=='object'||!action.choice)throw new EngineError('JOUST_RIVER_INSERTION_REQUIRED');
+ let next=stageJoustRiverInsertion(s,s.currentTileId,action.choice,tileDefinitions(s));delete next.joust.riverPending;
+ const cells=Object.values(next.board).filter(c=>c.setupGroupId==='modern-joust');next.joust.insertionCells=cells.map(({x,y})=>({x,y}));
+ next.lastEvents=[{type:'joust_board_inserted',playerId:id,cells:cells.map(({x,y,tileId,rotation})=>({x,y,tileId,rotation}))}];
+ if(action.nomination!=null)next=nominateJoust(s,next,cells,id,action.nomination);return next;
+}

@@ -61,7 +61,8 @@ export function detectBuilderTrigger(state,next,newCell){
  const index=graph(next);
  const builder=specialsAt(existing).find(s=>s.type==="builder"&&s.playerId===actor.id);
  const root=component(index,existing,builder.segmentId);
- if(!root||!index.features.get(root)?.segments.some(s=>s.x===newCell.x&&s.y===newCell.y))return false;
+ const added=Array.isArray(newCell)?newCell:[newCell];
+ if(!root||!index.features.get(root)?.segments.some(s=>added.some(c=>s.x===c.x&&s.y===c.y)))return false;
  if(!isClassic(state)){
    removeSpecialPiece(next.board[coordKey(existing.x,existing.y)],builder);
    next.pendingBuilder=true;
@@ -93,13 +94,14 @@ export function cleanupSpecials(next){
 export function scoreGoodsAndPigs(next,newCell){
  if(!hasTraders(next))return;
  const index=graph(next), tiles=tileDefinitions(next),actor=next.players[next.currentPlayerIndex];
+ const added=Array.isArray(newCell)?newCell:[newCell];
  let shieldCity=false;
  for(const feature of index.features.values()){
    if(feature.type!=="city"||feature.openEdges!==0||!feature.segments.some(s=>{
-     if(s.x===newCell.x&&s.y===newCell.y)return true;
-     if(!tiles.get(newCell.tileId)?.personal)return false;
+     if(added.some(c=>s.x===c.x&&s.y===c.y))return true;
+     const personal=added.find(c=>tiles.get(c.tileId)?.personal);if(!personal)return false;
      const cell=next.board[coordKey(s.x,s.y)],city=tiles.get(cell.tileId).cities.find(c=>c.id===s.segmentId);
-     return city.edges.some(d=>{const p=getNeighbor(s.x,s.y,rotateDir(d,cell.rotation));return p.x===newCell.x&&p.y===newCell.y;});
+     return city.edges.some(d=>{const p=getNeighbor(s.x,s.y,rotateDir(d,cell.rotation));return p.x===personal.x&&p.y===personal.y;});
    }))continue;
    for(const seg of feature.segments){
      const city=tiles.get(next.board[coordKey(seg.x,seg.y)].tileId).cities.find(c=>c.id===seg.segmentId);

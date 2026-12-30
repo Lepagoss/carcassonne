@@ -2,12 +2,12 @@
 import { normalizeRuleset } from "./ruleset-config.js";
 import { tileDefinitions } from "./tile-registry.js";
 const modules=["river","abbot","inns-cathedrals","traders-builders"];
-export const OFFLINE_ENGINE_VERSION="official-offline-v2.16";
+export const OFFLINE_ENGINE_VERSION="official-offline-v2.17";
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?
   Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export function offlineProfile(selection){
  const profile=normalizeRuleset(selection);
- if(profile.expansions.some(x=>!modules.includes(x)&&!((x==="count-king-robber"&&["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(profile.classicSixMode))||((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1"))&&!(x==="jousts-crests"&&profile.edition==="modern-2025"&&selection.experimentalJousts&&profile.expansions.every(y=>["jousts-crests","abbot","inns-cathedrals","traders-builders"].includes(y)))&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="messengers-mayors"&&profile.edition==="modern-2025"&&selection.experimentalModernCivic)&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||(!["standard","river-i"].includes(profile.start)&&!(["river-ii","river-i-ii"].includes(profile.start)&&selection.experimentalClassicRiverII)&&!(profile.start==="count-city"&&selection.experimentalClassicCountCity)))
+ if(profile.expansions.some(x=>!modules.includes(x)&&!((x==="count-king-robber"&&["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(profile.classicSixMode))||((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1"))&&!(x==="jousts-crests"&&profile.edition==="modern-2025"&&selection.experimentalJousts&&profile.expansions.every(y=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river"].includes(y)))&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="messengers-mayors"&&profile.edition==="modern-2025"&&selection.experimentalModernCivic)&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||(!["standard","river-i"].includes(profile.start)&&!(["river-ii","river-i-ii"].includes(profile.start)&&selection.experimentalClassicRiverII)&&!(profile.start==="count-city"&&selection.experimentalClassicCountCity)))
    throw new RangeError("Ruleset not implemented in the offline engine");
  const tiles=[...tileDefinitions({version:2,ruleset:profile}).values()].sort((a,b)=>a.id.localeCompare(b.id,"en"));
  const tileManifest=canonical(tiles);
@@ -96,3 +96,5 @@ export function enumerateModernJoustBaseCandidates(){
 }
 
 export function enumerateModernJoustTraderCandidates(){return enumerateModernJoustBaseCandidates().map(p=>({...p,expansions:[...p.expansions,"traders-builders"]}));}
+
+export function enumerateModernJoustRiverCandidates(){return [...enumerateModernJoustBaseCandidates(),...enumerateModernJoustTraderCandidates()].map(p=>({...p,expansions:[...p.expansions,"river"]}));}

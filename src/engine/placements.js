@@ -40,7 +40,7 @@ function constraints(board, x, y, definitions) {
 
 /** @param {State} state @param {string|null} [tileId] @returns {Placement[]} */
 export function getValidPlacements(state, tileId = state.currentTileId) {
-  if (state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending||state.phase === "finished" || tileId === null) return [];
+  if (state.joust?.riverPending||state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending||state.phase === "finished" || tileId === null) return [];
   if(tileId===DOUBLE_LAKE_A&&state.river?.double)return getDoubleLakePlacements(state);
   const definitions = tileDefinitions(state);
   if(definitions.get(tileId)?.personal)return state.civic?.selectedPersonal&&tileId===state.currentTileId?personalTileOptions(state).map(p=>({...p,rotation:0})):[];
@@ -70,7 +70,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
 
 /** @param {State} state @param {Placement & {tileId?: string}} placement */
 export function validatePlacement(state, placement) {
-  if(state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending)throw new EngineError("DECISION_REQUIRED");
+  if(state.joust?.riverPending||state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending)throw new EngineError("DECISION_REQUIRED");
   if (state.phase !== "playing") throw new EngineError(ERROR_CODES.GAME_FINISHED);
   if (placement == null) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   const { x, y, rotation, tileId = state.currentTileId } = placement;

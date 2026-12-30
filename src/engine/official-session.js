@@ -1,5 +1,5 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision,applyOfficialJoustReveal } from "./game.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision,applyOfficialJoustReveal,applyOfficialJoustRiverInsertion } from "./game.js";
 import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
@@ -10,6 +10,8 @@ export function createOfficialSession({edition,expansions=[],players,seed=Math.r
  return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalJousts?{experimentalJousts:true}:{}),...(experimentalClassicCountCity?{experimentalClassicCountCity:true,classicCountFlags}:{}),...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
+ if(session.state.joust?.riverPending){if(session.state.players[session.state.currentPlayerIndex].id!==actor||!move||Object.keys(move).length!==1||!Object.hasOwn(move,"joustRiverInsertion"))throw new RangeError("Tournament River insertion required");const state=applyOfficialJoustRiverInsertion(session.state,actor,move.joustRiverInsertion);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
+ if(Object.hasOwn(move,"joustRiverInsertion"))throw new RangeError("No Tournament River insertion pending");
  const jout=session.state.joust?.pending;
  if(jout){if(jout.kind!=="reveal"||jout.order[jout.cursor]!==actor||!move||Object.keys(move).length!==1||!Object.hasOwn(move,"joustReveal"))throw new RangeError("Tournament reveal required");const state=applyOfficialJoustReveal(session.state,actor,move.joustReveal);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
  if(Object.hasOwn(move,"joustReveal"))throw new RangeError("No tournament reveal pending");

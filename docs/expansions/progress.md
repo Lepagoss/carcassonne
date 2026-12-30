@@ -47,6 +47,8 @@
 
 - Modern Jousts first-bend River insertion geometry tested for both tournament orientations/four directions, with exterior matching and outward continuation. Helper is isolated; next connect the authoritative River draw, choice/replay/nomination pipeline, then Dragon/Tower/Civic.
 
+- Modern Jousts + single-tip River: 36 additional candidates, 36 complete seeded matches/replays, 36 tournament board insertions, zero blocked River draws in this matrix. Explicit choice/replay/nomination on the board, forced outward bend, one scoring phase for both. Double River/Dragon next; physical review and training remain gated.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.
