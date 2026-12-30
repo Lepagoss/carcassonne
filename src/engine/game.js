@@ -1,3 +1,4 @@
+import {createClassicRiverII} from "./classic-river-ii.js";
 // @ts-check
 import {DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP,DOUBLE_LAKE_B,lakeFootprint} from "../../data/tiles-dragon-river.js";
 import {footprintCells} from "./multi-tile-placement.js";
@@ -47,7 +48,11 @@ function drawNext(draft,{skipPersonal=false}={}) {
   if(draft.fantasy&&isClassic(draft)&&!draft.civic)Object.assign(draft,classicFairyStartBonus(draft));
   const payCivicFairy=()=>{if(draft.civic&&draft.fantasy&&isClassic(draft))Object.assign(draft,classicFairyStartBonus(draft));};
   if (draft.river?.tip) {
-    if(draft.river.double){
+    if(draft.river.classicII){
+      while(draft.river.deck.length){const id=draft.river.deck.pop();if(getValidPlacements(draft,id).length){draft.currentTileId=id;payCivicFairy();return;}
+        draft.discardedTiles.push(id);if(id==="RIIK")draft.river.normalLakeDiscarded=true;draft.lastEvents.push({type:"tile_discarded",tileId:id,river:true,provisional:true});}
+      draft.river.openEndsAtExhaustion=structuredClone(draft.river.tips);draft.river.tip=null;draft.river.tips=[];
+    }else if(draft.river.double){
       // Provisional interpretation for experimental-only tests: the base
       // unplaceable-card discard rule applies to river draws too. Mandatory
       // lake discards / open ends are explicitly recorded for independent review.
@@ -207,9 +212,9 @@ export function createGame(options = {}) {
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
-  const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode});
-  if((ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+  const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart});
+  if((["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city")|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
 }
 
@@ -241,13 +246,14 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
       const towerDeck=shuffle([...tileDefinitions(state).values()].filter(t=>t.deckGroup==="tower").map(t=>t.id),options.seed===undefined?Math.random:seededRandom("tower:"+options.seed));
       Object.assign(state,initTowerState(state,{towerDeck,experimentalSupply:options.experimentalTowerSupply===true}));
     }
-    state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="tower"),options);
+    state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"),options);
     if(state.fantasy&&!isClassic(state)){
       const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
     }
     if(ruleset.expansions.includes("inns-cathedrals"))for(const p of state.players)p.bigLeft=1;
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
-    if (ruleset.start==="river-i") {
+    if(["river-ii","river-i-ii"].includes(ruleset.start)){state.river=createClassicRiverII({combined:ruleset.start==="river-i-ii",seed:options.seed});state.board["0,0"].tileId="RIIA";}
+    else if (ruleset.start==="river-i") {
       const riverOptions={...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders"),tower:ruleset.expansions.includes("towers-thieves"),civic:ruleset.expansions.includes("messengers-mayors")};
       if(ruleset.expansions.includes("dragon-fairy"))Object.assign(state,createDoubleRiver(state,riverOptions));
       else{
@@ -266,6 +272,7 @@ export function applyMove(state, move) { return state.civic&&!isClassic(state)?s
 // An abbot about to complete its feature must be scored normally in 3.1.
 export function canRecallAbbot(state,move){
   const player=state.players[state.currentPlayerIndex];
+  if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement)return false;
   if(!state.ruleset?.expansions.includes("abbot")||player.abbotLeft!==0||move.meeple||move.special)return false;
   const cell=Object.values(state.board).find(c=>followersAt(c).some(m=>m.piece==="abbot"&&m.playerId===player.id));
   if(!cell)return false;
@@ -344,6 +351,7 @@ function resolveMove(state, move, advance) {
   if(state.fantasy?.pending||state.pendingFairy)throw new EngineError("DRAGON_DECISION_REQUIRED");
   if(state.pendingPigChoices?.length)throw new EngineError("PIG_CHOICE_REQUIRED");
   if(state.civic?.pending)throw new EngineError("CIVIC_DECISION_REQUIRED");
+  if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement&&[move.meeple,move.special,move.barn,move.towerAction,move.princessRemoval,move.portalMeeple,move.fairyTarget,move.recallAbbot].some(Boolean))throw new EngineError("FORBIDDEN_VOLCANO");
   const meeple = validateMove(state, move);
   const special=validateSpecial(state,move);
   if(move.barn!=null&&(!state.civic||!isClassic(state)||typeof move.barn!=="object"||Array.isArray(move.barn)||meeple||special||move.towerAction||move.recallAbbot||move.princessRemoval||move.portalMeeple||move.fairyTarget))throw new EngineError("INVALID_BARN_PLACEMENT");
@@ -499,7 +507,7 @@ export function applyOfficialTowerGrowth(state,id,choices){
   return next;
 }
 export function getOfficialTowerOptions(state,move){
-  if(!state.tower||state.tower.pending||state.pendingRansom)return {floors:[],watchmen:[],ransom:[]};
+  if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||!state.tower||state.tower.pending||state.pendingRansom)return {floors:[],watchmen:[],ransom:[]};
   validateMove(state,{...move,meeple:null});
   const tile=tileDefinition(state,state.currentTileId);let next=structuredClone(state);
   const double=tile.id===DOUBLE_LAKE_A;
@@ -531,6 +539,7 @@ export function getOfficialCivicOptions(state,move){
   }
   if(state.civic.pending)return {decision:structuredClone(state.civic.pending)};
   if(!move)return {};
+  if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement)return {barns:[]};
   validateMove(state,{...move,meeple:null});
   const next=structuredClone(state),tile=tileDefinition(state,state.currentTileId);
   next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
@@ -597,7 +606,7 @@ export function applyOfficialDragonDecision(state,actorId,direction,hoard){
 }
 // Client uses these options after choosing a legal tile position; no draw, no mutation.
 export function getClassicFantasyOptions(state,move){
-  if(!state.fantasy||state.fantasy.pending) return {};
+  if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||!state.fantasy||state.fantasy.pending) return {};
   validateMove(state,{...move,meeple:null});
   const tile=tileDefinition(state,state.currentTileId),next=structuredClone(state);
   if(tile.id===DOUBLE_LAKE_A)next.board=putDoubleLake({...state,board:next.board},move);
@@ -606,6 +615,7 @@ export function getClassicFantasyOptions(state,move){
   return {fairy,princess:tile.symbol==="princess"?princessTargets(next,move,tile.princessSegmentId):[],portal:tile.symbol==="portal"?remotePortalOptions(next).filter(o=>o.x!==move.x||o.y!==move.y):[]};
 }
 function completeTurn(next,advance){
+  const riverExtra=next.river?.classicII&&next.lastMove?.tileId==="RIIL";
   if(hasTraders(next)){
     const actor=next.players[next.currentPlayerIndex];
     if(next.pendingBuilder){actor.builderLeft=1;delete next.pendingBuilder;}
@@ -613,8 +623,8 @@ function completeTurn(next,advance){
     next.pendingBonus=false;
   }
   next.turnNumber++;
-  if(!next.bonusTurn)next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;
-  if(advance)drawNext(next);
+  if(!next.bonusTurn&&!riverExtra)next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;
+  if(advance)drawNext(next,{skipPersonal:riverExtra});
   return next;
 }
 export function applyPigChoice(state,actorId,returnFarmer){
@@ -635,7 +645,7 @@ function afterScoring(next,advance){
     next.fantasy.fairyEligible=false;
     if(options.length){next.pendingFairy={actorId,options};return next;}
   }
-  if(next.tower&&isClassic(next)){
+  if(next.tower&&isClassic(next)&&!(next.river?.classicII&&next.lastMove?.tileId==="RIIL")){
     const options=ransomOptions(next);
     if(options.length){next.pendingRansom={actorId:next.players[next.currentPlayerIndex].id,options};return next;}
   }

@@ -4,10 +4,10 @@ import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { OFFLINE_ENGINE_VERSION } from "./official-profile.js";
-export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null}){
+export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false}){
  if(typeof seed!=="string"&&typeof seed!=="number")throw new RangeError("Invalid seed");
- const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode});
- return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
+ const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII});
+ return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
  const civic=session.state.civic?.pending,tower=session.state.tower?.pending,ransom=session.state.pendingRansom,pending=session.state.pendingPigChoices?.[0],fairy=session.state.pendingFairy,dragon=session.state.fantasy?dragonDecision(session.state):null;

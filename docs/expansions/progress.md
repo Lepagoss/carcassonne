@@ -33,6 +33,8 @@
 
 - #6 partial classic Cultists and combined King/Robber + Cultists: authoritative shrine placement restrictions, adjacency challenges, complete/tie/loss/return pipeline, four piece types, portal and wagon reoccupation, Abbey interaction and unresolved final scoring. Targeted phase tests and 16 complete matches/replays (including all enabled earlier modules) passed. 1,152 additional provisional candidates; full sharded matrix pending. River II, Count city and modern #6 remain disabled.
 
+- #6 River II, classic and combined River I+II: authoritative fork, two tips and legal edge/bend checks, no-meeple volcanic lake and same-player normal turn, optional Inn and pigsty (including Barn). Strict 600 setup trials expose 109 blocked cases; explicit provisional fallback completed 600 starts with 25 unfinished rivers, 16 full games/replays and targeted scoring tests pass. Full 2,304-case matrix configured; do not train. Count city and modern #6 still disabled.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.

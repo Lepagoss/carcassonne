@@ -1,3 +1,5 @@
+import {classicRiverIIStep} from "./classic-river-ii.js";
+import {tileDefinitions} from "./tile-registry.js";
 import { doubleRiverStep } from "./double-river.js";
 import {MODERN_CIVIC} from "../../data/tiles-civic.js";
 import {MODERN_TOWERS_THIEVES} from "../../data/tiles-tower.js";
@@ -19,6 +21,7 @@ export function createRiver(edition,{seed,inns=false,traders=false,tower=false,c
  return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }
 export function riverStep(state,tileId,move){
+ if(state.river?.classicII)return classicRiverIIStep(state,tileId,move,tileDefinitions(state));
  if(state.river?.double)return doubleRiverStep(state,tileId,move);
  const {x,y,rotation}=move;
  const river=state.river;

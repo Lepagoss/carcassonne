@@ -49,7 +49,13 @@ jobs:
       - run: node tests/expansion-six-primitives.test.mjs
       - run: node tests/expansion-six-manifest.test.mjs
       - run: node tests/classic-cultists-phase.test.mjs
+      - run: node tests/classic-river-ii.test.mjs
+      - run: node tests/classic-river-ii-phase.test.mjs
+      - run: KING_LIMIT=4 node tests/classic-king-robber-game.test.mjs
+      - run: CULT_LIMIT=4 node tests/classic-cultists-game.test.mjs
+      - run: RII_LIMIT=4 node tests/classic-river-ii-game.test.mjs
   classic-king-robber:
+    if: github.ref_name == 'expansions/classic-king-robber-engine' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -63,6 +69,7 @@ jobs:
           node-version: '24'
       - run: KING_START=${{ matrix.start }} KING_LIMIT=72 node tests/classic-king-robber-game.test.mjs
   classic-cultists:
+    if: github.ref_name == 'expansions/classic-cultists-engine' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -75,6 +82,20 @@ jobs:
         with:
           node-version: '24'
       - run: CULT_START=${{ matrix.start }} CULT_LIMIT=72 node tests/classic-cultists-game.test.mjs
+  classic-river-ii:
+    if: github.ref_name == 'expansions/classic-river-ii-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648, 720, 792, 864, 936, 1008, 1080, 1152, 1224, 1296, 1368, 1440, 1512, 1584, 1656, 1728, 1800, 1872, 1944, 2016, 2088, 2160, 2232]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: RII_START=${{ matrix.start }} RII_LIMIT=72 node tests/classic-river-ii-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

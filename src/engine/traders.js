@@ -24,7 +24,7 @@ function ownsMeeple(board,index,root,playerId){
 function available(player,type){return player[type+"Left"]===1;}
 function proper(type,role){return type==="builder"?role==="road"||role==="city":type==="pig"&&role==="field";}
 export function getValidSpecialSpots(state,move){
- if(!hasTraders(state)||state.pendingPigChoices?.length||move.recallAbbot||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)||move.towerAction||move.princessRemoval||move.fairyTarget||(isClassic(state)&&move.portalMeeple))return [];
+ if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||!hasTraders(state)||state.pendingPigChoices?.length||move.recallAbbot||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)||move.towerAction||move.princessRemoval||move.fairyTarget||(isClassic(state)&&move.portalMeeple))return [];
  const meeple=validateMove(state,move)??(!isClassic(state)?move.portalMeeple:null);
  const p=state.players[state.currentPlayerIndex];
  if(!isClassic(state)){
@@ -155,8 +155,13 @@ export function classicPigBonus(state,feature,playerId,index){
  const hasPig=feature.segments.some(seg=>{
    return specialsAt(state.board[coordKey(seg.x,seg.y)]).some(s=>s.type==="pig"&&s.playerId===playerId&&s.segmentId===seg.segmentId);
  });
- if(!hasPig)return 0;
- return [...feature.cities].filter(id=>index.features.get(id)?.openEdges===0).length;
+ const cities=[...feature.cities].filter(id=>index.features.get(id)?.openEdges===0).length;
+ return (hasPig?cities:0)+classicPigstyBonus(state,feature,index);
+}
+export function classicPigstyBonus(state,feature,index){
+ if(!hasTraders(state)||!isClassic(state)||feature.type!=="field")return 0;
+ const hasPigsty=feature.segments.some(seg=>tileDefinition(state,state.board[coordKey(seg.x,seg.y)].tileId)?.fields.find(f=>f.id===seg.segmentId)?.pigsty);
+ return hasPigsty?[...feature.cities].filter(id=>index.features.get(id)?.openEdges===0).length:0;
 }
 export function goodsBonus(state,player){
  if(!hasTraders(state))return 0;

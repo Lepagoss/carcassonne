@@ -35,9 +35,9 @@ function candidates(state, move) {
     if(tile.monastery||tile.shrine) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
     if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});
   }
-  const free = ["volcano","hoard"].includes(tile.symbol)?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||
+  const free = tile.noMeepleOnPlacement||["volcano","hoard"].includes(tile.symbol)?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||
     !taken.has(bySegment.get(segmentKey(x, y, s.segmentId)))&&!(state.civic&&s.type==="field"&&barnsIn(state,index,bySegment.get(segmentKey(x,y,s.segmentId))).length));
-  if(state.civic&&!["volcano","hoard"].includes(tile.symbol)){
+  if(state.civic&&!tile.noMeepleOnPlacement&&!["volcano","hoard"].includes(tile.symbol)){
     const special=civicPlacementOptions({...state,board},{x,y}).map(({x,y,...rest})=>rest);
     spots.push(...special);free.push(...special);
   }
@@ -56,7 +56,7 @@ export function validateMove(state, move) {
   validatePlacement(state, move);
   const choice = move.meeple;
   if (choice == null) return null;
-  if(["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))throw new EngineError("FORBIDDEN_VOLCANO");
+  if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))throw new EngineError("FORBIDDEN_VOLCANO");
   const p=state.players[state.currentPlayerIndex];
   if(!(p[followerSupplyKey(choice.piece)]>0))throw new EngineError("NO_MEEPLES_LEFT");
   const { spots, free } = candidates(state, move);
@@ -73,6 +73,6 @@ export function getMeepleRestrictions(state, move) {
   const p=state.players[state.currentPlayerIndex];
   const empty = spot=>!(p[followerSupplyKey(spot.piece)]>0);
   return spots.filter(spot => empty(spot) || !free.includes(spot)).map(spot => ({
-    ...spot, code: ["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
+    ...spot, code: (tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol))?"FORBIDDEN_VOLCANO":empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
   }));
 }

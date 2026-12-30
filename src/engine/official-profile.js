@@ -2,17 +2,17 @@
 import { normalizeRuleset } from "./ruleset-config.js";
 import { tileDefinitions } from "./tile-registry.js";
 const modules=["river","abbot","inns-cathedrals","traders-builders"];
-export const OFFLINE_ENGINE_VERSION="official-offline-v2.11";
+export const OFFLINE_ENGINE_VERSION="official-offline-v2.12";
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?
   Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export function offlineProfile(selection){
  const profile=normalizeRuleset(selection);
- if(profile.expansions.some(x=>!modules.includes(x)&&!((x==="count-king-robber"&&["king-robber","cultists","king-robber-cultists"].includes(profile.classicSixMode))||((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1"))&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="messengers-mayors"&&profile.edition==="modern-2025"&&selection.experimentalModernCivic)&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||!["standard","river-i"].includes(profile.start))
+ if(profile.expansions.some(x=>!modules.includes(x)&&!((x==="count-king-robber"&&["king-robber","cultists","king-robber-cultists","river-only"].includes(profile.classicSixMode))||((x==="princess-dragon"||x==="tower"||(x==="abbey-mayor"&&selection.experimentalClassicAbbeyEnd))&&profile.edition==="classic-2.1"))&&!(x==="dragon-fairy"&&profile.edition==="modern-2025")&&!(x==="messengers-mayors"&&profile.edition==="modern-2025"&&selection.experimentalModernCivic)&&!(x==="towers-thieves"&&profile.edition==="modern-2025"&&selection.experimentalTowerSupply))||(profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")&&!selection.experimentalDoubleRiver)||(!["standard","river-i"].includes(profile.start)&&!(["river-ii","river-i-ii"].includes(profile.start)&&selection.experimentalClassicRiverII)))
    throw new RangeError("Ruleset not implemented in the offline engine");
  const tiles=[...tileDefinitions({version:2,ruleset:profile}).values()].sort((a,b)=>a.id.localeCompare(b.id,"en"));
  const tileManifest=canonical(tiles);
  return {profile,engine:OFFLINE_ENGINE_VERSION,tileManifest,trainingEligible:false,
-   reason:["king-robber","cultists","king-robber-cultists"].includes(profile.classicSixMode)?"Partial expansion #6; physical and interaction review incomplete":profile.expansions.includes("messengers-mayors")?"Provisional modern civic interactions and independent endpoint/physical review":profile.expansions.includes("abbey-mayor")?"Provisional 2024 final Abbey round, physical and interaction review":profile.expansions.includes("towers-thieves")?"Provisional mandatory foundation with depleted shared supply requires official ruling":profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")?"Provisional river-discard/end handling requires official interaction review":"Physical tile/interaction review and signed-off per-profile evidence are not complete"};
+   reason:["river-ii","river-i-ii"].includes(profile.start)?"Provisional River II blocked-draw/end interpretation and physical review":["king-robber","cultists","king-robber-cultists","river-only"].includes(profile.classicSixMode)?"Partial expansion #6; physical and interaction review incomplete":profile.expansions.includes("messengers-mayors")?"Provisional modern civic interactions and independent endpoint/physical review":profile.expansions.includes("abbey-mayor")?"Provisional 2024 final Abbey round, physical and interaction review":profile.expansions.includes("towers-thieves")?"Provisional mandatory foundation with depleted shared supply requires official ruling":profile.expansions.includes("dragon-fairy")&&profile.expansions.includes("river")?"Provisional river-discard/end handling requires official interaction review":"Physical tile/interaction review and signed-off per-profile evidence are not complete"};
 }
 export async function profileDigest(selection){
  const spec=offlineProfile(selection);
@@ -73,4 +73,8 @@ export function enumerateClassicKingRobberCandidates(){
 
 export function enumerateClassicCultistsCandidates(){
  return enumerateClassicKingRobberCandidates().flatMap(p=>["cultists","king-robber-cultists"].map(classicSixMode=>({...p,classicSixMode})));
+}
+
+export function enumerateClassicRiverIICandidates(){
+ return enumerateClassicKingRobberCandidates().flatMap(p=>["river-only","king-robber","cultists","king-robber-cultists"].map(classicSixMode=>({...p,classicSixMode,classicStart:p.expansions.includes("river")?"river-i-ii":"river-ii",experimentalClassicRiverII:true})));
 }
