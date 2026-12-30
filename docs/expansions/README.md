@@ -8,7 +8,7 @@
 - Classic ruleset: [2.1 base + supplements](https://cundco.de/media/06/fa/39/1715104334/base-game-2-1-rules.pdf?ts=1773928788); each classic expansion's corresponding 2.1 rule and combination clarifications. Modern ruleset: [3.0 base + supplements](https://cundco.de/media/db/e5/fa/1715104325/cc-3-0-rules-supplemental.pdf?ts=1773928855) + ten 2025 expansion rulebooks and [official multi-expansion FAQ](https://cundco.de/media/cc/c6/4c/1758720966/CC_expansions_FAQ.pdf?ts=1758720966). No silently combining versions.
 - Existing deployed engine currently returns and reshuffles an unplaceable tile; both official base rulebooks instead discard a tile that cannot be placed and draw again. Preserve legacy v1 behavior for existing games/replays and previously trained checkpoints; implement the official discard as part of the new version, with explicit event and deck conservation test. This is a separate migration, not a bug fix on live rooms. Confirm equality on ordinary legal moves and document the expected statistical change for bot training.
 - Current 2–5 player base remains; official sixth seat becomes available when expansion 1 supplies the extra color (only after UI/engine/server support is tested). No other unofficial rule toggles hidden in official profiles.
-- **Not all mechanics have been audited at full tile/edge level.** For modern 5,7,8 PDFs the indexed official links did not open in the search tool; publisher summaries and the combination FAQ establish roadmap scope, not implementation details. Read full rule editions and all applicable FAQ sections before coding a module. No protected scans or copied card artwork are added.
+- **Not all mechanics have been audited at full tile/edge level.** Official English rulebooks and the modern FAQ have been downloaded and audited at textual-rule level; see [rule audit](all-major-rule-audit.md) and [source manifest](source-manifest.json). Physical card topology and cross-module cases remain to be verified before implementations become playable. No protected scans or copied card artwork are added.
 
 ## Catalog
 
@@ -22,7 +22,7 @@
 | 4 | Tower | Towers & Thieves | Classic capture/ransom vs modern watchman/thief scoring |
 | 5 | Abbey & Mayor | Messengers & Mayors | Different figures, personal tiles, alternate ending |
 | 6 | Count, King & Robber | Jousts & Crests | Classic alternative starts/awards vs modern tournaments, staged draw |
-| 7 | — (old Catapult belongs to earlier edition) | Siege & Defence | Fortress and defense interactions; not yet audited |
+| 7 | — (old Catapult belongs to earlier edition) | Siege & Defence | Fortress and defense interactions; text audited, geometry pending |
 | 8 | Bridges, Castles & Bazaars | Castles & Bridges | Modified topology/overlay; auction vs new castle/barn mechanisms |
 | 9 | Hills & Sheep | Sheep & Shepherds | Random sheep pool, cash out and revised field rules |
 | 10 | Under the Big Top | Circus & Artists | Circus/pyramid special scoring and return actions |
@@ -33,7 +33,7 @@ The two mini expansions and 1,2 ship first in the development line. The official
 
 1. Choose edition (Classic or 2025). Changing it clears incompatible selections and requests confirmation if a draft has selected modules.
 2. Select basics and numbered expansions with short rules summaries, enabled previews, status, approximate tile count once verified; optional preset Base / River & Abbot / Starter Box / custom.
-3. Display selected start mode and player limit, settings from current room (timer, visibility, remaining tile list), ruleset summary/version, and availability/compatibility explanation. Classic River I, River II and Count city are explicit mutually exclusive first-phase start choices until a separately audited combined variant is supported. Expansion 6 retains its submodules only after official interactions are checked.
+3. Display selected start mode and player limit, settings from current room (timer, visibility, remaining tile list), ruleset summary/version, and availability/compatibility explanation. Classic River I, River II, combined River I+II, and Count city are separate draft start profiles; the combined rivers use one source and lake. Count city cannot be combined with rivers. Expansion 6 retains its submodules only after official interactions are checked.
 4. Lock the normalized ruleset at room creation and show it on the join card, room preview, HUD, history and results. Matchmaking and Elo buckets must not compare different rulesets without a deliberate policy. No changes after the first move; invitees see all settings beforehand.
 5. Planned modules can be explored in a draft UI, but cannot create a playable room. Release gate requires authoritative engine full tests and explicit user approval, no accidental deployment.
 

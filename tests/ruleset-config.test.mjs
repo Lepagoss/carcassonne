@@ -12,6 +12,9 @@ assert.equal(normalizeRuleset({edition:c,playerCount:6,expansions:["inns-cathedr
 assert.throws(()=>normalizeRuleset({edition:c,playerCount:2,expansions:["river","river"]}));
 assert.throws(()=>normalizeRuleset({edition:c,playerCount:2,expansions:["river","count-king-robber"],classicStart:"river-ii"}));
 assert.equal(normalizeRuleset({edition:c,playerCount:2,expansions:["count-king-robber"],classicStart:"river-ii"}).start,"river-ii");
+assert.equal(normalizeRuleset({edition:c,playerCount:2,expansions:["river","count-king-robber"],classicStart:"river-i-ii"}).start,"river-i-ii");
+assert.throws(()=>normalizeRuleset({edition:c,playerCount:2,expansions:["count-king-robber"],classicStart:"river-i-ii"}));
+assert.throws(()=>normalizeRuleset({edition:c,playerCount:2,expansions:["river","count-king-robber"],classicStart:"count-city"}));
 assert.throws(()=>normalizeRuleset({edition:m,playerCount:2,classicStart:"count-city"}));
 const a={edition:c,playerCount:3,expansions:["river","abbot"]}, b={...a,expansions:["abbot","river"]};
 assert.equal(rulesetKey(a),rulesetKey(b));

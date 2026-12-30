@@ -1,0 +1,149 @@
+{
+  "sources": [
+    {
+      "source": "classic3",
+      "url": "https://cundco.de/media/37/c7/21/1715104337/cc-2-1-3-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "287320d200bf0f0817712f30cd9edcd350f0d037a901d690eab1150570d5ccee"
+    },
+    {
+      "source": "classic4",
+      "url": "https://cundco.de/media/b3/fd/26/1715104332/cc-2-1-4-exp-en.pdf?ts=1773928804",
+      "pages": 4,
+      "sha256": "c9264ec108d84e1f89293f4db11fdd81fe931604dc8dbbe9e49bc06955f021a1"
+    },
+    {
+      "source": "classic5",
+      "url": "https://cundco.de/media/3a/d6/82/1715104334/cc-2-1-5-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "7125eccb20ac8cbcd09011aca003f2b7cea64e0b7aa546883da52bd95976b6c3"
+    },
+    {
+      "source": "classic6",
+      "url": "https://cundco.de/media/fd/e0/c4/1715104327/cc-2-1-6-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "00d6df192e1428f09ded8478257b6da135292a218b1c42e4181d799db0dd28da"
+    },
+    {
+      "source": "classic8",
+      "url": "https://cundco.de/media/06/8f/b0/1715104334/cc-2-1-8-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "9f148e9928a4ec161a859f3d98c526671a58634c6e99737a2c372f5cb68cd7cd"
+    },
+    {
+      "source": "classic9",
+      "url": "https://cundco.de/media/98/e3/12/1715104334/cc-2-1-9-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "7973924e673d24cb738752d63df4af67d6c5f643a13417b824cd72e7ba100991"
+    },
+    {
+      "source": "classic10",
+      "url": "https://cundco.de/media/97/84/b1/1715104337/cc-2-1-10-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "ed5e012015eae8a89276eee40f8dd49cafa69e003ec078aacdb2c6267e948088"
+    },
+    {
+      "source": "modern3",
+      "url": "https://cundco.de/media/4c/6e/bc/1759058778/CC_ERW_3_2025_rules_EN.pdf?ts=1759058778",
+      "pages": 8,
+      "sha256": "45c59f2b54ebe09eb4c86749c7e71ed4501318befdb7793823196837edf97140"
+    },
+    {
+      "source": "modern4",
+      "url": "https://cundco.de/media/40/61/3b/1759058680/CC_ERW_4_2025_rules_EN.pdf?ts=1759058680",
+      "pages": 6,
+      "sha256": "3b51b49046e69e8fbc982e6002512e2763a91532c2e07c92ff19a67893aa57c3"
+    },
+    {
+      "source": "modern5",
+      "url": "https://cundco.de/media/77/0e/dc/1759058891/CC_ERW_5_2025_rules_EN.pdf?ts=1759058891",
+      "pages": 8,
+      "sha256": "c239aee90fd55fe62709a6d6958fccd9a7f1dc23321dce51e1c8802de26a7b49"
+    },
+    {
+      "source": "modern6",
+      "url": "https://cundco.de/media/67/27/d3/1759058750/CC_ERW_6_2025_rules_EN.pdf?ts=1759058750",
+      "pages": 8,
+      "sha256": "71f1ca739af71a526964704cc7d802b163554d890e879a40875681129efe1f2f"
+    },
+    {
+      "source": "modern7",
+      "url": "https://cundco.de/media/e8/6b/5e/1759059142/CC_ERW_7_2025_rules_EN.pdf?ts=1759059142",
+      "pages": 8,
+      "sha256": "c62cc2de4305c54e878f62f8c9f1005c07ae4a0e55ff66e5f2a4cc5a5f2847d3"
+    },
+    {
+      "source": "modern8",
+      "url": "https://cundco.de/media/cf/b0/0d/1759059133/CC_ERW_8_2025_rules_EN.pdf?ts=1759059133",
+      "pages": 8,
+      "sha256": "1957654e5269e4916a7198be9849d6c51dd7bd21079f2c2cc6fde5a20483e62a"
+    },
+    {
+      "source": "modern9",
+      "url": "https://cundco.de/media/65/10/dd/1759059301/CC_ERW_9_2025_rules_EN.pdf?ts=1759059301",
+      "pages": 6,
+      "sha256": "bbc4e949d03adfb7871400a14689a26131ec55c06e8ea8bea564f8abd8b69940"
+    },
+    {
+      "source": "modern10",
+      "url": "https://cundco.de/media/f3/33/8b/1759059311/CC_ERW_10_2025_rules_EN.pdf?ts=1759059311",
+      "pages": 6,
+      "sha256": "dee736dce67150dab431e86270aa840b25b177c1f6e0e9c8124b852fe2c22889"
+    },
+    {
+      "source": "faq",
+      "url": "https://cundco.de/media/cc/c6/4c/1758720966/CC_expansions_FAQ.pdf?ts=1758720966",
+      "pages": 11,
+      "sha256": "dc42669910218c2d83eb1b4766e9d68d287362e800d4be9f0f9fae0ab3631d56"
+    },
+    {
+      "source": "classicbase",
+      "url": "https://cundco.de/media/06/fa/39/1715104334/base-game-2-1-rules.pdf?ts=1773928788",
+      "pages": 8,
+      "sha256": "28f4c79e0ddbdba5410099ed6142bf7c5eb67ecbbca87e2b396b1f6d75de1384"
+    },
+    {
+      "source": "modernbase",
+      "url": "https://cundco.de/media/db/e5/fa/1715104325/cc-3-0-rules-supplemental.pdf?ts=1773928855",
+      "pages": 8,
+      "sha256": "aa1ed466d894159065173fca945588eefb0bf3af7408deca84a96085d5e5a551"
+    },
+    {
+      "source": "classic1",
+      "url": "https://cundco.de/media/46/a4/fe/1715104333/cc-2-1-1-exp-en.pdf?ts=1773928804",
+      "pages": 4,
+      "sha256": "475e5014c80c015ce3034442d93347882d6bf671bf5d2da1fdd6e696a31d2e89"
+    },
+    {
+      "source": "classic2",
+      "url": "https://cundco.de/media/83/0d/e3/1715104336/cc-2-1-2-exp-en.pdf?ts=1773928804",
+      "pages": 6,
+      "sha256": "37b1b9e9832b364533ed3e5efd991d757fbcba30319dfb82c25c72dd331bf5e2"
+    },
+    {
+      "source": "modern1",
+      "url": "https://cundco.de/media/4a/71/bb/1759057873/CC_ERW_1_2025_rules_EN.pdf?ts=1759057873",
+      "pages": 4,
+      "sha256": "d0b3a9d4e1b288f259f561a69038483ee39e210b3a6a9d8dc64a800d44cc2502"
+    },
+    {
+      "source": "modern2",
+      "url": "https://cundco.de/media/0d/dd/f6/1759057910/CC_ERW_2_2025_rules_EN.pdf?ts=1759057910",
+      "pages": 6,
+      "sha256": "f527c782b568f2d057f3cd2cc2ed97e14570a164b505580cd3a965b8bcb78537"
+    },
+    {
+      "source": "classicbigbox",
+      "url": "https://cundco.de/media/d4/1c/e9/1715104341/bigbox-2-1-rules.pdf?ts=1773928788",
+      "pages": 24,
+      "sha256": "ddf7113110b21fd8c6aa0d116d5010997d1a32c78b9c9b83b32745567555bdc3"
+    },
+    {
+      "source": "modernbigbox",
+      "url": "https://cundco.de/media/d2/03/55/1715104340/bigbox-3-0-rules.pdf?ts=1773928855",
+      "pages": 24,
+      "sha256": "c47f12410d3ab6fdb2aec946b3184ea817ba727ef109b3e85a73a67d4b522ebc"
+    }
+  ],
+  "note": "Official source references; original PDFs are not included."
+}

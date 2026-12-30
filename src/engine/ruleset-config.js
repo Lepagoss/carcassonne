@@ -44,10 +44,11 @@ export function normalizeRuleset(input){
   if(new Set(expansions).size!==expansions.length)throw new RangeError("Duplicate expansion");
   const selected=new Set(expansions);
   if(playerCount===6&&!selected.has("inns-cathedrals"))throw new RangeError("Sixth player requires Inns & Cathedrals");
-  if(!["standard","river-ii","count-city"].includes(classicStart))throw new RangeError("Unknown start");
+  if(!["standard","river-ii","river-i-ii","count-city"].includes(classicStart))throw new RangeError("Unknown start");
   if(classicStart!=="standard"){
     if(edition!=="classic-2.1"||!selected.has("count-king-robber"))throw new RangeError("Alternative start requires classic expansion 6");
-    if(selected.has("river"))throw new RangeError("River I, River II and Count city are mutually exclusive in this first profile");
+    if(classicStart==="river-i-ii"&&!selected.has("river"))throw new RangeError("Combined Rivers requires River I");
+    if(classicStart!=="river-i-ii"&&selected.has("river"))throw new RangeError("Use combined River I+II profile or remove River I; Count city excludes rivers");
   }
   // Design only: no combination is enabled for real online rooms until explicitly verified.
   const sorted=catalog.filter(x=>selected.has(x.id)).map(x=>x.id);
