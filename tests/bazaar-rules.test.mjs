@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame} from '../src/engine/index.js';
+import {beginClassicBazaar,selectBazaarCard,submitBazaarBid,settleBazaarChoice} from '../src/engine/bazaar-rules.js';
+const fresh=()=>{const s=createOfficialBaseGame({edition:'classic-2.1',players:[{name:'a'},{name:'b'},{name:'c'}],seed:1});s.currentTileId=null;s.deck=['E','B','B','A'];return s;};
+let s=beginClassicBazaar(fresh());assert.deepEqual(s.deck,['E']);assert.equal(s.bazaar.pending.actorId,'p2');assert.equal(s.bazaar.cards.length,3);assert.equal(new Set(s.bazaar.cards.map(c=>c.cardId)).size,3);
+s=selectBazaarCard(s,'p2',0,2);assert.equal(s.bazaar.pending.actorId,'p3');assert.throws(()=>submitBazaarBid(s,'p3',2));s=submitBazaarBid(s,'p3',null);s=submitBazaarBid(s,'p1',3);assert.equal(s.bazaar.pending.actorId,'p2');s=settleBazaarChoice(s,'p2',true);assert.deepEqual(s.players.map(p=>p.score),[3,-3,0]);
+assert.equal(s.bazaar.pending.actorId,'p3');s=selectBazaarCard(s,'p3',1,2);s=submitBazaarBid(s,'p1',3);s=settleBazaarChoice(s,'p3',false);assert.equal(s.bazaar.ready,true);assert.deepEqual(s.players.map(p=>p.score),[0,-3,3]);assert.deepEqual(s.bazaar.awards.map(a=>[a.playerId,a.bid]),[['p2',3],['p1',3],['p3',0]]);
+let t=beginClassicBazaar(fresh());t=selectBazaarCard(t,'p2',2,5);t=submitBazaarBid(t,'p3',null);t=submitBazaarBid(t,'p1',null);assert.equal(t.players[1].score,-5);assert.equal(t.bazaar.awards[0].seller,null);
+let low=fresh();low.deck=['A','B'];assert.deepEqual(beginClassicBazaar(low),low);assert.throws(()=>beginClassicBazaar(s));
+console.log('Bazaar custody: public unique card IDs, rotating eligible bidders, buy/sell transfers, negative scores, solo payment to bank, last free card and insufficient-deck skip.');

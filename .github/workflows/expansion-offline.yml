@@ -72,6 +72,9 @@ jobs:
       - run: node tests/modern-siege-phase.test.mjs
       - run: SIEGE_LIMIT=4 node tests/modern-siege-game.test.mjs
       - run: node tests/modern-siege-combined-phase.test.mjs
+      - run: node tests/buildings-rules.test.mjs
+      - run: node tests/bazaar-rules.test.mjs
+      - run: node tests/buildings-inventory-audit.test.mjs
       - run: SIEGE_LIMIT=4 node tests/modern-siege-combined-game.test.mjs
       - run: JC_LIMIT=4 node tests/modern-joust-civic-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
