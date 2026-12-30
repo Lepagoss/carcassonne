@@ -175,3 +175,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Complex local endpoint result: 26/26 completed with exact replays, including both classic no-bid endpoints in both Count groups.
 
 - Mini #1 Flying Machines: both Big Box catalogues visually audited, 16 physical faces total, 64 rotations, 192 directional targets and fair die mapping, occupied incomplete vs completed/empty/garden landing tested. Abstract manifests only; authoritative follower commitment/roll/landing stage, full gameplay and cross-pack interactions still pending. No new playable/training profile.
+
+- Mini #1 Flying Machines + Abbot/River/Inns: all 72 seeded matches and exact session replays pass, including six seats, both Big Box editions. Authoritative committed dice stage, normal/large follower custody, occupied incomplete landing and empty-target failure; public observation redacts private RNG; preview cannot reveal future roll. Legacy regression and 1,152 prior profile identities unchanged. No production/training; Traders and later interactions next.

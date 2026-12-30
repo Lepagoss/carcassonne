@@ -952,3 +952,18 @@ jobs:
             CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_LIMIT=1 node tests/circus-game.test.mjs
             CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_START=${{ matrix.last }} CIR_LIMIT=1 node tests/circus-game.test.mjs
           fi
+
+  flying-base-matrix:
+    if: github.ref_name == 'expansions/flying-machines-base-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 12, 24, 36, 48, 60]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FLY_START=${{ matrix.start }} FLY_LIMIT=12 node tests/flying-game.test.mjs

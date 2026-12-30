@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { expansionCatalog, normalizeRuleset, rulesetKey, initialCurriculum } from "../src/engine/ruleset-config.js";
 const c="classic-2.1",m="modern-2025";
-assert.equal(expansionCatalog(c).length,11);
-assert.equal(expansionCatalog(m).length,12);
+assert.equal(expansionCatalog(c).length,12);
+assert.equal(expansionCatalog(m).length,13);
+assert.ok([c,m].every(edition=>expansionCatalog(edition).some(x=>x.id==="flying-machines"&&x.status==="planned")));
 assert.ok(!expansionCatalog(c).some(x=>x.id==="sieges-defenders"));
 assert.ok(!expansionCatalog(m).some(x=>x.id==="count-king-robber"));
 assert.throws(()=>normalizeRuleset({edition:c,playerCount:2,expansions:["dragon-fairy"]}));
@@ -27,3 +28,4 @@ for(const edition of [c,m]){
  assert.equal(new Set(variants.map(x=>x.edition+":"+x.playerCount+":"+x.expansions.join("+"))).size,64);
 }
 console.log("Ruleset draft selection: PASS (separate editions and 128 first-stage plans; no live enablement).");
+

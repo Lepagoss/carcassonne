@@ -75,7 +75,7 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
 
 /** @param {State} state @param {Placement & {tileId?: string}} placement */
 export function validatePlacement(state, placement) {
-  if(state.buildings?.pending||state.bazaar?.pending||state.siege?.pending||state.joust?.riverPending||state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending)throw new EngineError("DECISION_REQUIRED");
+  if(state.flying?.pending||state.buildings?.pending||state.bazaar?.pending||state.siege?.pending||state.joust?.riverPending||state.joust?.pending||state.count?.pending||state.tower?.pending||state.pendingRansom||state.fantasy?.pending||state.pendingFairy||state.pendingPigChoices?.length||state.civic?.pending)throw new EngineError("DECISION_REQUIRED");
   if (state.phase !== "playing") throw new EngineError(ERROR_CODES.GAME_FINISHED);
   if (placement == null) throw new EngineError(ERROR_CODES.INVALID_ROTATION);
   if(Object.hasOwn(placement,"bridge")){

@@ -30,3 +30,5 @@ export {applyOfficialBazaarDecision} from './game.js';
 export {getOfficialSheepOptions,applyOfficialSheepChoice,applyOfficialSheepFollower} from "./game.js";
 
 export {getOfficialCircusOptions} from "./game.js";
+
+export {getOfficialFlightOptions,applyOfficialFlightLanding} from "./game.js";
