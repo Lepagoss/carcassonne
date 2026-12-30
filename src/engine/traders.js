@@ -97,7 +97,7 @@ export function scoreGoodsAndPigs(next,newCell){
    if(feature.type!=="city"||feature.openEdges!==0||!feature.segments.some(s=>s.x===newCell.x&&s.y===newCell.y))continue;
    for(const seg of feature.segments){
      const city=tiles.get(next.board[coordKey(seg.x,seg.y)].tileId).cities.find(c=>c.id===seg.segmentId);
-     if(city?.shield)shieldCity=true;
+     if(city?.shieldCount>0||city?.shield)shieldCity=true;
      if(city?.goods){
        actor.goods[city.goods]++;
        next.lastEvents.push({type:"goods_collected",playerId:actor.id,goods:city.goods,x:seg.x,y:seg.y,segmentId:seg.segmentId});

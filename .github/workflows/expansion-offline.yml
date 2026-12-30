@@ -41,6 +41,7 @@ jobs:
       - run: node tests/tower-supply-edge.test.mjs
       - run: node tests/modern-tower-game.test.mjs
       - run: node tests/civic-rules.test.mjs
+      - run: node tests/civic-manifest.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

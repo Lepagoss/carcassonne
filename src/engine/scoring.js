@@ -30,7 +30,7 @@ function* objects(board, { features }, tiles, abbot, classic) {
         const tile=tiles.get(board[key].tileId);
         if(type==="city"){
           const city=tile?.cities.find(c=>c.id===segmentId);
-          if(city?.shield)shields++;
+          shields+=city?.shieldCount??(city?.shield?1:0);
           if(city?.cathedral)hasCathedral=true;
         }
         if(type==="road"&&tile?.roads.some(r=>r.id===segmentId&&r.inn))hasInn=true;

@@ -10,10 +10,12 @@ Implemented in isolation:
 - wagon destination checks and transfer choice primitives;
 - modern mayor and scarecrow surround/enclosure choices and messenger destinations, using explicit road endpoint metadata, not visual proximity guesses.
 
-Acceptance: `node tests/civic-rules.test.mjs`, `node tests/tower-rules.test.mjs`, `node tests/dragon-rules.test.mjs` locally. CI runs all prior expansion checks plus civic fixtures.
+Physical inventory transcribed in `data/tiles-civic.js`: classic CAB B–M, modern MMM B–M (MMM L optional River), six separately supplied Abbey/Town Hall cards. Crossed-city and tunnel-road topology, modern river field separation and two coats of arms on a tile are covered by fixtures. The geometry is hand-transcribed, not independently accepted; all artwork remains external. Modern road endpoint metadata is attached to these twelve cards only.
+
+Acceptance: `node tests/civic-manifest.test.mjs`, `node tests/civic-rules.test.mjs`, `node tests/tower-rules.test.mjs`, `node tests/dragon-rules.test.mjs` locally. CI runs all prior expansion checks plus civic fixtures.
 
 Still required before making any civic profile playable:
-1. Transcribe physical edition-specific tile inventory, register personal wildcards with graph and placement, validate road/city/field geometry. For modern Messenger, annotate every compatible road's explicit terminating edges/junctions for base and prior expansions, including stubs.
+1. Independently validate the transcribed physical inventory and road/city/field geometry; register personal wildcards with graph and placement. For modern Messenger, annotate every compatible road's explicit terminating edges/junctions for base and prior expansions, including stubs.
 2. Before-draw personal tile choice, final personal-card turns and player skipping, monastery/hall scoring and proper endgame. Verify classic Abbey final-placement ruling separately.
 3. Integrate exact ordered choices with authoritative turn phases, wagon/messenger movement, barn scoring and mayor/scarecrow enclosure. Preserve occupied-feature constraints and handle immediate newly placed enclosure.
 4. Distinct UID propagation through fairy assignment, piece removal, attached builder/pig, tower custody and dragon capture/portal. Return the correct special supply. Barn is not a meeple; modern builder/pig cannot attach to the incompatible civic roles.
