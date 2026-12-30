@@ -195,3 +195,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #1 + Buildings/Bridges/Bazaars: 28/28 standard +4/4 draft representative full games/replays, 7526 decisions, 105 flights, 248 bridges, 34 castles. Targeted actual bridge/flight in both editions and maiden exclusion pass. 1152 standard +576 draft candidate profiles, full CI configured. No production or training. Sheep next.
 
 - Mini #1 + Sheep through Civic: 28/28 representative complete matches and exact session replays; flight and shepherd mutually exclusive in actual shared staged follower menu. Private covered hill card conservation and withheld flock options while flying. 1152 candidate profiles, full CI configured; no training or production. Circus next.
+
+- Mini #1 + Circus through Civic: 28/28 representative full matches/replays, 6219 decisions, 9 classical ringmaster flights and 197 acrobats. Targeted classic normal-equivalent ringmaster and modern just-placed-tile restriction, separate UID and mutually exclusive acrobat placement pass. 1152 candidate profiles, full CI configured. Complex unions with other late modules pending; no training or production.
