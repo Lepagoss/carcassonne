@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import {getValidPlacements} from '../src/engine/index.js';
 import {DatabaseSync} from 'node:sqlite';
 import {createAccounts} from './accounts.mjs';
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'carc-auth-test-'));
-const outbox=path.join(dir,'outbox.json'),base='http://127.0.0.1:18083',adminKey='synthetic-test-secret-0123456789-abcdefghijk';
+const outbox=path.join(dir,'outbox.json'),base='http://127.0.0.1:18083',adminKey=randomBytes(32).toString('hex');
 let child;
 async function start(mode='test'){
   child=spawn(process.execPath,['online/server.mjs'],{env:{...process.env,PORT:'18083',HOST:'127.0.0.1',ROOM_DIR:dir,NODE_ENV:'test',AUTH_MODE:mode,AUTH_TEST_OUTBOX:outbox,
