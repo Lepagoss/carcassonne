@@ -8,7 +8,7 @@ import {seededRandom} from '../src/engine/deck.js';
 import {followersAt,specialsAt} from '../src/engine/pieces.js';
 import {tileDefinitions,tileDefinition} from '../src/engine/tile-registry.js';
 import {DOUBLE_LAKE_A,DOUBLE_LAKE_B} from '../data/tiles-dragon-river.js';
-const profiles=process.env.BD_DOUBLE?enumerateBuildingsDoubleRiverProfiles():enumerateBuildingsDragonProfiles();assert.equal(profiles.length,process.env.BD_DOUBLE?36:108);
+const profiles=process.env.BD_DRAFT?enumerateBuildingsDragonProfiles().filter(p=>p.edition==="classic-2.1").map(p=>({...p,classicBazaarMode:"draft"})):process.env.BD_DOUBLE?enumerateBuildingsDoubleRiverProfiles():enumerateBuildingsDragonProfiles();assert.equal(profiles.length,process.env.BD_DRAFT?72:process.env.BD_DOUBLE?36:108);
 const edition=process.env.BD_EDITION;
 const rows=profiles.filter(p=>!edition||p.edition===edition).slice(Number(process.env.BD_START??0),Number(process.env.BD_START??0)+Number(process.env.BD_LIMIT??108));
 let games=0,steps=0,hoards=0,portals=0,bridges=0,castles=0,barns=0,auctions=0,fairies=0,protectedBarns=0,hostBonuses=0,previews=0,riverDiscarded=0,openEnds=0,doubleBridges=0,doubleBarns=0;
@@ -44,7 +44,7 @@ for(const profile of rows){
   conservation(old);const world=sampleOfficialLand(view,seed+n);assert.equal(world.deck.length,old.deck.length);
   let action;
   if(old.buildings.pending){const p=old.buildings.pending;action={castleAction:p.kind==='classic-castle'?{build:true}:{featureKey:p.options.reduce((a,b)=>a.points>=b.points?a:b).key}};if(action.castleAction.build)castles++;}
-  else if(old.bazaar?.pending){const q=old.bazaar.pending;action={bazaarAction:q.kind==='choose'?{cardId:choose(q.options).cardId,bid:Math.floor(rand()*3)}:q.kind==='bid'?{bid:rand()<.4?q.bid+1:null}:{buy:rand()<.5}};}
+  else if(old.bazaar?.pending){const q=old.bazaar.pending;action={bazaarAction:q.kind==='draft'?{cardId:choose(q.options).cardId}:q.kind==='choose'?{cardId:choose(q.options).cardId,bid:Math.floor(rand()*3)}:q.kind==='bid'?{bid:rand()<.4?q.bid+1:null}:{buy:rand()<.5}};}
   else if(decision){assert.equal(getValidPlacements(old).length,0);if(decision.kind==='return-hoard')action={dragonHoard:choose(decision.options)};else{action={dragonDirection:choose(decision.options)};steps++;}}
   else if(old.pendingPigChoices?.length)action={returnFarmer:rand()<.5};
   else if(old.pendingFairy){action={chooseFairy:rand()<.8?choose(old.pendingFairy.options):null};if(action.chooseFairy)fairies++;}

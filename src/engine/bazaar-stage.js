@@ -32,11 +32,22 @@ export function startBazaar(s){
  const next=beginClassicBazaar(prepared);if(!next.bazaar)fail();next.bazaar.hostBonus=next.pendingBonus===true;
  if(next.fantasy)next.bazaar.hostFairyPaid=!!next.fantasy.fairyStartPaid;
  if(next.tower)next.bazaar.hostRansomPaid=next.tower.lastRansomTurn===next.turnNumber-(next.bonusTurn?1:0);
- next.pendingBonus=false;next.bonusTurn=false;return next;
+ next.pendingBonus=false;next.bonusTurn=false;
+ if(next.ruleset.classicBazaarMode==="draft"){
+  const b=next.bazaar,host=indexOf(next,b.host);b.variant="draft";b.ready=true;b.order=Array.from({length:next.players.length},(_,i)=>idAt(next,(host+i+1)%next.players.length));b.cursor=0;
+  b.pending={kind:"draft",actorId:b.order[0],options:structuredClone(b.cards)};next.turnNumber++;
+  next.lastEvents.push({type:"bazaar_draft_started",host:b.host});
+ }
+ return next;
 }
 export function chooseBazaar(s,id,action){
  const pending=s.bazaar?.pending;if(!pending||!action||typeof action!=='object'||Array.isArray(action)||pending.actorId!==id)fail();
  const keys=Object.keys(action);
+ if(pending.kind==="draft"&&s.bazaar.variant==="draft"&&keys.length===1&&Object.hasOwn(action,'cardId')){
+  const next=structuredClone(s),b=next.bazaar,idx=b.cards.findIndex(c=>c.cardId===action.cardId);if(idx<0)fail();
+  const [card]=b.cards.splice(idx,1);b.awards.push({playerId:id,...card,bid:0,status:"reserved"});b.pending=null;
+  next.lastEvents.push({type:"bazaar_card_selected",playerId:id,...card});return next;
+ }
  if(pending.kind==='choose'&&keys.length===2&&Object.hasOwn(action,'cardId')&&Object.hasOwn(action,'bid'))return selectBazaarCard(s,id,action.cardId,action.bid);
  if(pending.kind==='bid'&&keys.length===1&&Object.hasOwn(action,'bid'))return submitBazaarBid(s,id,action.bid);
  if(pending.kind==='settle'&&keys.length===1&&Object.hasOwn(action,'buy'))return settleBazaarChoice(s,id,action.buy);
@@ -48,7 +59,9 @@ export function chooseBazaar(s,id,action){
 function advanceAward(s){
  const b=s.bazaar;
  while(b.cursor<b.order.length){
-  const id=b.order[b.cursor],award=b.awards.find(a=>a.playerId===id);if(!award||award.status!=='reserved')fail();
+  const id=b.order[b.cursor],award=b.awards.find(a=>a.playerId===id);
+  if(!award&&b.variant==="draft"){b.active=null;b.pending={kind:"draft",actorId:id,options:structuredClone(b.cards)};s.currentTileId=null;return {state:s,resumeDraw:false};}
+  if(!award||award.status!=='reserved')fail();
   s.currentPlayerIndex=indexOf(s,id);s.bonusTurn=false;s.pendingBonus=false;s.currentTileId=award.tileId;award.status='active';b.active={playerId:id,cardId:award.cardId,mode:'award'};
   if(getValidPlacements(s).length){if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_placement_turn',playerId:id,tileId:award.tileId,cardId:award.cardId});return {state:s,resumeDraw:false};}
   s.discardedTiles.push(award.tileId);award.status='discarded';s.lastEvents.push({type:'bazaar_card_discarded',playerId:id,tileId:award.tileId,provisional:true});s.currentTileId=null;b.cursor++;s.turnNumber++;
@@ -94,4 +107,9 @@ export function resumeBazaarBonus(s,drawBonus=drawOfficialPlayableTile){
  const draw=drawBonus(s);s.deck=draw.deck;s.discardedTiles.push(...draw.events.filter(e=>e.type==="tile_discarded").map(e=>e.tileId));s.lastEvents.push(...draw.events);s.currentTileId=draw.currentTileId;
  if(s.currentTileId)return {state:s,resumeDraw:false};
  return completeBazaarPlacement(s,{discarded:true,drawBonus});
+}
+
+export function beginDraftAward(s){
+ if(s.bazaar?.variant!=="draft"||s.bazaar.pending||!s.bazaar.order)fail();
+ return advanceAward(s);
 }

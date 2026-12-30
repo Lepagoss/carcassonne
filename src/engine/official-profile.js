@@ -152,3 +152,7 @@ export function enumerateBuildingsTowerProfiles(){
 export function enumerateBuildingsCivicProfiles(){
  return [...enumerateBuildingsProfiles(),...enumerateBuildingsDragonProfiles(),...enumerateBuildingsDoubleRiverProfiles(),...enumerateBuildingsTowerProfiles()].map(p=>({...p,expansions:[...p.expansions,p.edition==="classic-2.1"?"abbey-mayor":"messengers-mayors"],...(p.edition==="classic-2.1"?{experimentalClassicAbbeyEnd:true}:{experimentalModernCivic:true})}));
 }
+
+export function enumerateBuildingsBazaarDraftProfiles(){
+ return [...enumerateBuildingsProfiles(),...enumerateBuildingsDragonProfiles(),...enumerateBuildingsTowerProfiles(),...enumerateBuildingsCivicProfiles()].filter(p=>p.edition==="classic-2.1").map(p=>({...p,classicBazaarMode:"draft"}));
+}

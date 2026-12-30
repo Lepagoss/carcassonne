@@ -37,12 +37,13 @@ export function expansionCatalog(edition){
 }
 export function normalizeRuleset(input){
   if(!input||typeof input!=="object")throw new TypeError("Required ruleset");
-  const {edition,playerCount,expansions=[],classicStart="standard",classicSixMode=null,classicCountFlags=true}=input;
+  const {edition,playerCount,expansions=[],classicStart="standard",classicSixMode=null,classicCountFlags=true,classicBazaarMode="auction"}=input;
   const catalog=expansionCatalog(edition), ids=new Set(catalog.map(x=>x.id));
   if(!Number.isInteger(playerCount)||playerCount<2||playerCount>6)throw new RangeError("Player count 2–6");
   if(!Array.isArray(expansions)||expansions.some(id=>typeof id!=="string"||!ids.has(id)))throw new RangeError("Unknown or wrong-edition module");
   if(new Set(expansions).size!==expansions.length)throw new RangeError("Duplicate expansion");
   const selected=new Set(expansions);
+  if(!["auction","draft"].includes(classicBazaarMode)||classicBazaarMode!=="auction"&&(edition!=="classic-2.1"||!selected.has("bridges-castles-bazaars")))throw new RangeError("Invalid classic Bazaar mode");
   if(playerCount===6&&!selected.has("inns-cathedrals"))throw new RangeError("Sixth player requires Inns & Cathedrals");
   if(!["standard","river-ii","river-i-ii","count-city"].includes(classicStart))throw new RangeError("Unknown start");
   if(classicStart!=="standard"){
@@ -56,11 +57,11 @@ export function normalizeRuleset(input){
   const sorted=catalog.filter(x=>selected.has(x.id)).map(x=>x.id);
   return Object.freeze({schema:"tilearena-ruleset-v2-draft",edition,playerCount,expansions:Object.freeze(sorted),
     start:classicStart!=="standard"?classicStart:selected.has("river")?"river-i":"standard",
-    ...(classicSixMode?{classicSixMode}:{}),...(classicStart==="count-city"?{classicCountFlags}:{}),farmers:true,unplaceableTile:"discard",status:"planned",playable:false});
+    ...(classicSixMode?{classicSixMode}:{}),...(classicBazaarMode!=="auction"?{classicBazaarMode}:{}),...(classicStart==="count-city"?{classicCountFlags}:{}),farmers:true,unplaceableTile:"discard",status:"planned",playable:false});
 }
 export function rulesetKey(selection){
   const s=normalizeRuleset(selection);
-  return [s.schema,s.edition,s.playerCount,s.start,...(s.start==="count-city"?[s.classicCountFlags?"flags":"plain"]:[]),...(s.classicSixMode?[s.classicSixMode]:[]),s.expansions.join("+")||"base"].join(":");
+  return [s.schema,s.edition,s.playerCount,s.start,...(s.start==="count-city"?[s.classicCountFlags?"flags":"plain"]:[]),...(s.classicSixMode?[s.classicSixMode]:[]),...(s.classicBazaarMode?[s.classicBazaarMode]:[]),s.expansions.join("+")||"base"].join(":");
 }
 export function initialCurriculum(edition,{sixthPlayer=false}={}){
   expansionCatalog(edition);

@@ -88,6 +88,8 @@ jobs:
       - run: node tests/buildings-civic-interactions.test.mjs
       - run: node tests/buildings-barn-pig-reuse.test.mjs
       - run: node tests/buildings-civic-profile.test.mjs
+      - run: node tests/buildings-bazaar-draft.test.mjs
+      - run: node tests/buildings-draft-profile.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BT_EDITION=classic-2.1 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
@@ -329,3 +331,50 @@ jobs:
         with:
           node-version: '24'
       - run: BC_EDITION=${{ matrix.edition }} BC_START=${{ matrix.start }} BC_LIMIT=24 node tests/buildings-civic-game.test.mjs
+
+
+  buildings-bazaar-draft:
+    if: github.ref_name == 'expansions/buildings-bazaar-draft-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {kind: base, inns: "", river: ""}
+          - {kind: base, inns: "1", river: ""}
+          - {kind: base, inns: "", river: "1"}
+          - {kind: base, inns: "1", river: "1"}
+          - {kind: dragon, start: 0}
+          - {kind: dragon, start: 24}
+          - {kind: dragon, start: 48}
+          - {kind: tower, start: 0}
+          - {kind: tower, start: 24}
+          - {kind: tower, start: 48}
+          - {kind: tower, start: 72}
+          - {kind: tower, start: 96}
+          - {kind: tower, start: 120}
+          - {kind: civic, start: 0}
+          - {kind: civic, start: 24}
+          - {kind: civic, start: 48}
+          - {kind: civic, start: 72}
+          - {kind: civic, start: 96}
+          - {kind: civic, start: 120}
+          - {kind: civic, start: 144}
+          - {kind: civic, start: 168}
+          - {kind: civic, start: 192}
+          - {kind: civic, start: 216}
+          - {kind: civic, start: 240}
+          - {kind: civic, start: 264}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          case "${{ matrix.kind }}" in
+            base) BUILDINGS_DRAFT=1 BUILDINGS_INNS="${{ matrix.inns }}" BUILDINGS_RIVER="${{ matrix.river }}" node tests/classic-buildings-game.test.mjs ;;
+            dragon) BD_DRAFT=1 BD_START=${{ matrix.start }} BD_LIMIT=24 node tests/buildings-dragon-game.test.mjs ;;
+            tower) BT_DRAFT=1 BT_START=${{ matrix.start }} BT_LIMIT=24 node tests/buildings-tower-game.test.mjs ;;
+            civic) BC_DRAFT=1 BC_START=${{ matrix.start }} BC_LIMIT=24 node tests/buildings-civic-game.test.mjs ;;
+          esac

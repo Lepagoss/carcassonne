@@ -8,7 +8,7 @@ import {seededRandom} from '../src/engine/deck.js';
 import {followersAt,specialsAt} from '../src/engine/pieces.js';
 import {tileDefinitions,tileDefinition} from '../src/engine/tile-registry.js';
 import {DOUBLE_LAKE_A,DOUBLE_LAKE_B} from '../data/tiles-dragon-river.js';
-const profiles=enumerateBuildingsTowerProfiles();assert.equal(profiles.length,288);
+const profiles=process.env.BT_DRAFT?enumerateBuildingsTowerProfiles().filter(p=>p.edition==="classic-2.1").map(p=>({...p,classicBazaarMode:"draft"})):enumerateBuildingsTowerProfiles();assert.equal(profiles.length,process.env.BT_DRAFT?144:288);
 const edition=process.env.BT_EDITION;
 const rows=profiles.filter(p=>!edition||p.edition===edition).slice(Number(process.env.BT_START??0),Number(process.env.BT_START??0)+Number(process.env.BT_LIMIT??108));
 let games=0,steps=0,hoards=0,portals=0,bridges=0,castles=0,barns=0,auctions=0,fairies=0,protectedBarns=0,hostBonuses=0,previews=0,riverDiscarded=0,openEnds=0,doubleBridges=0,doubleBarns=0,watchmen=0,floorActions=0,captures=0,ransoms=0,growths=0,exchanges=0,emptyFloors=0;
@@ -46,7 +46,7 @@ for(const profile of rows){
   conservation(old);const world=sampleOfficialLand(view,seed+n);assert.equal(world.deck.length,old.deck.length);if(!classic)assert.equal(sampleOfficialTower(view,seed+n).length,old.towerDeck.length);
   let action;
   if(old.buildings.pending){const p=old.buildings.pending;action={castleAction:p.kind==='classic-castle'?{build:true}:{featureKey:p.options.reduce((a,b)=>a.points>=b.points?a:b).key}};if(action.castleAction.build)castles++;}
-  else if(old.bazaar?.pending){const q=old.bazaar.pending;action={bazaarAction:q.kind==='choose'?{cardId:choose(q.options).cardId,bid:Math.floor(rand()*3)}:q.kind==='bid'?{bid:rand()<.4?q.bid+1:null}:{buy:rand()<.5}};}
+  else if(old.bazaar?.pending){const q=old.bazaar.pending;action={bazaarAction:q.kind==='draft'?{cardId:choose(q.options).cardId}:q.kind==='choose'?{cardId:choose(q.options).cardId,bid:Math.floor(rand()*3)}:q.kind==='bid'?{bid:rand()<.4?q.bid+1:null}:{buy:rand()<.5}};}
   else if(old.tower.pending){const p=old.tower.pending;if(p.kind==='tower-growth'){const options=[...p.options];for(let i=options.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[options[i],options[j]]=[options[j],options[i]];}action={towerGrowth:options.slice(0,p.count)};growths++;}else{action={exchangePrisonerId:choose(p.options)};exchanges++;}}
   else if(old.pendingRansom){action={ransomPrisonerId:rand()<.7?choose(old.pendingRansom.options):null};if(action.ransomPrisonerId)ransoms++;}
   else if(decision){assert.equal(getValidPlacements(old).length,0);if(decision.kind==='return-hoard')action={dragonHoard:choose(decision.options)};else{action={dragonDirection:choose(decision.options)};steps++;}}
