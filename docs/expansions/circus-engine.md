@@ -43,3 +43,7 @@ All 144 new candidate profiles across both editions, earlier River/Abbot/Inns/Tr
 ## Towers + Circus
 
 288/288 additional full seeded games and exact replays through both editions, all earlier-module subsets and legal seats. 52,332 decisions, 3,309 acrobat placements, 590 pyramids, 3,328 performances, 3,671 tower-floor actions, 2,919 watchmen, 253 acrobat captures and 1,114 ransoms counted. Classic ringmaster may watch a tower but does not earn a feature neighborhood bonus there; modern watchmen are ordinary pieces only. Individual acrobats enter ordinary prisoner custody or return to own supply; group fairy attachment persists on a surviving classic pyramid member. Targeted custody and final scoring tests pass. Training/production still gated; next Civic.
+
+## Civic + Circus
+
+576 additional candidate identities. 16 representative complete seeded matches and exact replays pass locally (4,971 decisions), including classic Abbey/Barn and all six seats in modern full prior-module combinations. Classic Barn returns a ringmaster and awards the independent neighborhood bonus; modern Civic staged follower action exposes adjacent acrobat, pyramid and portal actions, exclusive with ordinary placement or specials. Town Hall conservatively forbids circus alternatives until publisher clarification. Targeted actual barn, staged acrobat and Town Hall fixtures pass; full CI matrix configured. Training and production still gated.

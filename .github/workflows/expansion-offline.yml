@@ -112,6 +112,7 @@ jobs:
       - run: node tests/circus-traders-interactions.test.mjs
       - run: node tests/circus-dragon-interactions.test.mjs
       - run: node tests/circus-tower-interactions.test.mjs
+      - run: node tests/circus-civic-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -796,3 +797,18 @@ jobs:
         with:
           node-version: '24'
       - run: CIR_TOWER=1 CIR_START=${{ matrix.start }} CIR_LIMIT=12 node tests/circus-game.test.mjs
+
+  circus-civic-matrix:
+    if: github.ref_name == 'expansions/circus-civic-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 144, 156, 168, 180, 192, 204, 216, 228, 240, 252, 264, 276, 288, 300, 312, 324, 336, 348, 360, 372, 384, 396, 408, 420, 432, 444, 456, 468, 480, 492, 504, 516, 528, 540, 552, 564]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CIR_CIVIC=1 CIR_START=${{ matrix.start }} CIR_LIMIT=12 node tests/circus-game.test.mjs

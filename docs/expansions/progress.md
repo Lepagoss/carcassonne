@@ -153,3 +153,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 - #10 + #4 Towers: 288/288 further full games and exact replays, 52,332 decisions, 253 acrobat captures, 1,114 ransoms; classic and modern custody, watchmen and group fairy targeted fixtures pass. 576 #10 candidate identities through #4. No training or production. Next Civic.
 - #9 + #4 Towers full local matrix subsequently completed 288/288, 96,499 decisions; earlier SHA unchanged.
+
+- #10 + #5 Civic: 16 representative complete games/replays (4971 decisions), 576 additional candidate identities, full CI configured. Classic barn bonus and modern staged Circus follower custody targeted fixtures pass. 1,152 identities through #5; only 592 completed local games across milestones thus far. Next classic Count and modern Jousts. No training or production.
