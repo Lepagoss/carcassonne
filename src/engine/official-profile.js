@@ -8,10 +8,10 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 export function offlineProfile(selection){
  if(selection.experimentalBridgeOnly)throw new RangeError("Bridge-only sandbox is not an official profile");
  const profile=normalizeRuleset(selection);
- if(!!selection.experimentalFerries!==profile.expansions.includes("ferries")||(selection.experimentalFerries&&profile.expansions.some(x=>!["ferries","abbot","river","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Ferries experiment incomplete");
- if(profile.expansions.includes("messages-mini")&&(!selection.experimentalMessages||profile.expansions.some(x=>!["messages-mini","abbot","river","inns-cathedrals","flying-machines","traders-builders","princess-dragon","dragon-fairy","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds","under-big-top","circus-artists"].includes(x))))throw new RangeError("Messages mini experiment incomplete");
+ if(!!selection.experimentalFerries!==profile.expansions.includes("ferries")||(selection.experimentalFerries&&profile.expansions.some(x=>!["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini"].includes(x))))throw new RangeError("Ferries experiment incomplete");
+ if(profile.expansions.includes("messages-mini")&&(!selection.experimentalMessages||profile.expansions.some(x=>!["messages-mini","abbot","river","inns-cathedrals","ferries","flying-machines","traders-builders","princess-dragon","dragon-fairy","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds","under-big-top","circus-artists"].includes(x))))throw new RangeError("Messages mini experiment incomplete");
  if(selection.experimentalMessages&&profile.expansions.includes("bridges-castles-bazaars")&&profile.classicBazaarMode!=="draft")throw new RangeError("Messages + Bazaar auction marker payment unspecified");
- if(profile.expansions.includes("flying-machines")&&(!selection.experimentalFlying||profile.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","bridges-castles-bazaars","castles-bridges","hills-sheep","sheep-shepherds","under-big-top","circus-artists",...(selection.experimentalMessages?["messages-mini"]:[])].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
+ if(profile.expansions.includes("flying-machines")&&(!selection.experimentalFlying||profile.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","ferries","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","bridges-castles-bazaars","castles-bridges","hills-sheep","sheep-shepherds","under-big-top","circus-artists",...(selection.experimentalMessages?["messages-mini"]:[])].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
  if(profile.expansions.some(x=>["under-big-top","circus-artists"].includes(x))&&(!selection.experimentalCircus||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(profile.start)||profile.expansions.some(x=>!["under-big-top","circus-artists","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds",...(selection.experimentalFlying?["flying-machines"]:[]),...(selection.experimentalMessages?["messages-mini"]:[])].includes(x))))throw new RangeError("Circus experiment incomplete");
  if(profile.expansions.some(x=>["hills-sheep","sheep-shepherds"].includes(x))&&(!selection.experimentalSheep||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(profile.start)||profile.expansions.some(x=>!["hills-sheep","sheep-shepherds","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","under-big-top","circus-artists",...(selection.experimentalFlying?["flying-machines"]:[]),...(selection.experimentalMessages?["messages-mini"]:[])].includes(x))))throw new RangeError("Sheep experiment incomplete");
  if(profile.expansions.some(x=>["castles-bridges","bridges-castles-bazaars"].includes(x))&&(!selection.experimentalBuildings||!(profile.edition==="classic-2.1"?["standard","river-i","river-ii","river-i-ii","count-city"]:["standard","river-i"]).includes(profile.start)||profile.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders",...(selection.experimentalSheep?["hills-sheep","sheep-shepherds"]:[]),...(selection.experimentalCircus?["under-big-top","circus-artists"]:[]),...(selection.experimentalFlying?["flying-machines"]:[]),...(selection.experimentalMessages?["messages-mini"]:[])].includes(x))))throw new RangeError("Modern buildings interaction not yet implemented");
@@ -323,3 +323,23 @@ export function enumerateMessageCircusProfiles(){return [...enumerateCircusProfi
 export function enumerateFerryProfiles(){return enumerateFlyingProfiles().map(p=>({...p,expansions:p.expansions.map(x=>x==="flying-machines"?"ferries":x),experimentalFlying:false,experimentalFerries:true}));}
 
 export function enumerateFerryTraderProfiles(){return enumerateFerryProfiles().map(p=>({...p,expansions:[...p.expansions,"traders-builders"]}));}
+
+export function enumerateFerryMiniProfiles(){return [...enumerateFerryProfiles(),...enumerateFerryTraderProfiles()].flatMap(p=>[
+ {...p,expansions:[...p.expansions,"flying-machines"],experimentalFlying:true},
+ {...p,expansions:[...p.expansions,"messages-mini"],experimentalMessages:true},
+ {...p,expansions:[...p.expansions,"flying-machines","messages-mini"],experimentalFlying:true,experimentalMessages:true}
+]);}
+
+// No classic Tower or paid Bazaar until two-marker payment is resolved.
+export function enumerateMessageComplexProfiles(group){
+ const unique=new Map();
+ for(const p of enumerateFlyingComplexProfiles(group)){
+  if(p.expansions.includes("tower")||(p.expansions.includes("bridges-castles-bazaars")&&p.classicBazaarMode!=="draft"))continue;
+  for(const flying of [false,true]){
+   const candidate={...p,expansions:[...p.expansions.filter(x=>flying||x!=="flying-machines"),"messages-mini"],experimentalMessages:true,experimentalFlying:flying};
+   const key=JSON.stringify(canonical(normalizeRuleset(candidate)));
+   unique.set(key,candidate);
+  }
+ }
+ return [...unique.values()];
+}

@@ -235,3 +235,7 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #3 Ferries base adapter: 72 experimental identities, River/Abbot/Inns subsets; mandatory setup, optional nearest relocation, atomic actions, score-after-choice and complete replay. No production or model training.
 
 - Mini #3 Ferries + Traders: targeted actual tile extension versus ferry-only builder trigger; no double turn from reposition alone. Offline profiles only, no production or model training.
+
+- Mini #2 Messages complex through Sheep/Circus: 71,424 unique candidate identities across 25 groups, including the three Building groups previously sampled; 44/44 new endpoint matches/exact replay, 19,562 decisions. Full bounded manual matrix provided. Classical Tower and paid Bazaar remain gated; no training or production.
+
+- Mini #3 Ferries + Flying/Messages (each alone or combined): 432/432 full seeded games and exact replay, 57,986 decisions; targeted flight→ferry relocation and ferry→score→message ordering in both editions. Cumulative branch includes previously verified Messages complex candidate matrix. No production or model training.

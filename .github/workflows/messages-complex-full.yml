@@ -1,0 +1,39 @@
+name: Messages complex full matrix
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        required: true
+        type: choice
+        options: [BC,BJ,BS,SC,SJ,SS,SB,SBC,SBJ,SBS,CC,CJ,CS,CB,CBC,CBJ,CBS,CSH,CSC,CSJ,CSS,CSB,CSBC,CSBJ,CSBS]
+      part:
+        required: true
+        description: "0–10 for 6336, 0–2 for 1728, 0–1 for 1152"
+        default: "0"
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: startsWith(github.ref_name, 'expansions/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - env:
+          GROUP: ${{ inputs.group }}
+          PART: ${{ inputs.part }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          [[ "$PART" =~ ^([0-9]|10)$ ]]
+          case "$GROUP" in BC|SC|SBC|CC|CBC|CSC|CSBC) n=11;; BJ|SJ|SBJ|CJ|CBJ|CSJ|CSBJ) n=2;; BS|SS|SB|SBS|CS|CB|CBS|CSH|CSS|CSB|CSBS) n=3;; *) exit 1;; esac
+          test "$PART" -lt "$n"
+          start=$(( PART*576 + SHARD*48 ))
+          MSG_COMPLEX="$GROUP" MSG_START="$start" MSG_LIMIT=48 node tests/messages-mini-game.test.mjs
