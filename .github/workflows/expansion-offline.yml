@@ -83,6 +83,8 @@ jobs:
       - run: node tests/buildings-river.test.mjs
       - run: node tests/buildings-profile.test.mjs
       - run: node tests/buildings-dragon-interactions.test.mjs
+      - run: node tests/buildings-double-river.test.mjs
+      - run: BD_DOUBLE=1 BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
       - run: BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
       - run: BD_EDITION=modern-2025 BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
       - run: SIEGE_LIMIT=4 node tests/modern-siege-combined-game.test.mjs
@@ -272,3 +274,18 @@ jobs:
         with:
           node-version: '24'
       - run: BD_EDITION=${{ matrix.edition }} BD_START=${{ matrix.start }} BD_LIMIT=${{ matrix.limit }} node tests/buildings-dragon-game.test.mjs
+
+  buildings-double-river:
+    if: github.ref_name == 'expansions/buildings-double-river-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 12, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: BD_DOUBLE=1 BD_START=${{ matrix.start }} BD_LIMIT=12 node tests/buildings-dragon-game.test.mjs

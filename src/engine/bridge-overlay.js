@@ -1,3 +1,5 @@
+import {DOUBLE_LAKE_A,DOUBLE_LAKE_B,lakeFootprint} from "../../data/tiles-dragon-river.js";
+import {footprintCells,canPlaceFootprint} from "./multi-tile-placement.js";
 // Bridge-only stage: pure abstract aliases and atomic pre-placement transform.
 // No user-facing #8 profile is admitted until the other buildings are integrated.
 import {coordKey,getNeighbor,getRotatedEdges,oppositeDir,rotateDir} from './geometry.js';
@@ -53,9 +55,36 @@ export function bridgeRoadPoints(feature,board,defs,complete,modern,inn=false){
 // Bridge-only sandbox or bounded full #8 offline experiment: River, Abbot,
 // Inns and Traders only. No live profile or training admission.
 export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&['standard','river-i'].includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars','princess-dragon','dragon-fairy'].includes(x));
+// Only the hoard half of the double lake has two opposite field edges
+// (local E/W). It is part of the one atomic physical card, not an already
+// present neighboring tile. The temporary staged alias cannot be redirected.
+export function doubleLakeBridgeFootprint(s,move,defs){
+ if(typeof move.flip!=="boolean")return null;
+ const footprint=lakeFootprint(move.flip),cells=footprintCells(footprint,move),[a,b]=cells,staged=s.buildings?.pendingDoubleBridge;
+ if(!move.bridge&&!staged)return footprint;
+ const choice=staged??move.bridge;
+ if(!choice||choice.x!==b.x||choice.y!==b.y||choice.axis!=="EW")return null;
+ const variantId=DOUBLE_LAKE_B+"~bridge-EW";
+ if(staged){
+  if(move.bridge||staged.placement.x!==move.x||staged.placement.y!==move.y||staged.placement.rotation!==move.rotation||staged.placement.flip!==move.flip||staged.variantId!==variantId)return null;
+ }else{
+  if(!bridgeActionsEnabled(s)||!canBuild(s,"bridge")||Object.keys(choice).some(k=>!["x","y","axis"].includes(k))||s.board[coordKey(a.x,a.y)])return null;
+  const withA={...s,board:{...s.board,[coordKey(a.x,a.y)]:a}};
+  if(!bridgePlacementOptions(withA,b,defs,DOUBLE_LAKE_B).some(o=>o.x===b.x&&o.y===b.y&&o.axis==="EW"))return null;
+ }
+ const overlaid=footprint.map((p,i)=>i===1?{...p,tileId:variantId}:p);
+ return canPlaceFootprint(s.board,defs,overlaid,move)?overlaid:null;
+}
 export function prepareBridgeMove(s,move,defs){
  if(!bridgeActionsEnabled(s)||!move||!Object.hasOwn(move,'bridge')||move.tileId!==undefined&&move.tileId!==s.currentTileId)fail();
  const b=move.bridge;if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['x','y','axis'].includes(k)))fail();
+ if(s.currentTileId===DOUBLE_LAKE_A&&s.river?.double){
+  if(!doubleLakeBridgeFootprint(s,move,defs))fail();
+  const next=structuredClone(s),id=actor(next),record={x:b.x,y:b.y,axis:b.axis,baseTileId:DOUBLE_LAKE_B,variantId:DOUBLE_LAKE_B+"~bridge-EW",playerId:id,turnNumber:s.turnNumber};
+  next.buildings.bridgesLeft--;next.buildings.lastBuildTurn=s.turnNumber;next.buildings.bridges.push(record);
+  next.buildings.pendingDoubleBridge={...record,placement:{x:move.x,y:move.y,rotation:move.rotation,flip:move.flip}};
+  const {bridge,...clean}=move;return {state:next,move:clean,record};
+ }
  const pick=bridgePlacementOptions(s,move,defs).find(o=>o.x===b.x&&o.y===b.y&&o.axis===b.axis);
  if(!pick||!defs.has(pick.variantId))fail();
  const next=structuredClone(s),id=actor(next),onNew=b.x===move.x&&b.y===move.y;

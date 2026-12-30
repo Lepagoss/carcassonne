@@ -1,3 +1,6 @@
+import {DOUBLE_LAKE_A,lakeFootprint} from "../../data/tiles-dragon-river.js";
+import {footprintCells} from "./multi-tile-placement.js";
+import {putDoubleLake} from "./double-river.js";
 // Atomic modern #8 Step 1 and Step 2 contract, limited to verified sandbox
 // modules. Never exposes hidden deck; client selects from these visible options.
 import {coordKey} from './geometry.js';
@@ -16,8 +19,14 @@ export function getOfficialBuildingOptions(state,move){
  validatePlacement(state,move);
  const playerId=state.players[state.currentPlayerIndex].id,redeemMaidens=state.buildings.castles.filter(c=>c.figure?.playerId===playerId&&c.createdTurn!==state.turnNumber).map(c=>c.id);
  if(move.bridge)return {castles:[],barns:[],redeemMaidens};
- const draft={...state,board:{...state.board,[coordKey(move.x,move.y)]:{x:move.x,y:move.y,rotation:move.rotation,tileId:state.currentTileId,meeple:null}}};
- return structuredClone({castles:castleOptions(draft,move),barns:modernBarnOptions(draft,move),redeemMaidens});
+ const double=state.currentTileId===DOUBLE_LAKE_A,parts=double?footprintCells(lakeFootprint(move.flip),move):[move];
+ const draft={...state,board:double?putDoubleLake(state,move):{...state.board,[coordKey(move.x,move.y)]:{x:move.x,y:move.y,rotation:move.rotation,tileId:state.currentTileId,meeple:null}}};
+ const castles=[],barns=[];
+ for(const p of parts){
+  for(const c of castleOptions(draft,p))if(!castles.some(a=>a.cells.every(q=>c.cells.some(r=>same(q,r)&&q.segmentId===r.segmentId))))castles.push({...c,builtFrom:{x:p.x,y:p.y}});
+  for(const b of modernBarnOptions(draft,p))if(!barns.some(a=>same(a,b)))barns.push({...b,builtFrom:{x:p.x,y:p.y}});
+ }
+ return structuredClone({castles,barns,redeemMaidens});
 }
 export function validateModernBuildingChoice(state,move){
  if(!move||(!Object.hasOwn(move,'building')&&!Object.hasOwn(move,'maiden')))return null;
@@ -43,5 +52,5 @@ export function validateModernBuildingChoice(state,move){
   if(maiden==='place'){if(building?.kind!=='castle'||selected?.figure||state.players[state.currentPlayerIndex].meeplesLeft<=0)fail();}
   else if(!ref(maiden,['redeemCastleId'])||typeof maiden.redeemCastleId!=='string'||!options.redeemMaidens.includes(maiden.redeemCastleId))fail();
  }
- return {building,maiden,blockedSegment};
+ return {building,maiden,blockedSegment,buildingPlaced:selected?.builtFrom};
 }

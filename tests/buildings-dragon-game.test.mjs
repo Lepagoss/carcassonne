@@ -3,18 +3,20 @@ import {getValidPlacements,getValidMeepleSpots,getValidSpecialSpots,getClassicFa
 import {canRecallAbbot} from '../src/engine/game.js';
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from '../src/engine/official-session.js';
 import {sampleOfficialLand} from '../src/engine/official-observation.js';
-import {enumerateBuildingsDragonProfiles,offlineProfile,profileDigest} from '../src/engine/official-profile.js';
+import {enumerateBuildingsDragonProfiles,enumerateBuildingsDoubleRiverProfiles,offlineProfile,profileDigest} from '../src/engine/official-profile.js';
 import {seededRandom} from '../src/engine/deck.js';
 import {followersAt,specialsAt} from '../src/engine/pieces.js';
 import {tileDefinitions,tileDefinition} from '../src/engine/tile-registry.js';
-const profiles=enumerateBuildingsDragonProfiles();assert.equal(profiles.length,108);
+import {DOUBLE_LAKE_A,DOUBLE_LAKE_B} from '../data/tiles-dragon-river.js';
+const profiles=process.env.BD_DOUBLE?enumerateBuildingsDoubleRiverProfiles():enumerateBuildingsDragonProfiles();assert.equal(profiles.length,process.env.BD_DOUBLE?36:108);
 const edition=process.env.BD_EDITION;
 const rows=profiles.filter(p=>!edition||p.edition===edition).slice(Number(process.env.BD_START??0),Number(process.env.BD_START??0)+Number(process.env.BD_LIMIT??108));
-let games=0,steps=0,hoards=0,portals=0,bridges=0,castles=0,barns=0,auctions=0,fairies=0,protectedBarns=0,hostBonuses=0,previews=0;
+let games=0,steps=0,hoards=0,portals=0,bridges=0,castles=0,barns=0,auctions=0,fairies=0,protectedBarns=0,hostBonuses=0,previews=0,riverDiscarded=0,openEnds=0,doubleBridges=0,doubleBarns=0;
 function conservation(s){
  const classic=s.ruleset.edition==='classic-2.1',defs=tileDefinitions(s),counts=Object.fromEntries([...defs.values()].filter(t=>t.deckGroup!=='overlay').map(t=>[t.id,t.count]));
  if(s.river)counts.D--;
  const ids=[...s.deck,...(s.river?.deck??[]),...(s.hiddenRemoved??[]),...(s.deferredDragonTiles??[]),...s.discardedTiles,...(s.currentTileId?[s.currentTileId]:[]),...Object.values(s.board).map(c=>c.tileId),...(s.bazaar?.cards??[]).map(c=>c.tileId),...(s.bazaar?.awards??[]).filter(a=>!a.status||a.status==='reserved').map(a=>a.tileId)];
+ if(s.river?.double&&(s.river.deck.includes(DOUBLE_LAKE_A)||s.currentTileId===DOUBLE_LAKE_A))ids.push(DOUBLE_LAKE_B);
  for(const id of ids){const k=defs.get(id)?.aliasOf??id;assert.ok(Object.hasOwn(counts,k),id);counts[k]--;}
  for(const [id,n] of Object.entries(counts))assert.equal(n,0,id);
  const fs=Object.values(s.board).flatMap(followersAt),sp=Object.values(s.board).flatMap(specialsAt);
@@ -71,13 +73,14 @@ for(const profile of rows){
     const special=getValidSpecialSpots(old,action);if(special.length&&rand()<.6)action.special=choose(special);
     if(!action.meeple&&!action.special&&!action.portalMeeple&&!action.princessRemoval&&!action.fairyTarget&&canRecallAbbot(old,place)&&r<.2)action.recallAbbot=true;
    }
-   if(place.bridge)bridges++;if(b?.kind==='castle')castles++;if(b?.kind==='barn')barns++;
+   if(place.bridge){bridges++;if(old.currentTileId===DOUBLE_LAKE_A)doubleBridges++;}if(b?.kind==="barn"&&old.currentTileId===DOUBLE_LAKE_A)doubleBarns++;if(b?.kind==='castle')castles++;if(b?.kind==='barn')barns++;
    if(n%31===0){assert.deepEqual(previewMove(old,action),previewMove(view,action));previews++;}
   }
   try{session=submitOfficialMove(session,actor,action);}catch(error){console.error(JSON.stringify({profile,n,actor,action,current:old.currentTileId,bazaar:old.bazaar?.active,decision}));throw error;}
   if(!old.bazaar&&session.state.bazaar){auctions++;if(session.state.bazaar.hostBonus)hostBonuses++;}
  }
+ if(session.state.river?.double){riverDiscarded+=session.state.discardedTiles.filter(id=>tileDefinition(session.state,id)?.expansion==="river").length;if(session.state.river.openEndsAtExhaustion?.length)openEnds++;}
  conservation(session.state);assert.deepEqual(replayOfficialSession(saveOfficialSession(session)),session);games++;
  console.log('passed',seed);
 }
-console.log(JSON.stringify({games,steps,hoards,portals,bridges,castles,barns,auctions,fairies,protectedBarns,hostBonuses,previews}));
+console.log(JSON.stringify({games,steps,hoards,portals,bridges,castles,barns,auctions,fairies,protectedBarns,hostBonuses,previews,riverDiscarded,openEnds,doubleBridges,doubleBarns}));

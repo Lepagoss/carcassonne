@@ -85,7 +85,7 @@ export function validatePlacement(state, placement) {
   const { x, y, rotation, tileId = state.currentTileId } = placement;
   if (tileId !== state.currentTileId) throw new EngineError(ERROR_CODES.INVALID_TILE);
   if(tileId===DOUBLE_LAKE_A&&state.river?.double){
-    if(!getDoubleLakePlacements(state).some(m=>m.x===x&&m.y===y&&m.rotation===rotation&&m.flip===placement.flip))throw new EngineError(ERROR_CODES.EDGE_MISMATCH);
+    if(!getDoubleLakePlacements(state).some(m=>m.x===x&&m.y===y&&m.rotation===rotation&&m.flip===placement.flip&&!m.bridge))throw new EngineError(ERROR_CODES.EDGE_MISMATCH);
     return;
   }
   if(placement.flip!==undefined)throw new EngineError(ERROR_CODES.INVALID_ROTATION);

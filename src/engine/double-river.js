@@ -1,3 +1,5 @@
+import {MODERN_BUILDINGS} from "../../data/tiles-buildings.js";
+import {bridgeActionsEnabled,doubleLakeBridgeFootprint} from "./bridge-overlay.js";
 import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
 import {MODERN_JOUSTS_LAND} from "../../data/tiles-jousts.js";
 // Two-tip river rules from the 2025 Dragon & Fairy pp. 1–2, base river rules.
@@ -12,7 +14,7 @@ import {tileDefinition,tileDefinitions} from "./tile-registry.js";
 import {shuffle,seededRandom} from "./deck.js";
 import {canPlaceFootprint,footprintCells,putFootprint} from "./multi-tile-placement.js";
 const dirs=["N","E","S","W"];
-export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,siege}){
+export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,siege,buildings}){
  const random=seed===undefined?Math.random:seededRandom("double-river:"+seed);
  // The ordinary lake is shuffled into the other cards, not fixed at the end.
  const middle=MODERN_RIVER.slice(1).map(t=>t.id);
@@ -22,6 +24,7 @@ export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,si
  if(jousts)middle.push(...MODERN_JOUSTS_LAND.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(siege)middle.push(...MODERN_SIEGE_TILES.filter(t=>t.deckGroup==="river").map(t=>t.id));
+ if(buildings)middle.push(...MODERN_BUILDINGS.filter(t=>t.deckGroup==="river").map(t=>t.id));
  // Replace the source attached to the north fortress port with the double
  // physical source. The other source exit is a separate outward river tip.
  const tips=siege?[{x:3,y:2,direction:"S",axis:"S",lastBend:null},{x:4,y:-1,direction:"N",axis:"N",lastBend:null}]:[{x:0,y:0,direction:"S",axis:"S",lastBend:null},{x:1,y:0,direction:"N",axis:"N",lastBend:null}];
@@ -47,8 +50,8 @@ export function doubleRiverStep(state,tileId,move){
  const {x,y,rotation}=move,entry=oppositeDir(tip.direction);
  if(tileId===DOUBLE_LAKE_A){
    if((state.river.tips.length!==1&&!state.river.normalLakeDiscarded)||typeof move.flip!=="boolean")return null;
-   const footprint=lakeFootprint(move.flip),definitions=tileDefinitions(state);
-   if(!canPlaceFootprint(state.board,definitions,footprint,move))return null;
+   const definitions=tileDefinitions(state),footprint=doubleLakeBridgeFootprint(state,move,definitions);
+   if(!footprint||!canPlaceFootprint(state.board,definitions,footprint,move))return null;
    const part=tileDefinition(state,move.flip?DOUBLE_LAKE_FLIP:DOUBLE_LAKE_A);
    const edges=getRotatedEdges(part,rotation);
    if(edges[entry]!=="W")return null;
@@ -64,7 +67,7 @@ export function doubleRiverStep(state,tileId,move){
  const edges=getRotatedEdges(tile,rotation);
  if(edges[entry]!=="W")return null;
  const exits=dirs.filter(d=>d!==entry&&edges[d]==="W");
- if(tileId==="MR12")return exits.length===0?updated(state.river.tips,tip,null):null;
+ if((tile.aliasOf??tile.id)==="MR12")return exits.length===0?updated(state.river.tips,tip,null):null;
  if(exits.length!==1)return null;
  const direction=exits[0],bend=bendAllowed(tip,direction);
  if(state.river.siegeFirst&&!state.joust?.requiredBend&&tip.x===3&&tip.y===2&&bend&&direction!=="E")return null;
@@ -85,9 +88,14 @@ export function getDoubleLakePlacements(state){
  for(const t of state.river.tips)for(const flip of [false,true])for(const rotation of [0,1,2,3]){
   const p=getNeighbor(t.x,t.y,t.direction),m={...p,rotation,flip};
   if(doubleRiverStep(state,DOUBLE_LAKE_A,m))choices.push(m);
+  if(bridgeActionsEnabled(state)&&!state.buildings.pendingDoubleBridge){
+   const b=footprintCells(lakeFootprint(flip),m)[1],option={...m,bridge:{x:b.x,y:b.y,axis:"EW"}};
+   if(doubleRiverStep(state,DOUBLE_LAKE_A,option))choices.push(option);
+  }
  }
  return choices;
 }
 export function putDoubleLake(state,move){
- return putFootprint(state.board,tileDefinitions(state),lakeFootprint(move.flip),move,{cardKey:"double-lake"});
+ const defs=tileDefinitions(state),footprint=doubleLakeBridgeFootprint(state,move,defs);if(!footprint)throw new RangeError("Invalid double lake bridge");
+ return putFootprint(state.board,defs,footprint,move,{cardKey:"double-lake"});
 }

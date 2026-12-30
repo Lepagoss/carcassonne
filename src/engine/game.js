@@ -259,7 +259,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if(experimentalBuildings&&((ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river"))||!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!["standard","river-i"].includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(x))))throw new RangeError("Buildings experiment supports standard, classic single River, Abbot, Inns, Traders, Dragon (modern double River gated)");
+  if(experimentalBuildings&&(!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!["standard","river-i"].includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(x))))throw new RangeError("Buildings experiment supports standard/River start, Abbot, Inns, Traders, Dragon");
   if(experimentalBridgeOnly&&(ruleset.start!=="standard"||ruleset.expansions.some(x=>!["abbot","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Bridge-only sandbox supports base, Abbot, Inns and Traders only");
   if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")&&!ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders",...(experimentalBuildings?["castles-bridges","bridges-castles-bazaars"]:[])].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,experimentalBridgeOnly,experimentalBuildings}, ruleset);
@@ -452,12 +452,13 @@ function resolveMove(state, move, advance) {
     // already updated on the copy, but the original state still has the last tip.
     next.board=putDoubleLake({...state,board:next.board},move);
     next.board[coordKey(x,y)].meeple=assignedMeeple;
+    if(next.buildings)delete next.buildings.pendingDoubleBridge;
   }else next.board[coordKey(x, y)] = { ...placement, meeple: assignedMeeple };
   next.lastMove = { ...placement, playerId, meeple,...(double?{flip:move.flip}:{}) };
   next.lastEvents = [{ type:"tile_placed",playerId,...placement,...(double?{cardKey:"double-lake",flip:move.flip}:{}) }];
   if(bridgeRecord){next.lastMove.bridge=structuredClone(bridgeRecord);next.lastEvents.push({type:"bridge_built",...bridgeRecord});}
   if(double){
-    const lake=Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B);
+    const lake=Object.values(next.board).find(c=>(tileDefinition(next,c.tileId)?.aliasOf??c.tileId)===DOUBLE_LAKE_B);
     next.lastMove.footprint=[{x,y,tileId:placement.tileId,rotation},{x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation}];
     next.lastEvents.push({type:"tile_placed",playerId,x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation,cardKey:"double-lake"});
   }
@@ -467,7 +468,7 @@ function resolveMove(state, move, advance) {
   if(next.count?.cityEnabled){next.count.turnScores=Object.fromEntries(state.players.map(p=>[p.id,p.score]));next.count.deferredPlan=beginCountScoringPlan(state,next,playerId).count.pending;}
   const stagedTrigger=next.civic?.stagedBuilderTriggered;
   if(next.civic)delete next.civic.stagedBuilderTriggered;
-  const placedForBuilder=[next.board[coordKey(x,y)],...(state.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])];
+  const placedForBuilder=[next.board[coordKey(x,y)],...(double?[Object.values(next.board).find(c=>(tileDefinition(next,c.tileId)?.aliasOf??c.tileId)===DOUBLE_LAKE_B)]:[]),...(state.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])];
   const triggered=stagedTrigger===undefined?detectBuilderTrigger(state,next,placedForBuilder):stagedTrigger;
   if(stagedTrigger)next.lastEvents.push({type:"builder_triggered",playerId});
   if(move.takeExtraTurn!==undefined&&(typeof move.takeExtraTurn!=="boolean"||!hasTraders(state)||!isClassic(state)||(!triggered&&!move.takeExtraTurn)))throw new EngineError("INVALID_BONUS_CHOICE");
@@ -493,9 +494,9 @@ function resolveMove(state, move, advance) {
   if(personal)next.lastEvents.push({type:"personal_tile_placed",playerId,x,y,tileId});
   if(move.barn){next=placeBarn(next,{x,y},move.barn,tileDefinitions(next),{score:false});next.lastMove.barn=structuredClone(move.barn);}
   if(buildingChoice){
-    const {building,maiden}=buildingChoice;
-    if(building?.kind==="castle"){next=buildCastle(next,{x,y},building.target);next.lastMove.building=structuredClone(building);if(maiden==="place")next=placeMaiden(next,playerId,next.buildings.castles.at(-1).id);}
-    if(building?.kind==="barn"){next=buildModernBarn(next,{x,y},building.vertex,building.farmer);next.lastMove.building=structuredClone(building);next.buildings.pendingBarnScore=next.buildings.barns.at(-1).id;}
+    const {building,maiden,buildingPlaced}=buildingChoice;
+    if(building?.kind==="castle"){next=buildCastle(next,buildingPlaced??{x,y},building.target);next.lastMove.building=structuredClone(building);if(maiden==="place")next=placeMaiden(next,playerId,next.buildings.castles.at(-1).id);}
+    if(building?.kind==="barn"){next=buildModernBarn(next,buildingPlaced??{x,y},building.vertex,building.farmer);next.lastMove.building=structuredClone(building);next.buildings.pendingBarnScore=next.buildings.barns.at(-1).id;}
     if(maiden&&maiden!=="place")next.buildings.pendingMaidenScore={playerId,castleId:maiden.redeemCastleId};
     if(maiden)next.lastMove.maiden=structuredClone(maiden);
   }
@@ -514,7 +515,7 @@ function resolveMove(state, move, advance) {
     const a=move.towerAction;
     if(a){
       if(!isClassic(next)&&next.fantasy&&(definition.symbol==="hoard"||double)){
-        const h=double?Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B):{x,y};
+        const h=double?Object.values(next.board).find(c=>(tileDefinition(next,c.tileId)?.aliasOf??c.tileId)===DOUBLE_LAKE_B):{x,y};
         // Dragon relocates to the new hoard; orientation follows the watchman decision.
         next.fantasy.dragon={x:h.x,y:h.y};next.fantasy.heldBy=null;delete next.fantasy.heldOnTurn;
       }
@@ -557,7 +558,7 @@ function resolveMove(state, move, advance) {
       }
     }
     if(tile.symbol==="hoard"||double){
-      const hoard=double?Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B):{x,y};
+      const hoard=double?Object.values(next.board).find(c=>(tileDefinition(next,c.tileId)?.aliasOf??c.tileId)===DOUBLE_LAKE_B):{x,y};
       next.fantasy.resume="finish-placement";
       next=placeVolcanoOrHoard(next,hoard);next.currentTileId=null;
       if(next.fantasy.pending)return next;
@@ -599,7 +600,7 @@ export function getOfficialTowerOptions(state,move){
   else next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
   if(tile.towerFoundation)next=registerTowerFoundation(next,move);
   if(next.fantasy&&!isClassic(next)&&(tile.symbol==="hoard"||double)){
-    const h=double?Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B):move;
+    const h=double?Object.values(next.board).find(c=>(tileDefinition(next,c.tileId)?.aliasOf??c.tileId)===DOUBLE_LAKE_B):move;
     next.fantasy.dragon={x:h.x,y:h.y};next.fantasy.heldBy=null;delete next.fantasy.heldOnTurn;
   }
   if(next.fantasy&&tile.symbol==="volcano")next=placeVolcanoOrHoard(next,move);
@@ -656,7 +657,7 @@ function finishPlacement(next,advance){
     const actor=next.players[next.currentPlayerIndex].id;
     next.fantasy.fairyEligible=!!next.joust?.prizeFairyEligible||[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="road"||f.type==="city")&&!castleCoversFeature(next,f)&&
       f.segments.some(s=>{
-        if((s.x===x&&s.y===y)||next.joust?.insertionCells?.some(p=>p.x===s.x&&p.y===s.y)||((next.lastMove.tileId===DOUBLE_LAKE_A||next.lastMove.tileId===DOUBLE_LAKE_FLIP)&&next.board[coordKey(s.x,s.y)]?.tileId===DOUBLE_LAKE_B))return true;
+        if((s.x===x&&s.y===y)||next.joust?.insertionCells?.some(p=>p.x===s.x&&p.y===s.y)||((next.lastMove.tileId===DOUBLE_LAKE_A||next.lastMove.tileId===DOUBLE_LAKE_FLIP)&&(tileDefinition(next,next.board[coordKey(s.x,s.y)]?.tileId)?.aliasOf??next.board[coordKey(s.x,s.y)]?.tileId)===DOUBLE_LAKE_B))return true;
         if(!tileDefinition(next,next.lastMove.tileId)?.townHall)return false;
         const cell=next.board[coordKey(s.x,s.y)],def=tileDefinition(next,cell.tileId),part=(f.type==="city"?def.cities:def.roads).find(p=>p.id===s.segmentId);
         return part.edges.some(d=>{const p=getNeighbor(s.x,s.y,rotateDir(d,cell.rotation));return p.x===x&&p.y===y;});
