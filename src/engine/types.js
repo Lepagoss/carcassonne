@@ -34,6 +34,7 @@ export {};
  *
  * @typedef {(
  *   | { type: "tile_returned_to_deck", tileId: string }
+ *   | { type: "tile_discarded", tileId: string }
  *   | { type: "tile_placed", playerId: string, tileId: string, x: number, y: number, rotation: 0|1|2|3 }
  *   | { type: "meeple_placed", playerId: string, x: number, y: number, featureType: FeatureType, segmentId: string }
  *   | {
@@ -48,7 +49,9 @@ export {};
  * )} GameEvent
  *
  * @typedef {{
- *   version: 1,
+ *   version: 1 | 2,
+ *   ruleset?: {edition:string,expansions:string[],start:string,unplaceableTile:string},
+ *   discardedTiles?: string[],
  *   phase: "playing" | "finished",
  *   turnNumber: number,
  *   players: PlayerState[],

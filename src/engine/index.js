@@ -1,6 +1,6 @@
 export { coordKey, parseCoordKey } from "./geometry.js";
 export { EngineError, ERROR_CODES } from "./errors.js";
-export { createGame, applyMove } from "./game.js";
+export { createGame, createOfficialBaseGame, applyMove } from "./game.js";
 export { getValidPlacements } from "./placements.js";
 export { getValidMeepleSpots, getMeepleRestrictions } from "./meeples.js";
 export { getScores } from "./scoring.js";

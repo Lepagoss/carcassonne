@@ -77,3 +77,21 @@ export function drawPlayableTile(state) {
   }
   return { deck: skipped.reverse(), currentTileId: null, events };
 }
+
+/**
+ * Official rules in both editions: remove an unplaceable tile from the game,
+ * then draw again without advancing the player. Does not mutate state.
+ * @param {Parameters<typeof getValidPlacements>[0] & {deck: readonly string[]}} state
+ * @returns {{deck: string[], currentTileId: string|null, events: Array<{type:"tile_discarded", tileId:string}>}}
+ */
+export function drawOfficialPlayableTile(state) {
+  const deck = [...state.deck];
+  /** @type {Array<{type:"tile_discarded", tileId:string}>} */
+  const events = [];
+  while (deck.length) {
+    const tileId = /** @type {string} */ (deck.pop());
+    if (getValidPlacements(state, tileId).length) return { deck, currentTileId: tileId, events };
+    events.push({ type: "tile_discarded", tileId });
+  }
+  return { deck, currentTileId: null, events };
+}

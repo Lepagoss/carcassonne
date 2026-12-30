@@ -1,10 +1,11 @@
 // @ts-check
 import { BASE_TILES } from "../../data/tiles-base.js";
-import { createDeck, drawPlayableTile } from "./deck.js";
+import { createDeck, drawPlayableTile, drawOfficialPlayableTile } from "./deck.js";
 import { EngineError } from "./errors.js";
 import { coordKey } from "./geometry.js";
 import { validateMove } from "./meeples.js";
 import { scoreCompleted, finishGame } from "./scoring.js";
+import { normalizeRuleset } from "./ruleset-config.js";
 
 /** @typedef {import("./types.js").GameState} State */
 /** @typedef {{name:string, id?:string, color?:string}} PlayerInput */
@@ -31,7 +32,10 @@ function createPlayers(inputs) {
 
 /** @param {State} draft */
 function drawNext(draft) {
-  const { deck, currentTileId, events } = drawPlayableTile(draft);
+  const { deck, currentTileId, events } = draft.version === 2 ? drawOfficialPlayableTile(draft) : drawPlayableTile(draft);
+  if (draft.version === 2) {
+    for (const event of events) if (event.type === "tile_discarded") draft.discardedTiles.push(event.tileId);
+  }
   draft.deck = deck;
   draft.currentTileId = currentTileId;
   draft.lastEvents.push(...events);
@@ -42,17 +46,38 @@ function drawNext(draft) {
  * @param {{players?:PlayerInput[],seed?:string|number,shuffleFn?:(items:string[])=>string[]}} [options]
  * @returns {State}
  */
-export function createGame({ players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], ...options } = {}) {
+export function createGame(options = {}) {
+  return createBaseState(options);
+}
+
+/**
+ * Experimental official base game only, offline. Reject unsupported rules
+ * rather than silently pretending to implement an expansion.
+ * @param {{edition:string, players?:PlayerInput[], expansions?:string[], seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
+ */
+export function createOfficialBaseGame({edition, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+  const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
+  if (ruleset.expansions.length) throw new RangeError("Expansion rules not implemented in the official base engine");
+  return createBaseState({players, ...options}, ruleset);
+}
+
+/** @param {{players?:PlayerInput[],seed?:string|number,shuffleFn?:(items:string[])=>string[]}} options
+ * @param {ReturnType<typeof normalizeRuleset>} [ruleset] */
+function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], ...options } = {}, ruleset) {
   const start = BASE_TILES.find(t => t.isStart);
   if (!start) throw new EngineError("INVALID_TILE");
   /** @type {State} */
   const state = {
-    version: 1, phase: "playing", turnNumber: 1, currentPlayerIndex: 0,
+    version: ruleset ? 2 : 1, phase: "playing", turnNumber: 1, currentPlayerIndex: 0,
     players: createPlayers(players),
     board: { "0,0": { x: 0, y: 0, rotation: 0, tileId: start.id, meeple: null } },
     deck: createDeck(options), currentTileId: null,
     finalBreakdown: null, winnerIds: [], lastMove: null, lastEvents: [],
   };
+  if (ruleset) {
+    state.ruleset = { edition:ruleset.edition, expansions:[], start:"standard", unplaceableTile:"discard" };
+    state.discardedTiles = [];
+  }
   drawNext(state);
   return state;
 }
