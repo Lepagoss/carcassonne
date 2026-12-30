@@ -1,4 +1,4 @@
-import {flightLandingOptions,rollFlightDistance} from "./flying-rules.js";
+import {flightLandingOptions,rollFlightDistance,blockedFlightLandings} from "./flying-rules.js";
 import {initCircus,acrobatPlacementOptions,pyramidScoreOptions,placeAcrobat,scorePyramid,moveBigTop} from "./circus-rules.js";
 import {initSheepState,shepherdOptions,farmerAllowedByShepherd,vineyardBonus,coverHill} from "./sheep-rules.js";
 import {beginSheepPlacement,sheepDecision,applySheepDecision,finishSheepFollower,finishSheepScoring} from "./sheep-stage.js";
@@ -264,7 +264,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false,experimentalCircus=false,experimentalFlying=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
-  if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
+  if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
   if(experimentalFlying&&!ruleset.expansions.includes("flying-machines"))throw new RangeError("Flying Machines module required");
   if(experimentalCircus&&(!ruleset.expansions.includes(edition==="classic-2.1"?"under-big-top":"circus-artists")||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(ruleset.start)||ruleset.expansions.some(x=>!["under-big-top","circus-artists","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds"].includes(x))))throw new RangeError("Circus experiment supports modules through Sheep only");
   if(experimentalSheep&&(!ruleset.expansions.includes(edition==="classic-2.1"?"hills-sheep":"sheep-shepherds")||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(ruleset.start)||ruleset.expansions.some(x=>!["hills-sheep","sheep-shepherds","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","under-big-top","circus-artists"].includes(x))))throw new RangeError("Sheep experiment supports modules through #8");
@@ -618,7 +618,7 @@ function resolveMove(state, move, advance) {
     const piece=move.fly,player=next.players[next.currentPlayerIndex],counter=next.flying.rollCount++;
     player[followerSupplyKey(piece)]--;
     const distance=rollFlightDistance(seededRandom("flight:"+next.flying.seed+":"+counter));
-    const {target,spots}=flightLandingOptions(next.board,{x,y},distance,tileDefinitions(next));
+    const {target,spots}=flightLandingOptions(next.board,{x,y},distance,tileDefinitions(next),blockedFlightLandings(next));
     next.lastMove.fly=piece;
     next.lastEvents.push({type:"flight_rolled",playerId,origin:{x,y},distance,target,piece});
     next.currentTileId=null;

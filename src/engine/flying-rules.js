@@ -21,10 +21,11 @@ export function rollFlightDistance(random){
  const r=random();if(!Number.isFinite(r)||r<0||r>=1)throw new RangeError("Invalid random sample");
  return Math.floor(r*3)+1;
 }
-export function flightLandingOptions(board,origin,distance,definitions=tileDefinitions()){
+export function flightLandingOptions(board,origin,distance,definitions=tileDefinitions(),blocked=[]){
  const from=board[coordKey(origin.x,origin.y)],def=from&&definitions.get(from.tileId);
  if(!def?.flightDirection)throw new RangeError("No flying machine on origin tile");
  const target=flightTarget(origin,def.flightDirection,from.rotation,distance);
+ if(blocked.some(p=>p&&p.x===target.x&&p.y===target.y))return {target,spots:[]};
  const cell=board[coordKey(target.x,target.y)];
  if(!cell)return {target,spots:[]};
  const tile=definitions.get(cell.tileId);if(!tile)throw new RangeError("Unknown landing tile");
@@ -44,3 +45,6 @@ export function flightLandingOptions(board,origin,distance,definitions=tileDefin
  // dragon, siege, castle, etc.) need independent interaction review.
  return {target,spots};
 }
+
+// Provisional extension of existing Dragon remote-placement gate.
+export function blockedFlightLandings(state){return state.fantasy?[state.fantasy.dragon,...(state.ruleset.edition==="modern-2025"?state.fantasy.hoards:[])].filter(Boolean):[];}

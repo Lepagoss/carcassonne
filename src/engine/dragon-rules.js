@@ -169,7 +169,10 @@ export function assignFairy(state,actorId,pos,{eligible=false}={}){
   next.fantasy.fairy={x:h.x,y:h.y,playerId:actorId,shepherdId:h.id};return next;
  }
  const cell=at(next,pos);
- const options=followersAt(cell).filter(m=>!m.barnId&&m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId)&&(!pos.uid||m.uid===pos.uid));
+ let options=followersAt(cell).filter(m=>!m.barnId&&m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId)&&(!pos.uid||m.uid===pos.uid));
+ // A legacy untagged figure may share its segment with a newly flown one.
+ // A segment-specific option without uid identifies only the untagged figure.
+ if(options.length>1&&pos.segmentId&&pos.uid===undefined)options=options.filter(m=>!m.uid);
  if(!eligible||actorId!==next.players[next.currentPlayerIndex].id||options.length!==1||next.fantasy.pending)
    throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
  next.fantasy.fairy={x:pos.x,y:pos.y,playerId:actorId,segmentId:options[0].segmentId,...identityFields(options[0])};

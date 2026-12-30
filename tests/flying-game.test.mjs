@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
-import {createOfficialBaseGame,applyMove,getOfficialFlightOptions,previewOfficialPlacement} from "../src/engine/game.js";
+import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {createOfficialBaseGame,applyMove,getOfficialFlightOptions,previewOfficialPlacement,getClassicFantasyOptions} from "../src/engine/game.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
 import {getValidPlacements} from "../src/engine/placements.js";
 import {getValidMeepleSpots} from "../src/engine/meeples.js";
@@ -8,21 +8,22 @@ import {tileDefinitions} from "../src/engine/tile-registry.js";
 import {getValidSpecialSpots} from "../src/engine/traders.js";
 import {followersAt,specialsAt} from "../src/engine/pieces.js";
 import {seededRandom} from "../src/engine/deck.js";
-import {flightLandingOptions} from "../src/engine/flying-rules.js";
+import {dragonDecision} from "../src/engine/dragon-rules.js";
+import {flightLandingOptions,blockedFlightLandings} from "../src/engine/flying-rules.js";
 assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["flying-machines"]}));
-assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","dragon-fairy"],experimentalFlying:true}));
-const profiles=process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
-assert.equal(profiles.length,72);
+assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","towers-thieves"],experimentalFlying:true}));
+const profiles=process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
+assert.equal(profiles.length,process.env.FLY_DRAGON?144:72);
 const keys=new Set();
 for(const p of profiles){const key=await profileDigest(p);assert.ok(!keys.has(key));keys.add(key);}
-let games=0,steps=0,rolls=0,landings=0,misses=0,big=0,occupied=0,pigChoices=0,specials=0,bonusTurns=0;
+let games=0,steps=0,rolls=0,landings=0,misses=0,big=0,occupied=0,pigChoices=0,specials=0,bonusTurns=0,dragonSteps=0,fairies=0,portals=0;
 for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(process.env.FLY_START??0)+Number(process.env.FLY_LIMIT??profiles.length))){
  assert.equal(offlineProfile(profile).trainingEligible,false);
  const seed="flying:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
  let session=createOfficialSession({...profile,seed,players:Array.from({length:profile.playerCount},(_,i)=>({name:"P"+i,id:"p"+i}))});
  while(session.state.phase==="playing"){
   const s=session.state,p=s.players[s.currentPlayerIndex],actor=p.id;let move;
-  assert.ok(++steps<20000);
+  assert.ok(++steps<80000);
   const defs=tileDefinitions(s);
   for(const player of s.players){
    const onBoard=Object.values(s.board).flatMap(followersAt).filter(m=>m.playerId===player.id);
@@ -35,6 +36,11 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   if(s.ruleset.expansions.includes("traders-builders"))for(const p of s.players){const pieces=Object.values(s.board).flatMap(specialsAt).filter(m=>m.playerId===p.id);assert.equal(p.pigLeft+pieces.filter(m=>m.type==="pig").length,1);assert.equal(p.builderLeft+pieces.filter(m=>m.type==="builder").length+(s.pendingBuilder&&s.players[s.currentPlayerIndex].id===p.id?1:0),1);}
   const obs=publicOfficialState(session,actor);
   assert.ok(!Object.hasOwn(obs.flying,"seed"));assert.ok(!Object.hasOwn(obs.flying,"nextUid"));
+  if(s.fantasy?.pending||s.pendingFairy){
+   let action;if(s.pendingFairy){const a=s.pendingFairy.options.find(q=>q.uid?.startsWith("flight-"));action={chooseFairy:a??(rand()<.8?choose(s.pendingFairy.options):null)};if(action.chooseFairy)fairies++;}
+   else{const q=dragonDecision(s);action=q.kind==="return-hoard"?{dragonHoard:choose(q.options)}:{dragonDirection:choose(q.options)};dragonSteps++;}
+   session=submitOfficialMove(session,obs.decisionActorId,action);continue;
+  }
   if(s.pendingPigChoices?.length){session=submitOfficialMove(session,obs.decisionActorId,{returnFarmer:rand()<.5});pigChoices++;continue;}
   if(s.flying.pending){
    const pending=s.flying.pending;
@@ -53,7 +59,7 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
     // Use public board and the odds only, never the private RNG or next roll.
     const options=getOfficialFlightOptions(s,pick);
     if(options.length){
-     const ranked=placements.map(a=>{const b={...s.board,[a.x+","+a.y]:{...a,tileId:t.id,meeple:null}};return [a,[1,2,3].reduce((n,d)=>n+flightLandingOptions(b,a,d,defs).spots.length,0)]}).sort((a,b)=>b[1]-a[1]);
+     const ranked=placements.map(a=>{const b={...s.board,[a.x+","+a.y]:{...a,tileId:t.id,meeple:null}};return [a,[1,2,3].reduce((n,d)=>n+flightLandingOptions(b,a,d,defs,blockedFlightLandings(s)).spots.length,0)]}).sort((a,b)=>b[1]-a[1]);
      pick=ranked[0][0];const piece=options.includes("big")&&(!options.includes("normal")||rand()<.5)?"big":"normal";
      move={...pick,fly:piece};rolls++;if(piece==="big")big++;
      assert.throws(()=>previewOfficialPlacement(s,move));assert.throws(()=>applyMove(s,{...move,fly:"abbot"}));
@@ -61,7 +67,14 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
      assert.throws(()=>applyMove(s,{...move,recallAbbot:true}));assert.deepEqual(getValidSpecialSpots(s,move),[]);
     }
    }
-   if(!move){const spots=getValidMeepleSpots(s,pick);move={...pick,meeple:spots.length&&rand()<.85?choose(spots):null};const sp=getValidSpecialSpots(s,move);if(sp.length&&rand()<.8){move.special=choose(sp);specials++;}}
+   if(!move){
+    const f=s.fantasy?getClassicFantasyOptions(s,pick):{};
+    if(f.portal?.length&&rand()<.6){move={...pick,portalMeeple:choose(f.portal)};portals++;}
+    else if(f.princess?.length&&rand()<.5)move={...pick,princessRemoval:choose(f.princess)};
+    else if(f.fairy?.length&&rand()<.25)move={...pick,fairyTarget:choose(f.fairy)};
+    else{const spots=getValidMeepleSpots(s,pick);move={...pick,meeple:spots.length&&rand()<.85?choose(spots):null};}
+    const sp=getValidSpecialSpots(s,move);if(sp.length&&rand()<.8){move.special=choose(sp);specials++;}
+   }
   }
   const next=submitOfficialMove(session,actor,move);
   if(move.fly&&!next.state.flying.pending)misses++;
@@ -71,8 +84,8 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
  const final=session.state;assert.equal(final.flying.pending,null);
  for(const p of final.players){const on=Object.values(final.board).flatMap(followersAt).filter(m=>m.playerId===p.id);assert.equal(p.meeplesLeft+on.filter(m=>!m.piece).length,7);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+on.filter(m=>m.piece==="big").length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+on.filter(m=>m.piece==="abbot").length,1);}
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,final);
- assert.equal(Object.values(final.board).filter(t=>tileDefinitions(final).get(t.tileId)?.flightDirection).length+final.discardedTiles.filter(t=>tileDefinitions(final).get(t)?.flightDirection).length,8);
+ assert.equal(Object.values(final.board).filter(t=>tileDefinitions(final).get(t.tileId)?.flightDirection).length+final.discardedTiles.filter(t=>tileDefinitions(final).get(t)?.flightDirection).length+(final.hiddenRemoved??[]).filter(t=>tileDefinitions(final).get(t)?.flightDirection).length,8);
  games++;console.log("passed",profile.edition,profile.playerCount,profile.expansions.join("+"));
 }
 assert.equal(rolls,landings+misses);
-console.log(JSON.stringify({games,steps,rolls,landings,misses,big,occupied,pigChoices,specials,bonusTurns}));
+console.log(JSON.stringify({games,steps,rolls,landings,misses,big,occupied,pigChoices,specials,bonusTurns,dragonSteps,fairies,portals}));
