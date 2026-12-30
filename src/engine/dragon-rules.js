@@ -22,7 +22,7 @@ function assignedFairy(next,cell,m){
  return same(f,cell)&&!!f.playerId&&(m?[m]:followersAt(cell)).some(x=>matchesFollowerReference(x,f));
 }
 export function removeDragonFollower(next,cell,m=followersAt(cell)[0],eventType="dragon_removed"){
- if(!m)return;
+ if(!m||m.barnId)return;
  const player=playerById(next,m.playerId);
  returnFollowerToSupply(player,m.piece);
  if(assignedFairy(next,cell,m))next.fantasy.fairy=classic(next)?{x:cell.x,y:cell.y}:null;
@@ -38,8 +38,8 @@ function consume(next,pos){
  const cell=at(next,pos);
  // In 2025 the fairy preserves exactly its linked follower and its linked
  // specials, and hands the dragon to this player until their next turn.
- const protectedPiece=!classic(next)&&followersAt(cell).find(m=>assignedFairy(next,cell,m));
- for(const m of followersAt(cell))if(m!==protectedPiece)removeDragonFollower(next,cell,m);
+ const protectedPiece=!classic(next)&&followersAt(cell).find(m=>!m.barnId&&assignedFairy(next,cell,m));
+ for(const m of followersAt(cell))if(m!==protectedPiece&&!m.barnId)removeDragonFollower(next,cell,m);
  for(const special of specialsAt(cell))if(!protectedPiece||special.playerId!==protectedPiece.playerId||special.segmentId!==protectedPiece.segmentId||(special.followerUid&&special.followerUid!==protectedPiece.uid))
    removeSpecial(next,cell,special);
  cleanupSpecials(next);
@@ -149,8 +149,14 @@ export function applyDragonDecision(state,actorId,dir){
 export function assignFairy(state,actorId,pos,{eligible=false}={}){
  // Eligibility comes from authoritative action/score phase (classic skip;
  // modern completed road/city with no points). Never infer it from client input.
- const next=structuredClone(state),cell=at(next,pos);
- const options=followersAt(cell).filter(m=>m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId)&&(!pos.uid||m.uid===pos.uid));
+ const next=structuredClone(state);
+ if(pos?.castleId!==undefined){
+  const castle=next.buildings?.castles.find(c=>c.id===pos.castleId);
+  if(!classic(next)||!eligible||actorId!==next.players[next.currentPlayerIndex].id||next.fantasy.pending||castle?.figure?.playerId!==actorId||Object.keys(pos).length!==1)throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
+  next.fantasy.fairy={castleId:castle.id,playerId:actorId};return next;
+ }
+ const cell=at(next,pos);
+ const options=followersAt(cell).filter(m=>!m.barnId&&m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId)&&(!pos.uid||m.uid===pos.uid));
  if(!eligible||actorId!==next.players[next.currentPlayerIndex].id||options.length!==1||next.fantasy.pending)
    throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
  next.fantasy.fairy={x:pos.x,y:pos.y,playerId:actorId,segmentId:options[0].segmentId,...identityFields(options[0])};
@@ -161,7 +167,7 @@ export function classicFairyStartBonus(state){
  if(!classic(next)||next.fantasy.lastFairyStartTurn===next.turnNumber)return next;
  next.fantasy.lastFairyStartTurn=next.turnNumber;
  if(!next.bonusTurn)next.fantasy.fairyStartPaid=false;
- if(!next.fantasy.fairyStartPaid&&f?.playerId===next.players[next.currentPlayerIndex].id&&assignedFairy(next,at(next,f))){
+ if(!next.fantasy.fairyStartPaid&&f?.playerId===next.players[next.currentPlayerIndex].id&&(assignedFairy(next,at(next,f))||f.castleId&&next.buildings?.castles.some(c=>c.id===f.castleId&&c.figure?.playerId===f.playerId))){
    playerById(next,f.playerId).score++;next.fantasy.fairyStartPaid=true;
  }
 

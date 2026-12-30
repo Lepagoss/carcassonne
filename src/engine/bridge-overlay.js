@@ -52,7 +52,7 @@ export function bridgeRoadPoints(feature,board,defs,complete,modern,inn=false){
 
 // Bridge-only sandbox or bounded full #8 offline experiment: River, Abbot,
 // Inns and Traders only. No live profile or training admission.
-export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&['standard','river-i'].includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars'].includes(x));
+export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&['standard','river-i'].includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars','princess-dragon','dragon-fairy'].includes(x));
 export function prepareBridgeMove(s,move,defs){
  if(!bridgeActionsEnabled(s)||!move||!Object.hasOwn(move,'bridge')||move.tileId!==undefined&&move.tileId!==s.currentTileId)fail();
  const b=move.bridge;if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['x','y','axis'].includes(k)))fail();

@@ -126,3 +126,9 @@ export function finalizeClassicCastles(s){
  if(!classic(s)||!s.buildings)return;
  for(const c of s.buildings.castles)if(c.figure){returnFollowerToSupply(player(s,c.figure.playerId),c.figure.piece);if(s.fantasy?.fairy?.castleId===c.id)s.fantasy.fairy=null;s.lastEvents.push({type:'classic_castle_unscored',castleId:c.id,playerId:c.figure.playerId});c.figure=null;}
 }
+
+// An already converted small city remains a completed adjacent city for
+// farmer/pig value, but its conversion itself does not trigger a score action.
+export function castleCoversFeature(state,feature){
+ return feature?.type==="city"&&!!state.buildings?.castles.some(c=>c.cells.length===feature.segments.length&&feature.segments.every(p=>c.cells.some(q=>p.x===q.x&&p.y===q.y&&p.segmentId===q.segmentId)));
+}

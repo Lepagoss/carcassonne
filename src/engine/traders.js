@@ -1,3 +1,4 @@
+import {castleCoversFeature} from "./buildings-rules.js";
 import {prepareBridgeMove} from "./bridge-overlay.js";
 import { buildFeatures,segmentKey } from "./dsu.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
@@ -107,7 +108,7 @@ export function scoreGoodsAndPigs(next,newCell){
    }))continue;
    for(const seg of feature.segments){
      const city=tiles.get(next.board[coordKey(seg.x,seg.y)].tileId).cities.find(c=>c.id===seg.segmentId);
-     if(city?.shieldCount>0||city?.shield)shieldCity=true;
+     if((city?.shieldCount>0||city?.shield)&&!castleCoversFeature(next,feature))shieldCity=true;
      if(city?.goods){
        actor.goods[city.goods]++;
        next.lastEvents.push({type:"goods_collected",playerId:actor.id,goods:city.goods,x:seg.x,y:seg.y,segmentId:seg.segmentId});

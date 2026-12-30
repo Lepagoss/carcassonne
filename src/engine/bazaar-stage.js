@@ -1,3 +1,5 @@
+import {tileDefinition} from "./tile-registry.js";
+import {classicFairyStartBonus} from "./dragon-rules.js";
 // Classic #8 authoritative auction and awarded-card round. German 2017
 // rulebook p5: auction choices clockwise from previous auctioneer, placement
 // begins after host, no new auction until the entire awarded round completes.
@@ -8,9 +10,26 @@ import {drawOfficialPlayableTile} from './deck.js';
 const fail=()=>{throw new RangeError('INVALID_BAZAAR_DECISION');};
 const idAt=(s,i)=>s.players[i].id;
 const indexOf=(s,id)=>s.players.findIndex(p=>p.id===id);
-export function shouldStartBazaar(s,def){return !!s.buildings?.experimentalBuildings&&s.ruleset.edition==='classic-2.1'&&!s.bazaar&&def?.bazaar&&s.deck.length>=s.players.length;}
+const eligible=(s,id)=>!s.fantasy||!!s.fantasy.dragon||tileDefinition(s,id)?.symbol!=="dragon";
+export function shouldStartBazaar(s,def){
+ if(!s.buildings?.experimentalBuildings||s.ruleset.edition!=='classic-2.1'||s.bazaar||!def?.bazaar)return false;
+ const count=Array.isArray(s.deck)?s.deck.filter(id=>eligible(s,id)).length:Object.entries(s.publicUnseenLand??{}).reduce((n,[id,c])=>n+(eligible(s,id)?c:0),0);
+ return count>=s.players.length;
+}
 export function startBazaar(s){
- const next=beginClassicBazaar(s);if(!next.bazaar)fail();next.bazaar.hostBonus=next.pendingBonus===true;
+ let prepared=structuredClone(s);
+ // Before first volcano, apply the same face-up deferral to the public
+ // auction reveal. Exact historical auction interaction is provisional.
+ if(prepared.fantasy&&!prepared.fantasy.dragon){
+  const reveal=[];
+  while(reveal.length<prepared.players.length&&prepared.deck.length){
+   const id=prepared.deck.pop();if(eligible(prepared,id))reveal.push(id);
+   else{prepared.deferredDragonTiles.push(id);prepared.lastEvents.push({type:"dragon_tile_deferred",tileId:id,bazaar:true});}
+  }
+  if(reveal.length!==prepared.players.length)fail();prepared.deck.push(...reveal.reverse());
+ }
+ const next=beginClassicBazaar(prepared);if(!next.bazaar)fail();next.bazaar.hostBonus=next.pendingBonus===true;
+ if(next.fantasy)next.bazaar.hostFairyPaid=!!next.fantasy.fairyStartPaid;
  next.pendingBonus=false;next.bonusTurn=false;return next;
 }
 export function chooseBazaar(s,id,action){
@@ -29,11 +48,11 @@ function advanceAward(s){
  while(b.cursor<b.order.length){
   const id=b.order[b.cursor],award=b.awards.find(a=>a.playerId===id);if(!award||award.status!=='reserved')fail();
   s.currentPlayerIndex=indexOf(s,id);s.bonusTurn=false;s.pendingBonus=false;s.currentTileId=award.tileId;award.status='active';b.active={playerId:id,cardId:award.cardId,mode:'award'};
-  if(getValidPlacements(s).length){s.lastEvents.push({type:'bazaar_placement_turn',playerId:id,tileId:award.tileId,cardId:award.cardId});return {state:s,resumeDraw:false};}
+  if(getValidPlacements(s).length){if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_placement_turn',playerId:id,tileId:award.tileId,cardId:award.cardId});return {state:s,resumeDraw:false};}
   s.discardedTiles.push(award.tileId);award.status='discarded';s.lastEvents.push({type:'bazaar_card_discarded',playerId:id,tileId:award.tileId,provisional:true});s.currentTileId=null;b.cursor++;s.turnNumber++;
  }
- const host=indexOf(s,b.host),hostBonus=b.hostBonus;s.lastEvents.push({type:'bazaar_finished',host:b.host,awards:structuredClone(b.awards)});
- delete s.bazaar;s.currentPlayerIndex=hostBonus?host:(host+1)%s.players.length;s.pendingBonus=false;s.bonusTurn=hostBonus;s.currentTileId=null;
+ const host=indexOf(s,b.host),hostBonus=b.hostBonus,hostFairyPaid=b.hostFairyPaid;s.lastEvents.push({type:'bazaar_finished',host:b.host,awards:structuredClone(b.awards)});
+ delete s.bazaar;if(hostBonus&&s.fantasy)s.fantasy.fairyStartPaid=hostFairyPaid;s.currentPlayerIndex=hostBonus?host:(host+1)%s.players.length;s.pendingBonus=false;s.bonusTurn=hostBonus;s.currentTileId=null;
  return {state:s,resumeDraw:true};
 }
 export function beginBazaarPlacements(s){
@@ -43,7 +62,7 @@ export function beginBazaarPlacements(s){
  b.order=Array.from({length:next.players.length},(_,i)=>idAt(next,(host+i+1)%next.players.length));b.cursor=0;
  for(const a of b.awards)a.status='reserved';next.turnNumber++;return advanceAward(next);
 }
-export function completeBazaarPlacement(s,{discarded=false}={}){
+export function completeBazaarPlacement(s,{discarded=false,drawBonus=drawOfficialPlayableTile}={}){
  const b=s.bazaar;if(!b?.active||b.pending)fail();
  const id=b.active.playerId,award=b.awards.find(a=>a.playerId===id);if(id!==idAt(s,s.currentPlayerIndex)||!award)fail();
  if(b.active.mode==='award'){
@@ -52,8 +71,8 @@ export function completeBazaarPlacement(s,{discarded=false}={}){
    // Any builder continuation is an ordinary draw but cannot trigger a
    // nested auction while the awarded round is active.
    s.pendingBonus=false;s.bonusTurn=true;
-   const draw=drawOfficialPlayableTile(s);s.deck=draw.deck;s.discardedTiles.push(...draw.events.map(e=>e.tileId));s.lastEvents.push(...draw.events);
-   if(draw.currentTileId){s.turnNumber++;s.currentTileId=draw.currentTileId;b.active.mode='bonus';s.lastEvents.push({type:'bazaar_builder_turn',playerId:id});return {state:s,resumeDraw:false};}
+   const draw=drawBonus(s);s.deck=draw.deck;s.discardedTiles.push(...draw.events.filter(e=>e.type==="tile_discarded").map(e=>e.tileId));s.lastEvents.push(...draw.events);
+   if(draw.currentTileId){s.turnNumber++;s.currentTileId=draw.currentTileId;b.active.mode='bonus';if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_builder_turn',playerId:id});return {state:s,resumeDraw:false};}
   }
  }
  s.currentTileId=null;s.pendingBonus=false;s.bonusTurn=false;s.turnNumber++;b.cursor++;return advanceAward(s);
