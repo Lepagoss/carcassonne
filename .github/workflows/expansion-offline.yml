@@ -84,6 +84,9 @@ jobs:
       - run: node tests/buildings-profile.test.mjs
       - run: node tests/buildings-dragon-interactions.test.mjs
       - run: node tests/buildings-double-river.test.mjs
+      - run: node tests/buildings-tower-interactions.test.mjs
+      - run: BT_EDITION=classic-2.1 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
+      - run: BT_EDITION=modern-2025 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
       - run: BD_DOUBLE=1 BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
       - run: BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
       - run: BD_EDITION=modern-2025 BD_LIMIT=2 node tests/buildings-dragon-game.test.mjs
@@ -289,3 +292,19 @@ jobs:
         with:
           node-version: '24'
       - run: BD_DOUBLE=1 BD_START=${{ matrix.start }} BD_LIMIT=12 node tests/buildings-dragon-game.test.mjs
+
+  buildings-tower:
+    if: github.ref_name == 'expansions/buildings-tower-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [classic-2.1, modern-2025]
+        start: [0, 24, 48, 72, 96, 120]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: BT_EDITION=${{ matrix.edition }} BT_START=${{ matrix.start }} BT_LIMIT=24 node tests/buildings-tower-game.test.mjs

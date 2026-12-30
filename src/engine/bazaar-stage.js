@@ -30,6 +30,7 @@ export function startBazaar(s){
  }
  const next=beginClassicBazaar(prepared);if(!next.bazaar)fail();next.bazaar.hostBonus=next.pendingBonus===true;
  if(next.fantasy)next.bazaar.hostFairyPaid=!!next.fantasy.fairyStartPaid;
+ if(next.tower)next.bazaar.hostRansomPaid=next.tower.lastRansomTurn===next.turnNumber-(next.bonusTurn?1:0);
  next.pendingBonus=false;next.bonusTurn=false;return next;
 }
 export function chooseBazaar(s,id,action){
@@ -51,8 +52,8 @@ function advanceAward(s){
   if(getValidPlacements(s).length){if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_placement_turn',playerId:id,tileId:award.tileId,cardId:award.cardId});return {state:s,resumeDraw:false};}
   s.discardedTiles.push(award.tileId);award.status='discarded';s.lastEvents.push({type:'bazaar_card_discarded',playerId:id,tileId:award.tileId,provisional:true});s.currentTileId=null;b.cursor++;s.turnNumber++;
  }
- const host=indexOf(s,b.host),hostBonus=b.hostBonus,hostFairyPaid=b.hostFairyPaid;s.lastEvents.push({type:'bazaar_finished',host:b.host,awards:structuredClone(b.awards)});
- delete s.bazaar;if(hostBonus&&s.fantasy)s.fantasy.fairyStartPaid=hostFairyPaid;s.currentPlayerIndex=hostBonus?host:(host+1)%s.players.length;s.pendingBonus=false;s.bonusTurn=hostBonus;s.currentTileId=null;
+ const host=indexOf(s,b.host),hostBonus=b.hostBonus,hostFairyPaid=b.hostFairyPaid,hostRansomPaid=b.hostRansomPaid;s.lastEvents.push({type:'bazaar_finished',host:b.host,awards:structuredClone(b.awards)});
+ delete s.bazaar;if(hostBonus&&s.fantasy)s.fantasy.fairyStartPaid=hostFairyPaid;if(hostBonus&&s.tower)s.tower.lastRansomTurn=hostRansomPaid?s.turnNumber-1:null;s.currentPlayerIndex=hostBonus?host:(host+1)%s.players.length;s.pendingBonus=false;s.bonusTurn=hostBonus;s.currentTileId=null;
  return {state:s,resumeDraw:true};
 }
 export function beginBazaarPlacements(s){

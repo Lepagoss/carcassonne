@@ -259,7 +259,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if(experimentalBuildings&&(!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!["standard","river-i"].includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy"].includes(x))))throw new RangeError("Buildings experiment supports standard/River start, Abbot, Inns, Traders, Dragon");
+  if(experimentalBuildings&&(!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!["standard","river-i"].includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves"].includes(x))))throw new RangeError("Buildings experiment supports standard/River start and modules through Dragon/Towers");
   if(experimentalBridgeOnly&&(ruleset.start!=="standard"||ruleset.expansions.some(x=>!["abbot","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Bridge-only sandbox supports base, Abbot, Inns and Traders only");
   if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")&&!ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders",...(experimentalBuildings?["castles-bridges","bridges-castles-bazaars"]:[])].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,experimentalBridgeOnly,experimentalBuildings}, ruleset);
@@ -592,6 +592,7 @@ export function applyOfficialTowerGrowth(state,id,choices){
   return next;
 }
 export function getOfficialTowerOptions(state,move){
+  if(move&&Object.hasOwn(move,"bridge")&&state.tower){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getOfficialTowerOptions(prepared.state,prepared.move);}
   if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||!state.tower||state.tower.pending||state.pendingRansom)return {floors:[],watchmen:[],ransom:[]};
   validateMove(state,{...move,meeple:null});
   const tile=tileDefinition(state,state.currentTileId);let next=structuredClone(state);
@@ -611,7 +612,7 @@ export function applyOfficialRansom(state,id,prisonerId){
   if(state.pendingRansom){
     if(prisonerId!==null&&!state.pendingRansom.options.includes(prisonerId))throw new EngineError("INVALID_PRISONER_RANSOM");
     let next=prisonerId===null?structuredClone(state):ransomPrisoner(state,prisonerId);delete next.pendingRansom;
-    return completeTurn(next,true);
+    return finishAfterRansom(next,true);
   }
   if(!state.currentTileId||prisonerId===null)throw new EngineError("INVALID_PRISONER_RANSOM");
   return ransomPrisoner(state,prisonerId);
@@ -765,6 +766,9 @@ function afterScoring(next,advance){
     const options=ransomOptions(next);
     if(options.length){next.pendingRansom={actorId:next.players[next.currentPlayerIndex].id,options};return next;}
   }
+  return finishAfterRansom(next,advance);
+}
+function finishAfterRansom(next,advance){
   if(classicBuildingsEnabled(next)){
     if(next.bazaar?.active){if(!advance)return next;const result=completeBazaarPlacement(next,{drawBonus:next.fantasy?drawClassicLand:undefined});if(result.resumeDraw)drawNext(result.state);return result.state;}
     if(shouldStartBazaar(next,tileDefinition(next,next.lastMove.tileId))){if(!advance){next.lastEvents.push({type:"bazaar_pending"});return next;}return startBazaar(next);}
