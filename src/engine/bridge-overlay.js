@@ -54,7 +54,7 @@ export function bridgeRoadPoints(feature,board,defs,complete,modern,inn=false){
 
 // Bridge-only sandbox or bounded full #8 offline experiment: River, Abbot,
 // Inns and Traders only. No live profile or training admission.
-export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&(classic(s)?['standard','river-i','river-ii','river-i-ii','count-city']:['standard','river-i']).includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars','princess-dragon','dragon-fairy','tower','towers-thieves','abbey-mayor','messengers-mayors','count-king-robber','jousts-crests','sieges-defenders'].includes(x));
+export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&(classic(s)?['standard','river-i','river-ii','river-i-ii','count-city']:['standard','river-i']).includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars','princess-dragon','dragon-fairy','tower','towers-thieves','abbey-mayor','messengers-mayors','count-king-robber','jousts-crests','sieges-defenders','hills-sheep','sheep-shepherds'].includes(x));
 // Only the hoard half of the double lake has two opposite field edges
 // (local E/W). It is part of the one atomic physical card, not an already
 // present neighboring tile. The temporary staged alias cannot be redirected.

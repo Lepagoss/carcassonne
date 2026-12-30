@@ -133,3 +133,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + modern #7 Siege: 12 sampled complete seeded games/replays in completed shards, 296 defender investments, 143 victim decisions. 864 further candidate identities and full CI. Shepherd immune to siege attack and cannot trigger defender investment, targeted tested. Next #8. No training or production.
+
+
+- #9 + #8 Buildings: 16 complete sampled matches/replays in completed standard shards, 181 bridges, 62 castles, 25 barns, 24 auctions; 2 additional draft games and targeted hill/bridge custody. 1,152 standard and 576 draft profiles, full CI configured. Corrected Joust additional-land chart for #9; complex #6–7 samples and CI next. No training or production.
