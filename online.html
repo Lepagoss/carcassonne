@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>Онлайн · Каркассон — игровое поле (MVP)</title>
+  <title>Онлайн · Каркассон — игровое поле</title>
   <style>
     :root {
       color-scheme: light;
@@ -679,16 +679,16 @@
 
     .modal {
       width: min(100%, 520px);
-      max-height: 90dvh;
+      max-height: 92dvh;
       overflow-y: auto;
       background: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 20px 22px;
+      padding: 18px 20px;
       box-shadow: 0 20px 50px rgba(24, 34, 26, 0.28);
       display: flex;
       flex-direction: column;
-      gap: 13px;
+      gap: 11px;
     }
 
     .modal h2 {
@@ -775,11 +775,17 @@
     .setup-group {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 12px;
+      gap: 7px;
+      padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: #f7f4eb;
+    }
+
+    .check-row.is-disabled,
+    .setup-field.is-disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
     }
 
     .check-row {
@@ -959,14 +965,16 @@
     body.replay-active #timerWarning,
     body.replay-active #remainingSection { display:none!important; }
     @media (max-width: 860px) {
-      .app { grid-template-rows: minmax(0, 53dvh) minmax(0, 47dvh); }
+      .app { grid-template-rows: minmax(0, 52dvh) minmax(0, 48dvh); }
+      body.replay-active .app { grid-template-rows: minmax(0, 48dvh) minmax(0, 52dvh); }
       .sidebar { min-height:0;gap:8px;overscroll-behavior:contain; }
       #turnPanel { order:-1; }
-      .modal { max-height:90dvh;overflow-y:auto; }
-      .modal-footer button { flex:1 1 36%;min-height:44px; }
+      .modal { max-height:92dvh;overflow-y:auto;padding:16px; }
+      .modal-footer button, .modal-footer .btn-link { flex:1 1 36%;min-height:44px; }
       .top-cluster { flex-wrap:wrap; }
-      .chip { font-size:0.68rem; }
+      .chip { font-size:0.74rem;padding:5px 9px; }
       .spot-btn { min-height:40px; }
+      #chatEmojis button, #chatForm button, #replayExit, #btnConfirmMove { min-height:40px; }
     }
     body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after { animation-duration:.01ms!important;transition-duration:.01ms!important; }
   </style>
@@ -981,7 +989,7 @@
         </div>
         <div class="top-cluster">
           <button type="button" class="chip btn-reopen" id="btnReopenResults" style="display:none;">Итоги партии</button>
-          <a class="chip" href="/online.html">Новая комната</a><button type="button" class="chip" id="btnOpenSetup" hidden style="display:none;">Новая партия</button>
+          <a class="chip" href="/online.html">Новая комната</a>
         </div>
       </div>
 
@@ -1118,7 +1126,7 @@
             <option value="120">2 минуты</option>
             <option value="180">3 минуты</option>
           </select>
-          <p class="setup-note">Если время истекло, игрок всё равно делает ход сам. Штрафы можно выбрать отдельно.</p>
+          <p id="setupTimerRulesNote" class="setup-note">Если время истекло, игрок всё равно делает ход сам. Штрафы можно выбрать отдельно.</p>
         </div>
         <label class="check-row">
           <input type="checkbox" id="showTileCounts" />
@@ -1126,15 +1134,15 @@
         </label>
         <label class="check-row"><input type="checkbox" id="setupReady"> <span>Старт после подтверждения готовности всех</span></label>
         <label class="check-row"><input type="checkbox" id="setupChat"> <span>Включить текстовый чат и эмодзи</span></label>
-        <label class="check-row"><input type="checkbox" id="setupPenalty"> <span>Штраф: −1 за каждые начатые 30 сек. после лимита (до −5 за ход)</span></label>
-        <label class="check-row"><input type="checkbox" id="setupAFK"> <span>Техническое поражение за AFK, остальные делят первое место</span></label>
-        <div class="setup-field">
+        <label class="check-row" id="setupPenaltyLabel"><input type="checkbox" id="setupPenalty"> <span>Штраф: −1 за каждые начатые 30 сек. после лимита (до −5 за ход)</span></label>
+        <label class="check-row" id="setupAFKLabel"><input type="checkbox" id="setupAFK"> <span>Техническое поражение за AFK, остальные делят первое место</span></label>
+        <div class="setup-field" id="setupGraceField">
           <label class="setup-label" for="setupGrace">Дополнительное время на возвращение</label>
           <select id="setupGrace" class="setup-select"><option value="60">1 минута</option><option value="120" selected>2 минуты</option><option value="180">3 минуты</option><option value="300">5 минут</option></select>
         </div>
       </div>
       <div class="form-error hidden" id="setupError"></div>
-      <a class="setup-account-link" href="/#profile">Войти в свой аккаунт</a>
+      <a class="setup-account-link" href="/#profile">Войти или выбрать аккаунт в меню</a>
 
       <div class="modal-footer">
         <button type="button" id="btnCloseSetup" style="display:none;">Отмена</button>
@@ -1193,6 +1201,7 @@
   <script type="module">
     import { buildReplayFrames } from "./src/ui/replay.js";
     import { getPreferences, saveRoom, roomLink } from "./src/ui/room-book.js";
+    import { formatApiError } from "./src/ui/error-messages.js";
     import { pollDelay, secondsRemaining, elapsedSeconds, formatDuration } from "./src/ui/poll-policy.js";
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
@@ -1332,7 +1341,7 @@
         if(controller.signal.aborted||online!==current)return;
         if(e.message==="DELTA_DESYNC"){needFullSnapshot=true;failures=0;}
         else{failures++;connectionStatus.textContent="Связь потеряна · повтор";retryVisible(true);}
-        if(force){setupError.textContent=(online.accountSeat&&(e.message==="UNAUTHORIZED"||e.message==="LOGIN_REQUIRED"))?"Для этой комнаты войдите в свой аккаунт через главное меню.":"Не удалось открыть комнату: "+e.message;setupError.classList.remove("hidden");}
+        if(force){setupError.textContent=(online.accountSeat&&(e.message==="UNAUTHORIZED"||e.message==="LOGIN_REQUIRED"))?"Для этой комнаты войдите в свой аккаунт через главное меню.":formatApiError(e,"Не удалось открыть комнату.");setupError.classList.remove("hidden");}
       } finally {if(pollAbort===controller)pollAbort=null;polling=false;schedulePoll();}
     }
     function chatIsOpen(){return ui.state?.chatEnabled===true&&document.getElementById("chatDetails").open;}
@@ -1389,7 +1398,7 @@
         const ready=ui.state.readySeats?.[Number(online.actor.slice(1))-1]!==true;
         const s=await request("/api/rooms/"+current.room+"/ready","POST",{ready},current.token);
         if(online===current)applySnapshot(s);status.textContent="";
-      }catch(e){status.textContent="Не удалось: "+e.message;}
+      }catch(e){status.textContent=formatApiError(e,"Не удалось обновить готовность.");}
       finally{btn.disabled=false;schedulePoll();}
     };
     async function sendChat(text){
@@ -1399,7 +1408,7 @@
       try{
         const r=await request("/api/rooms/"+current.room+"/chat","POST",{text,cursor:chatCursor},current.token);
         if(online===current){applyChat(r.chat);if(input.value===text)input.value="";}
-      }catch(e){status.textContent=e.message==="RATE_LIMIT"?"Не так быстро 🙂":"Не удалось отправить сообщение.";}
+      }catch(e){status.textContent=e.message==="RATE_LIMIT"?"Не так быстро 🙂":formatApiError(e,"Не удалось отправить сообщение.");}
       finally{chatBusy=false;schedulePoll();}
     }
     document.getElementById("chatForm").onsubmit=e=>{e.preventDefault();sendChat(document.getElementById("chatInput").value);};
@@ -2446,7 +2455,7 @@
         },online.token);
         requestPending=null;busy=false;applySnapshot(s);
       } catch(err) {
-        busy=false;showToast("Ход не подтверждён: "+err.message,"error");
+        busy=false;showToast("Ход не подтверждён: "+formatApiError(err,"Попробуйте ещё раз."),"error");
         await refresh();renderAll();
       } finally {busy=false;btnConfirmMove.disabled=false;renderAll();schedulePoll();}
     }
@@ -2519,7 +2528,7 @@
         try { sessionStorage.setItem("carcassonne-invites-"+online.room,JSON.stringify(answer.tokens)); } catch { /* Show links even if storage is unavailable. */ }
         showInvites(answer.tokens,players);
         busy=false;applySnapshot(answer.snapshot,true);
-      } catch(err) { setupError.textContent="Не удалось создать комнату: "+err.message;setupError.classList.remove("hidden"); }
+      } catch(err) { setupError.textContent=formatApiError(err,"Не удалось создать комнату.");setupError.classList.remove("hidden"); }
       finally {busy=false;btnStartGame.disabled=false;schedulePoll();}
     }
 
@@ -2625,10 +2634,6 @@
     });
     document.getElementById("remainingPanel").addEventListener("toggle",renderRemaining);
 
-    document.getElementById("btnOpenSetup").addEventListener("click", () => {
-      renderSetupModal();
-      setupModal.classList.remove("hidden");
-    });
     btnCloseSetup.addEventListener("click", () => setupModal.classList.add("hidden"));
     btnStartGame.addEventListener("click", startNewGameFromSetup);
 
@@ -2710,7 +2715,7 @@
         history.replaceState(null,"",roomLink(answer));
         // Clean initialization with the new seat credential.
         location.reload();
-      }catch(e){status.textContent="Не удалось начать реванш: "+e.message;}
+      }catch(e){status.textContent=formatApiError(e,"Не удалось начать реванш.");}
       finally{busy=false;btn.disabled=false;}
     });
 
@@ -2742,8 +2747,19 @@
     const prefs=getPreferences();
     ui.setupDraftPlayers[0].name=prefs.name;
     document.getElementById("timerSelect").value=String(prefs.timerSeconds);
-    const updatePenaltyOption=()=>{const enabled=Number(document.getElementById("timerSelect").value)>0,points=document.getElementById("setupPenalty"),afk=document.getElementById("setupAFK");
-      points.disabled=!enabled;afk.disabled=!enabled;if(!enabled){points.checked=false;afk.checked=false;}document.getElementById("setupGrace").disabled=!enabled||!afk.checked;};
+    const updatePenaltyOption=()=>{
+      const enabled=Number(document.getElementById("timerSelect").value)>0,points=document.getElementById("setupPenalty"),afk=document.getElementById("setupAFK");
+      points.disabled=!enabled;afk.disabled=!enabled;
+      if(!enabled){points.checked=false;afk.checked=false;}
+      const afkOn=enabled&&afk.checked;
+      document.getElementById("setupGrace").disabled=!afkOn;
+      document.getElementById("setupPenaltyLabel").classList.toggle("is-disabled",!enabled);
+      document.getElementById("setupAFKLabel").classList.toggle("is-disabled",!enabled);
+      document.getElementById("setupGraceField").classList.toggle("is-disabled",!afkOn);
+      document.getElementById("setupTimerRulesNote").textContent=enabled
+        ?"Если время истекло, игрок всё равно делает ход сам. Можно выбрать штраф очками или поражение за AFK."
+        :"Штраф за просрочку и AFK-поражение доступны при включённом лимите на ход.";
+    };
     document.getElementById("setupPenalty").onchange=()=>{if(document.getElementById("setupPenalty").checked)document.getElementById("setupAFK").checked=false;updatePenaltyOption();};
     document.getElementById("setupAFK").onchange=()=>{if(document.getElementById("setupAFK").checked)document.getElementById("setupPenalty").checked=false;updatePenaltyOption();};
     document.getElementById("timerSelect").onchange=updatePenaltyOption;updatePenaltyOption();

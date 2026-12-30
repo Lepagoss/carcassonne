@@ -1,4 +1,5 @@
 import {getPreferences,savePreferences,readRooms,removeRoom,parseInvitation,roomLink} from './room-book.js';
+import {formatApiError} from './error-messages.js';
 const $=id=>document.getElementById(id);
 let account=null, authEnabled=false,emailEnabled=false,telegramEnabled=false;
 const ENTRY_MODE='carc-entry-mode-v1',PENDING_INVITE='carc-pending-invite-v1',AUTH_RETURN='carc-auth-return-v1';
@@ -14,7 +15,8 @@ function selectTab(name){
   if(entryOpen)return;
   show('backToMenu',name!=='play');
   if(name==='admin'&&!account?.isAdmin)name='play';
-  for(const tab of tabs){tab.classList.toggle('selected',tab.dataset.tab===name);tab.setAttribute('aria-current',tab.dataset.tab===name?'page':'false');show('view-'+tab.dataset.tab,tab.dataset.tab===name);}
+  for(const tab of tabs){const active=tab.dataset.tab===name;tab.classList.toggle('selected',active);tab.setAttribute('aria-current',active?'page':'false');show('view-'+tab.dataset.tab,active);if(active&&window.matchMedia('(max-width: 700px)').matches){tab.scrollIntoView({behavior:getPreferences().reducedMotion?'auto':'smooth',inline:'nearest',block:'nearest'});}}
+  if(name!=='profile')show('logoutAllConfirm',false);
   if(name==='rooms')renderRooms();
   if(name==='create')loadCreate();
   if(name==='join'&&account)loadPublic();
@@ -147,9 +149,25 @@ $('settingsForm').onsubmit=async e=>{
   if(!name)return;$('settingsStatus').textContent='';
   const ok=savePreferences({name,timerSeconds:Number($('settingTimer').value),showTileCounts:$('settingCounts').checked,reducedMotion:$('settingMotion').checked});
   try{if(account){account=(await request('/api/auth/profile','POST',{name})).account;}createNames=[];updateIdentity();$('settingsStatus').textContent=ok?'Настройки сохранены.':'Профиль обновлён; локальные настройки не сохранились.';}
-  catch(e){$('settingsStatus').textContent='Локальные настройки сохранены, профиль не обновлён: '+e.message;}
+  catch(e){$('settingsStatus').textContent='Локальные настройки сохранены, профиль не обновлён: '+formatApiError(e);}
 };
 const participantLabel=p=>p.name+(Number.isInteger(p.rating)?' · Elo '+p.rating+' (предвар.)':' · без рейтинга')+(p.ready===true?' · готов':'');
+function renderParticipants(host,participants,fallbackText){
+  host.replaceChildren();
+  if(participants?.length){
+    for(const p of participants){
+      const chip=document.createElement('span');
+      chip.className='participant-chip'+(p.ready===true?' is-ready':'');
+      chip.textContent=participantLabel(p);
+      host.append(chip);
+    }
+    return;
+  }
+  const chip=document.createElement('span');
+  chip.className='participant-chip';
+  chip.textContent=fallbackText;
+  host.append(chip);
+}
 let selectedRoom=null;
 function previewRoom(details){
   selectedRoom=details;
@@ -161,7 +179,7 @@ function previewRoom(details){
   metric(host,details.timerSeconds?details.timerSeconds+' сек.':'Нет','Лимит хода');
   metric(host,details.showTileCounts?'Да':'Нет','Состав тайлов');
   metric(host,details.requireReady?'Да':'Нет','Готовность всех');metric(host,details.chatEnabled?'Да':'Нет','Чат');metric(host,details.timePenaltyEnabled?'Да':'Нет','Штраф за время');metric(host,details.afkForfeitEnabled?details.afkGraceSeconds+' сек.':'Нет','AFK до поражения');
-  $('previewNames').textContent=(details.participants?.length?details.participants.map(participantLabel).join(' / '):details.names)||'Занято: '+details.players+'/'+details.capacity;
+  renderParticipants($('previewNames'),details.participants,details.names||'Занято: '+details.players+'/'+details.capacity);
   $('previewStatus').textContent='';
   $('confirmJoin').textContent=details.finished?'Посмотреть итоги':'Присоединиться';
   $('roomPreview').scrollIntoView({block:'nearest'});
@@ -172,7 +190,7 @@ async function previewInvitation(invite){
     previewRoom({title:s.roomTitle,public:s.publicLobby===true,capacity:s.players.length,players:s.players.length,
       timerSeconds:s.timerSeconds||0,showTileCounts:s.showTileCounts===true,requireReady:s.requireReady===true,chatEnabled:s.chatEnabled===true,timePenaltyEnabled:s.timePenaltyEnabled===true,afkForfeitEnabled:s.afkForfeitEnabled===true,afkGraceSeconds:s.afkGraceSeconds,names:s.players.map(p=>p.name).join(' · '),participants:s.seatInfo?.filter(p=>p.status!=='open'),
       finished:s.phase==='finished',invite});
-  }catch(e){$('joinStatus').textContent=e.message==='LOGIN_REQUIRED'?'Войдите в аккаунт, которому принадлежит место, затем откройте приглашение снова.':'Комната не найдена или ссылка недействительна.';}
+  }catch(e){$('joinStatus').textContent=e.message==='LOGIN_REQUIRED'?'Войдите в аккаунт, которому принадлежит место, затем откройте приглашение снова.':formatApiError(e,'Комната не найдена или ссылка недействительна.');}
 }
 $('joinForm').onsubmit=async e=>{
   e.preventDefault();const invite=parseInvitation($('invite').value,location.origin);
@@ -186,7 +204,7 @@ $('confirmJoin').onclick=async()=>{
   if(chosen.invite){pendingInvite=null;writeTab(PENDING_INVITE,null);location.href=roomLink(chosen.invite);return;}
   $('confirmJoin').disabled=true;
   try{const joined=await request('/api/public/join','POST',{room:chosen.id});location.href=roomLink(joined);}
-  catch(e){$('previewStatus').textContent='Не удалось: '+e.message;}
+  catch(e){$('previewStatus').textContent=formatApiError(e,'Не удалось присоединиться к комнате.');}
   finally{$('confirmJoin').disabled=false;}
 };
 let createNames=[];
@@ -212,7 +230,17 @@ function loadCreate(){
   if(!createNames.length) createNames=[account?.name||pref.name,'Игрок 2'];
   $('createStatus').textContent='';roomModeChanged();timerChanged();
 }
-function timerChanged(){const enabled=Number($('roomTimer').value)>0;$('roomPenalty').disabled=!enabled;$('roomAFK').disabled=!enabled;if(!enabled){$('roomPenalty').checked=false;$('roomAFK').checked=false;}$('roomGrace').disabled=!enabled||!$('roomAFK').checked;}
+function timerChanged(){
+  const enabled=Number($('roomTimer').value)>0;
+  const afkOn=enabled&&$('roomAFK').checked;
+  $('roomPenalty').disabled=!enabled;$('roomAFK').disabled=!enabled;
+  if(!enabled){$('roomPenalty').checked=false;$('roomAFK').checked=false;}
+  $('roomGrace').disabled=!afkOn;
+  $('roomPenaltyLabel').classList.toggle('is-disabled',!enabled);
+  $('roomAFKLabel').classList.toggle('is-disabled',!enabled);
+  $('roomGraceField').classList.toggle('is-disabled',!afkOn);
+  $('roomTimerRulesNote').textContent=enabled?'Можно выбрать что-то одно: штраф очками или техническое поражение за AFK.':'Штраф за просрочку и AFK-поражение доступны при включённом лимите на ход.';
+}
 $('roomPenalty').onchange=()=>{if($('roomPenalty').checked)$('roomAFK').checked=false;timerChanged();};$('roomAFK').onchange=()=>{if($('roomAFK').checked)$('roomPenalty').checked=false;timerChanged();};
 $('roomTimer').onchange=timerChanged;
 $('roomMode').onchange=roomModeChanged;$('roomCapacity').onchange=drawCreateNames;
@@ -232,7 +260,7 @@ $('createRoomForm').onsubmit=async e=>{
       result.token=result.tokens[0];
     }
     location.href=roomLink(result);
-  }catch(e){$('createStatus').textContent='Не удалось создать комнату: '+e.message;}
+  }catch(e){$('createStatus').textContent=formatApiError(e,'Не удалось создать комнату.');}
   finally{btn.disabled=false;}
 };
 let verificationToken=null;
@@ -275,9 +303,15 @@ $('verify').onclick=async()=>{
   catch(e){$('verifyStatus').textContent='Не удалось подтвердить ссылку. Проверьте, что вы используете тот же аккаунт и браузер; если срок истёк, запросите новую.';}
   finally{$('verify').disabled=false;}
 };
-$('logout').onclick=async()=>{try{await request('/api/auth/logout','POST',{});account=null;writeLocal(ENTRY_MODE,null);writeTab(AUTH_RETURN,null);createNames=[];updateIdentity();showEntry();}catch{}};
-$('logoutAll').onclick=async()=>{if(!confirm('Завершить все сеансы входа, включая этот?'))return;
-  try{await request('/api/auth/logout-all','POST',{});account=null;writeLocal(ENTRY_MODE,null);writeTab(AUTH_RETURN,null);createNames=[];updateIdentity();showEntry();}catch{$('linkStatus').textContent='Не удалось завершить сеансы.';}};
+$('logout').onclick=async()=>{try{await request('/api/auth/logout','POST',{});account=null;writeLocal(ENTRY_MODE,null);writeTab(AUTH_RETURN,null);show('logoutAllConfirm',false);createNames=[];updateIdentity();showEntry();}catch(e){$('linkStatus').textContent=formatApiError(e,'Не удалось выйти из аккаунта.');}};
+$('logoutAll').onclick=()=>{show('logoutAllConfirm',true);};
+$('cancelLogoutAll').onclick=()=>{show('logoutAllConfirm',false);};
+$('confirmLogoutAll').onclick=async()=>{
+  const btn=$('confirmLogoutAll');btn.disabled=true;
+  try{await request('/api/auth/logout-all','POST',{});account=null;writeLocal(ENTRY_MODE,null);writeTab(AUTH_RETURN,null);show('logoutAllConfirm',false);createNames=[];updateIdentity();showEntry();}
+  catch(e){$('linkStatus').textContent=formatApiError(e,'Не удалось завершить сеансы.');}
+  finally{btn.disabled=false;}
+};
 $('adminForm').onsubmit=async e=>{
   e.preventDefault();$('adminStatus').textContent='Загрузка…';$('adminMetrics').replaceChildren();$('adminChart').replaceChildren();show('chartLabel',false);show('chartNote',false);
   try{
@@ -314,7 +348,9 @@ async function loadPublic(){
       const info=document.createElement('p');info.textContent=room.players+' / '+room.capacity+' · '+(room.timerSeconds?room.timerSeconds+' сек.':'без таймера')+' · тайлы '+(room.showTileCounts?'видны':'скрыты')+(room.timePenaltyEnabled?' · штраф':'')+(room.afkForfeitEnabled?' · AFK-поражение':'')+(room.chatEnabled?' · чат':'');
       const btn=document.createElement('button');btn.className='primary';btn.type='button';btn.textContent='Посмотреть';
       btn.onclick=()=>previewRoom({...room,public:true});
-      const participants=document.createElement('p');participants.textContent=(room.participants||[]).map(participantLabel).join(' / ');card.append(title,info,participants,btn);host.append(card);
+      const participants=document.createElement('div');participants.className='participant-chips';
+      if(room.participants?.length)renderParticipants(participants,room.participants,'');
+      card.append(title,info,...(participants.children.length?[participants]:[]),btn);host.append(card);
     }
   }catch{$('publicStatus').textContent='Список временно недоступен.';}
 }
