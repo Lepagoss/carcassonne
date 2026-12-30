@@ -1,6 +1,8 @@
 // Mini #2, isolated rule kernel. Authoritative turn integration lives outside
 // this module; never admit a profile just because the kernel tests pass.
-import {cleanupSpecials} from "./traders.js";
+import {cleanupSpecials,classicPigBonus} from "./traders.js";
+import {buildFeatures} from "./dsu.js";
+import {tileDefinitions} from "./tile-registry.js";
 import {messageCards} from "../../data/message-mini-cards.js";
 import {seededRandom,shuffle} from "./deck.js";
 import {inspectFeatures} from "./scoring.js";
@@ -41,15 +43,17 @@ export function messageActionOptions(s,id,cardId){
  }else if(card.action==="coat-of-arms"||card.action==="knights"||card.action==="farmers"){
   let points=0;
   if(card.action==="coat-of-arms")points=2*mine.filter(f=>f.type==="city").reduce((n,f)=>n+f.shields,0);
-  else points=2*mine.filter(f=>f.type===(card.action==="knights"?"city":"field")).reduce((n,f)=>n+own(f,id).length,0);
+  else points=2*mine.filter(f=>f.type===(card.action==="knights"?"city":"field")).reduce((n,f)=>n+own(f,id).filter(m=>m.piece!=="scarecrow"||m.lying===true).length,0);
   options.push({kind:"score-count",points});
  }else if(card.action==="score-return"){
   // A feature can contain multiple followers owned by this player. Return
   // precisely the chosen figure; never implicitly remove other occupants.
   const allowed=mine.filter(f=>["road","city","monastery","field",...(classic(s)?["garden"]:[])].includes(f.type));
   const nonMajority=allowed.some(f=>!f.playerIds.includes(id));
+  const graph=classic(s)&&s.ruleset.expansions.includes("traders-builders")?buildFeatures(s.board,tileDefinitions(s)):null;
+  const returnPoints=(f,m)=>f.points+(graph?classicPigBonus(s,f,id,graph):0)+(s.fantasy?.fairy?.x===m.x&&s.fantasy?.fairy?.y===m.y&&matchesFollowerReference(m,s.fantasy.fairy)?3:0);
   for(const f of allowed)for(const m of own(f,id)){
-   if(classic(s)||f.playerIds.includes(id))options.push({kind:"score-return",target:ref(m),feature:featureId(f),points:f.points});
+   if(classic(s)||f.playerIds.includes(id))options.push({kind:"score-return",target:ref(m),feature:featureId(f),points:returnPoints(f,m)});
    if(classic(s)||nonMajority)options.push({kind:"return-only",target:ref(m),feature:featureId(f),points:0});
   }
   if(!classic(s)&&nonMajority){
@@ -114,8 +118,8 @@ export function resolveMessageAction(s,id,choice){
  if(option.target){
   const cell=next.board[coordKey(option.target.x,option.target.y)],piece=followersAt(cell).find(q=>matchesFollowerReference(q,{...option.target,playerId:id}));
   if(!piece)fail();if(next.fantasy?.fairy?.x===cell.x&&next.fantasy?.fairy?.y===cell.y&&matchesFollowerReference(piece,next.fantasy.fairy)){
-    // Card 8 is not ordinary completed-feature scoring; the fairy does not
-    // grant a second completed-feature bonus on this special return.
+    // Card 8 values the exact returned figure as in final scoring; the
+    // option has already accounted for its individual fairy bonus.
     next.fantasy.fairy=classic(next)?{x:cell.x,y:cell.y}:null;
   }
   removeFollower(cell,piece);returnFollowerToSupply(player(next,id),piece.piece);cleanupSpecials(next);

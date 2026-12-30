@@ -211,3 +211,7 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + Dragon/Fairy: 288/288 seeded complete games and exact replay through earlier modules, with or without Flying/Traders and modern double River. 61,462 decisions, 1583 messages, 11,644 dragon decisions, 1810 fairy choices. The classical fairy award ledger and modern resumption after marker decisions tested; combined timing and card-8 fairy interpretation remain provisional. No production or training.
 
 - Mini #2 Messages + modern Towers & Thieves: final corrected matrix 288/288 seeded complete games/exact session replay, 49,144 decisions, 937 messages, 1,665 watchman placements, 113 growth choices. Separate classic Tower gate: two-marker ransom payment allocation unspecified in official sources. No production or training.
+
+- Mini #2 Messages + Civic: 864 candidate identities excluding classic Tower; final representative matrix 24/24 and exact replays, 5,928 decisions, 49 personal tiles, 33 transfers, 27 enclosures, 15 barn placements. Exact classic barn score allocation and modern standing/lying scarecrow, corrected card-8 individual pig/fairy final value. Full matrix configured and underway; no production or training.
+
+- Mini #2 Messages + Civic full local matrix completed: 864/864 games and exact session replays, 258,801 decisions, 19,114 marker allocations, 3058 message cards, 3264 personal tiles, 2223 enclosures, 1689 transfers, 711 classical barns. No production or training; classic Tower payment still gated.
