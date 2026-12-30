@@ -167,3 +167,9 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - #10 + #8 Buildings: 24/24 standard + 2/2 no-bidding representative games/replays (6209 decisions), 1152 standard and 576 draft identities. Targeted classic bridge/pyramid exclusion, modern coexistence, and ringmaster castle audience/score custody pass. Full CI configured; complex #6–8 and Sheep next. No training or production.
 
 - #10 + #9 Sheep through #5: 1,152 additional candidate identities, staged follower exclusivity and classic/modern audience verified, full CI configured. Representative full matches/replays pass; complex #6–8 profiles with and without Sheep remain. No training or production.
+
+- #10 + #5 Civic corrected full local matrix completed: 576/576 games and exact replays, 163,729 decisions, 7,746 acrobats, 1,514 pyramids, 7,190 performances, 820 barns. Includes reruns of three shards after the classic Barn/pig option fix.
+- #10 + #9 through Civic: final local sample 26/26, including the last four complex six-player profiles; 7,830 decisions, 234 shepherds, 98 grow/73 herd choices.
+- #10 complex integration: normalized union of all enumerated Circus profiles, with and without Sheep, has 49,536 distinct profile keys (24,768 each), including edition, start mode, seat count, classic Count settings and Bazaar variants. Selected endpoint games cover the eleven remaining complex groups. The automatic workflow tests endpoint games; the separate Circus complex full matrix workflow is partitioned into three dispatch groups with limited concurrency to avoid flooding shared CI. Full seeded validation of every candidate is pending, as are independent physical geometry and publisher rule ambiguities. No candidate is training-eligible or released. Historical Catapult and independent minis remain outside this matrix.
+
+- Complex local endpoint result: 26/26 completed with exact replays, including both classic no-bid endpoints in both Count groups.

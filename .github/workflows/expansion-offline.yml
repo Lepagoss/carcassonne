@@ -118,6 +118,7 @@ jobs:
       - run: node tests/circus-siege-interactions.test.mjs
       - run: node tests/circus-buildings-interactions.test.mjs
       - run: node tests/circus-sheep-interactions.test.mjs
+      - run: node tests/circus-complex-profiles.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -907,3 +908,46 @@ jobs:
         with:
           node-version: '24'
       - run: CIR_SHEEP=1 CIR_START=${{ matrix.start }} CIR_LIMIT=24 node tests/circus-game.test.mjs
+
+  circus-complex-smoke:
+    if: github.ref_name == 'expansions/circus-complex-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: BC
+            last: 6335
+          - mode: BJ
+            last: 575
+          - mode: BS
+            last: 863
+          - mode: SC
+            last: 6335
+          - mode: SJ
+            last: 575
+          - mode: SS
+            last: 863
+          - mode: SB
+            last: 1151
+          - mode: SD
+            last: 575
+          - mode: SBC
+            last: 6335
+          - mode: SBJ
+            last: 575
+          - mode: SBS
+            last: 863
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          CIR_COMPLEX=${{ matrix.mode }} CIR_LIMIT=1 node tests/circus-game.test.mjs
+          CIR_COMPLEX=${{ matrix.mode }} CIR_START=${{ matrix.last }} CIR_LIMIT=1 node tests/circus-game.test.mjs
+          if [[ "${{ matrix.mode }}" == BC || "${{ matrix.mode }}" == SBC ]]; then
+            CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_LIMIT=1 node tests/circus-game.test.mjs
+            CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_START=${{ matrix.last }} CIR_LIMIT=1 node tests/circus-game.test.mjs
+          fi

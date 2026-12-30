@@ -71,3 +71,11 @@ Completed 26 representative full matches/replays (3,637 decisions, 21 Count entr
 ## Hills/Sheep + Circus
 
 1,152 candidate identities through Civic, both editions. Staged Sheep follower decisions now expose Circus acrobat, pyramid and portal alternatives; mutually exclusive with shepherd and other Step 2 figures. Circus choice counts as ordinary follower, preserving existing flock grow/herd phase timing. Modern shepherd is an audience member, classic is not. Non-scarecrow farmer placement, including ringmistress, must respect modern shepherd occupancy. Hidden flock and performance inventories are independently conserved/redacted. Targeted actual staged dual-action rejection and known non-wolf audience test passes. Representative complete games/replays and full CI configured. Complex #6–8 with Sheep and Circus still require their own gates and testing; production/training remain gated.
+
+## Complex profile coverage
+
+The eleven additional combinations cover Buildings with Count/Joust/Siege; Sheep with Count/Joust/Siege; Sheep with Buildings (standard and draft); and Sheep+Buildings with Count/Joust/Siege. Classic Count+Buildings is separately enumerated for auctions and drafts. The shared Sheep follower phase also exercises actual modern castle maiden options. First and last profile in each group run to completion with exact session replay checks (draft endpoints run separately). The normalized union test verifies 49,536 unique keys, not 49,536 completed games. Exhaustive seeded runs can be dispatched in three mutually exclusive groups via `circus-complex-full.yml`; push CI exercises the representative endpoints only. No training/release admission.
+
+The no-River Joust+Siege dual starting landscape is still blocked pending publisher guidance. Earlier historical Catapult and standalone mini modules are not included. Ambiguous source geometries, River fallbacks, and interaction-specific scoring order must be independently reviewed before marking profiles eligible.
+
+Local endpoint validation: 26/26 complete seeded games/replays, including four auction/draft variants at the boundaries of both Count+Buildings groups.

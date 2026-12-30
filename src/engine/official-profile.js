@@ -215,3 +215,16 @@ export function enumerateCircusSiegeProfiles(){return [...enumerateModernSiegeCa
 export function enumerateCircusBuildingProfiles(){return [...enumerateBuildingsProfiles(),...enumerateBuildingsDragonProfiles(),...enumerateBuildingsDoubleRiverProfiles(),...enumerateBuildingsTowerProfiles(),...enumerateBuildingsCivicProfiles()].map(p=>({...p,expansions:[...p.expansions,p.edition==="classic-2.1"?"under-big-top":"circus-artists"],experimentalCircus:true}));}
 
 export function enumerateCircusSheepProfiles(){return [...enumerateCircusProfiles(),...enumerateCircusTraderProfiles(),...enumerateCircusDragonProfiles(),...enumerateCircusTowerProfiles(),...enumerateCircusCivicProfiles()].map(p=>({...p,expansions:[...p.expansions,p.edition==="classic-2.1"?"hills-sheep":"sheep-shepherds"],experimentalSheep:true}));}
+
+const withCircus=p=>({...p,expansions:[...p.expansions,p.edition==="classic-2.1"?"under-big-top":"circus-artists"],experimentalCircus:true});
+export function enumerateCircusBuildingCountProfiles(){return enumerateBuildingsCountProfiles().map(withCircus);}
+export function enumerateCircusBuildingJoustProfiles(){return enumerateBuildingsJoustProfiles().map(withCircus);}
+export function enumerateCircusBuildingSiegeProfiles(){return enumerateBuildingsSiegeProfiles().map(withCircus);}
+export function enumerateCircusSheepCountProfiles(){return enumerateSheepCountProfiles().map(withCircus);}
+export function enumerateCircusSheepJoustProfiles(){return enumerateSheepJoustProfiles().map(withCircus);}
+export function enumerateCircusSheepSiegeProfiles(){return enumerateSheepSiegeProfiles().map(withCircus);}
+export function enumerateCircusSheepBuildingProfiles(){return enumerateSheepBuildingProfiles().map(withCircus);}
+export function enumerateCircusSheepBuildingDraftProfiles(){return enumerateSheepBuildingDraftProfiles().map(withCircus);}
+export function enumerateCircusSheepBuildingCountProfiles(){return enumerateSheepBuildingCountProfiles().map(withCircus);}
+export function enumerateCircusSheepBuildingJoustProfiles(){return enumerateSheepBuildingJoustProfiles().map(withCircus);}
+export function enumerateCircusSheepBuildingSiegeProfiles(){return enumerateSheepBuildingSiegeProfiles().map(withCircus);}

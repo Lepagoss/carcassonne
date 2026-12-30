@@ -1,0 +1,1881 @@
+name: Circus complex full matrix
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Select one exclusive exhaustive profile group
+        type: choice
+        required: true
+        options: [buildings, sheep, sheep-buildings]
+permissions:
+  contents: read
+jobs:
+  buildings:
+    if: inputs.group == 'buildings'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - mode: BC
+            start: 0
+            limit: 48
+          - mode: BC
+            start: 48
+            limit: 48
+          - mode: BC
+            start: 96
+            limit: 48
+          - mode: BC
+            start: 144
+            limit: 48
+          - mode: BC
+            start: 192
+            limit: 48
+          - mode: BC
+            start: 240
+            limit: 48
+          - mode: BC
+            start: 288
+            limit: 48
+          - mode: BC
+            start: 336
+            limit: 48
+          - mode: BC
+            start: 384
+            limit: 48
+          - mode: BC
+            start: 432
+            limit: 48
+          - mode: BC
+            start: 480
+            limit: 48
+          - mode: BC
+            start: 528
+            limit: 48
+          - mode: BC
+            start: 576
+            limit: 48
+          - mode: BC
+            start: 624
+            limit: 48
+          - mode: BC
+            start: 672
+            limit: 48
+          - mode: BC
+            start: 720
+            limit: 48
+          - mode: BC
+            start: 768
+            limit: 48
+          - mode: BC
+            start: 816
+            limit: 48
+          - mode: BC
+            start: 864
+            limit: 48
+          - mode: BC
+            start: 912
+            limit: 48
+          - mode: BC
+            start: 960
+            limit: 48
+          - mode: BC
+            start: 1008
+            limit: 48
+          - mode: BC
+            start: 1056
+            limit: 48
+          - mode: BC
+            start: 1104
+            limit: 48
+          - mode: BC
+            start: 1152
+            limit: 48
+          - mode: BC
+            start: 1200
+            limit: 48
+          - mode: BC
+            start: 1248
+            limit: 48
+          - mode: BC
+            start: 1296
+            limit: 48
+          - mode: BC
+            start: 1344
+            limit: 48
+          - mode: BC
+            start: 1392
+            limit: 48
+          - mode: BC
+            start: 1440
+            limit: 48
+          - mode: BC
+            start: 1488
+            limit: 48
+          - mode: BC
+            start: 1536
+            limit: 48
+          - mode: BC
+            start: 1584
+            limit: 48
+          - mode: BC
+            start: 1632
+            limit: 48
+          - mode: BC
+            start: 1680
+            limit: 48
+          - mode: BC
+            start: 1728
+            limit: 48
+          - mode: BC
+            start: 1776
+            limit: 48
+          - mode: BC
+            start: 1824
+            limit: 48
+          - mode: BC
+            start: 1872
+            limit: 48
+          - mode: BC
+            start: 1920
+            limit: 48
+          - mode: BC
+            start: 1968
+            limit: 48
+          - mode: BC
+            start: 2016
+            limit: 48
+          - mode: BC
+            start: 2064
+            limit: 48
+          - mode: BC
+            start: 2112
+            limit: 48
+          - mode: BC
+            start: 2160
+            limit: 48
+          - mode: BC
+            start: 2208
+            limit: 48
+          - mode: BC
+            start: 2256
+            limit: 48
+          - mode: BC
+            start: 2304
+            limit: 48
+          - mode: BC
+            start: 2352
+            limit: 48
+          - mode: BC
+            start: 2400
+            limit: 48
+          - mode: BC
+            start: 2448
+            limit: 48
+          - mode: BC
+            start: 2496
+            limit: 48
+          - mode: BC
+            start: 2544
+            limit: 48
+          - mode: BC
+            start: 2592
+            limit: 48
+          - mode: BC
+            start: 2640
+            limit: 48
+          - mode: BC
+            start: 2688
+            limit: 48
+          - mode: BC
+            start: 2736
+            limit: 48
+          - mode: BC
+            start: 2784
+            limit: 48
+          - mode: BC
+            start: 2832
+            limit: 48
+          - mode: BC
+            start: 2880
+            limit: 48
+          - mode: BC
+            start: 2928
+            limit: 48
+          - mode: BC
+            start: 2976
+            limit: 48
+          - mode: BC
+            start: 3024
+            limit: 48
+          - mode: BC
+            start: 3072
+            limit: 48
+          - mode: BC
+            start: 3120
+            limit: 48
+          - mode: BC
+            start: 3168
+            limit: 48
+          - mode: BC
+            start: 3216
+            limit: 48
+          - mode: BC
+            start: 3264
+            limit: 48
+          - mode: BC
+            start: 3312
+            limit: 48
+          - mode: BC
+            start: 3360
+            limit: 48
+          - mode: BC
+            start: 3408
+            limit: 48
+          - mode: BC
+            start: 3456
+            limit: 48
+          - mode: BC
+            start: 3504
+            limit: 48
+          - mode: BC
+            start: 3552
+            limit: 48
+          - mode: BC
+            start: 3600
+            limit: 48
+          - mode: BC
+            start: 3648
+            limit: 48
+          - mode: BC
+            start: 3696
+            limit: 48
+          - mode: BC
+            start: 3744
+            limit: 48
+          - mode: BC
+            start: 3792
+            limit: 48
+          - mode: BC
+            start: 3840
+            limit: 48
+          - mode: BC
+            start: 3888
+            limit: 48
+          - mode: BC
+            start: 3936
+            limit: 48
+          - mode: BC
+            start: 3984
+            limit: 48
+          - mode: BC
+            start: 4032
+            limit: 48
+          - mode: BC
+            start: 4080
+            limit: 48
+          - mode: BC
+            start: 4128
+            limit: 48
+          - mode: BC
+            start: 4176
+            limit: 48
+          - mode: BC
+            start: 4224
+            limit: 48
+          - mode: BC
+            start: 4272
+            limit: 48
+          - mode: BC
+            start: 4320
+            limit: 48
+          - mode: BC
+            start: 4368
+            limit: 48
+          - mode: BC
+            start: 4416
+            limit: 48
+          - mode: BC
+            start: 4464
+            limit: 48
+          - mode: BC
+            start: 4512
+            limit: 48
+          - mode: BC
+            start: 4560
+            limit: 48
+          - mode: BC
+            start: 4608
+            limit: 48
+          - mode: BC
+            start: 4656
+            limit: 48
+          - mode: BC
+            start: 4704
+            limit: 48
+          - mode: BC
+            start: 4752
+            limit: 48
+          - mode: BC
+            start: 4800
+            limit: 48
+          - mode: BC
+            start: 4848
+            limit: 48
+          - mode: BC
+            start: 4896
+            limit: 48
+          - mode: BC
+            start: 4944
+            limit: 48
+          - mode: BC
+            start: 4992
+            limit: 48
+          - mode: BC
+            start: 5040
+            limit: 48
+          - mode: BC
+            start: 5088
+            limit: 48
+          - mode: BC
+            start: 5136
+            limit: 48
+          - mode: BC
+            start: 5184
+            limit: 48
+          - mode: BC
+            start: 5232
+            limit: 48
+          - mode: BC
+            start: 5280
+            limit: 48
+          - mode: BC
+            start: 5328
+            limit: 48
+          - mode: BC
+            start: 5376
+            limit: 48
+          - mode: BC
+            start: 5424
+            limit: 48
+          - mode: BC
+            start: 5472
+            limit: 48
+          - mode: BC
+            start: 5520
+            limit: 48
+          - mode: BC
+            start: 5568
+            limit: 48
+          - mode: BC
+            start: 5616
+            limit: 48
+          - mode: BC
+            start: 5664
+            limit: 48
+          - mode: BC
+            start: 5712
+            limit: 48
+          - mode: BC
+            start: 5760
+            limit: 48
+          - mode: BC
+            start: 5808
+            limit: 48
+          - mode: BC
+            start: 5856
+            limit: 48
+          - mode: BC
+            start: 5904
+            limit: 48
+          - mode: BC
+            start: 5952
+            limit: 48
+          - mode: BC
+            start: 6000
+            limit: 48
+          - mode: BC
+            start: 6048
+            limit: 48
+          - mode: BC
+            start: 6096
+            limit: 48
+          - mode: BC
+            start: 6144
+            limit: 48
+          - mode: BC
+            start: 6192
+            limit: 48
+          - mode: BC
+            start: 6240
+            limit: 48
+          - mode: BC
+            start: 6288
+            limit: 48
+          - mode: BJ
+            start: 0
+            limit: 24
+          - mode: BJ
+            start: 24
+            limit: 24
+          - mode: BJ
+            start: 48
+            limit: 24
+          - mode: BJ
+            start: 72
+            limit: 24
+          - mode: BJ
+            start: 96
+            limit: 24
+          - mode: BJ
+            start: 120
+            limit: 24
+          - mode: BJ
+            start: 144
+            limit: 24
+          - mode: BJ
+            start: 168
+            limit: 24
+          - mode: BJ
+            start: 192
+            limit: 24
+          - mode: BJ
+            start: 216
+            limit: 24
+          - mode: BJ
+            start: 240
+            limit: 24
+          - mode: BJ
+            start: 264
+            limit: 24
+          - mode: BJ
+            start: 288
+            limit: 24
+          - mode: BJ
+            start: 312
+            limit: 24
+          - mode: BJ
+            start: 336
+            limit: 24
+          - mode: BJ
+            start: 360
+            limit: 24
+          - mode: BJ
+            start: 384
+            limit: 24
+          - mode: BJ
+            start: 408
+            limit: 24
+          - mode: BJ
+            start: 432
+            limit: 24
+          - mode: BJ
+            start: 456
+            limit: 24
+          - mode: BJ
+            start: 480
+            limit: 24
+          - mode: BJ
+            start: 504
+            limit: 24
+          - mode: BJ
+            start: 528
+            limit: 24
+          - mode: BJ
+            start: 552
+            limit: 24
+          - mode: BS
+            start: 0
+            limit: 24
+          - mode: BS
+            start: 24
+            limit: 24
+          - mode: BS
+            start: 48
+            limit: 24
+          - mode: BS
+            start: 72
+            limit: 24
+          - mode: BS
+            start: 96
+            limit: 24
+          - mode: BS
+            start: 120
+            limit: 24
+          - mode: BS
+            start: 144
+            limit: 24
+          - mode: BS
+            start: 168
+            limit: 24
+          - mode: BS
+            start: 192
+            limit: 24
+          - mode: BS
+            start: 216
+            limit: 24
+          - mode: BS
+            start: 240
+            limit: 24
+          - mode: BS
+            start: 264
+            limit: 24
+          - mode: BS
+            start: 288
+            limit: 24
+          - mode: BS
+            start: 312
+            limit: 24
+          - mode: BS
+            start: 336
+            limit: 24
+          - mode: BS
+            start: 360
+            limit: 24
+          - mode: BS
+            start: 384
+            limit: 24
+          - mode: BS
+            start: 408
+            limit: 24
+          - mode: BS
+            start: 432
+            limit: 24
+          - mode: BS
+            start: 456
+            limit: 24
+          - mode: BS
+            start: 480
+            limit: 24
+          - mode: BS
+            start: 504
+            limit: 24
+          - mode: BS
+            start: 528
+            limit: 24
+          - mode: BS
+            start: 552
+            limit: 24
+          - mode: BS
+            start: 576
+            limit: 24
+          - mode: BS
+            start: 600
+            limit: 24
+          - mode: BS
+            start: 624
+            limit: 24
+          - mode: BS
+            start: 648
+            limit: 24
+          - mode: BS
+            start: 672
+            limit: 24
+          - mode: BS
+            start: 696
+            limit: 24
+          - mode: BS
+            start: 720
+            limit: 24
+          - mode: BS
+            start: 744
+            limit: 24
+          - mode: BS
+            start: 768
+            limit: 24
+          - mode: BS
+            start: 792
+            limit: 24
+          - mode: BS
+            start: 816
+            limit: 24
+          - mode: BS
+            start: 840
+            limit: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          CIR_COMPLEX=${{ matrix.mode }} CIR_START=${{ matrix.start }} CIR_LIMIT=${{ matrix.limit }} node tests/circus-game.test.mjs
+          if [[ "${{ matrix.mode }}" == BC || "${{ matrix.mode }}" == SBC ]]; then
+            CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_START=${{ matrix.start }} CIR_LIMIT=${{ matrix.limit }} node tests/circus-game.test.mjs
+          fi
+  sheep:
+    if: inputs.group == 'sheep'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - mode: SC
+            start: 0
+            limit: 72
+          - mode: SC
+            start: 72
+            limit: 72
+          - mode: SC
+            start: 144
+            limit: 72
+          - mode: SC
+            start: 216
+            limit: 72
+          - mode: SC
+            start: 288
+            limit: 72
+          - mode: SC
+            start: 360
+            limit: 72
+          - mode: SC
+            start: 432
+            limit: 72
+          - mode: SC
+            start: 504
+            limit: 72
+          - mode: SC
+            start: 576
+            limit: 72
+          - mode: SC
+            start: 648
+            limit: 72
+          - mode: SC
+            start: 720
+            limit: 72
+          - mode: SC
+            start: 792
+            limit: 72
+          - mode: SC
+            start: 864
+            limit: 72
+          - mode: SC
+            start: 936
+            limit: 72
+          - mode: SC
+            start: 1008
+            limit: 72
+          - mode: SC
+            start: 1080
+            limit: 72
+          - mode: SC
+            start: 1152
+            limit: 72
+          - mode: SC
+            start: 1224
+            limit: 72
+          - mode: SC
+            start: 1296
+            limit: 72
+          - mode: SC
+            start: 1368
+            limit: 72
+          - mode: SC
+            start: 1440
+            limit: 72
+          - mode: SC
+            start: 1512
+            limit: 72
+          - mode: SC
+            start: 1584
+            limit: 72
+          - mode: SC
+            start: 1656
+            limit: 72
+          - mode: SC
+            start: 1728
+            limit: 72
+          - mode: SC
+            start: 1800
+            limit: 72
+          - mode: SC
+            start: 1872
+            limit: 72
+          - mode: SC
+            start: 1944
+            limit: 72
+          - mode: SC
+            start: 2016
+            limit: 72
+          - mode: SC
+            start: 2088
+            limit: 72
+          - mode: SC
+            start: 2160
+            limit: 72
+          - mode: SC
+            start: 2232
+            limit: 72
+          - mode: SC
+            start: 2304
+            limit: 72
+          - mode: SC
+            start: 2376
+            limit: 72
+          - mode: SC
+            start: 2448
+            limit: 72
+          - mode: SC
+            start: 2520
+            limit: 72
+          - mode: SC
+            start: 2592
+            limit: 72
+          - mode: SC
+            start: 2664
+            limit: 72
+          - mode: SC
+            start: 2736
+            limit: 72
+          - mode: SC
+            start: 2808
+            limit: 72
+          - mode: SC
+            start: 2880
+            limit: 72
+          - mode: SC
+            start: 2952
+            limit: 72
+          - mode: SC
+            start: 3024
+            limit: 72
+          - mode: SC
+            start: 3096
+            limit: 72
+          - mode: SC
+            start: 3168
+            limit: 72
+          - mode: SC
+            start: 3240
+            limit: 72
+          - mode: SC
+            start: 3312
+            limit: 72
+          - mode: SC
+            start: 3384
+            limit: 72
+          - mode: SC
+            start: 3456
+            limit: 72
+          - mode: SC
+            start: 3528
+            limit: 72
+          - mode: SC
+            start: 3600
+            limit: 72
+          - mode: SC
+            start: 3672
+            limit: 72
+          - mode: SC
+            start: 3744
+            limit: 72
+          - mode: SC
+            start: 3816
+            limit: 72
+          - mode: SC
+            start: 3888
+            limit: 72
+          - mode: SC
+            start: 3960
+            limit: 72
+          - mode: SC
+            start: 4032
+            limit: 72
+          - mode: SC
+            start: 4104
+            limit: 72
+          - mode: SC
+            start: 4176
+            limit: 72
+          - mode: SC
+            start: 4248
+            limit: 72
+          - mode: SC
+            start: 4320
+            limit: 72
+          - mode: SC
+            start: 4392
+            limit: 72
+          - mode: SC
+            start: 4464
+            limit: 72
+          - mode: SC
+            start: 4536
+            limit: 72
+          - mode: SC
+            start: 4608
+            limit: 72
+          - mode: SC
+            start: 4680
+            limit: 72
+          - mode: SC
+            start: 4752
+            limit: 72
+          - mode: SC
+            start: 4824
+            limit: 72
+          - mode: SC
+            start: 4896
+            limit: 72
+          - mode: SC
+            start: 4968
+            limit: 72
+          - mode: SC
+            start: 5040
+            limit: 72
+          - mode: SC
+            start: 5112
+            limit: 72
+          - mode: SC
+            start: 5184
+            limit: 72
+          - mode: SC
+            start: 5256
+            limit: 72
+          - mode: SC
+            start: 5328
+            limit: 72
+          - mode: SC
+            start: 5400
+            limit: 72
+          - mode: SC
+            start: 5472
+            limit: 72
+          - mode: SC
+            start: 5544
+            limit: 72
+          - mode: SC
+            start: 5616
+            limit: 72
+          - mode: SC
+            start: 5688
+            limit: 72
+          - mode: SC
+            start: 5760
+            limit: 72
+          - mode: SC
+            start: 5832
+            limit: 72
+          - mode: SC
+            start: 5904
+            limit: 72
+          - mode: SC
+            start: 5976
+            limit: 72
+          - mode: SC
+            start: 6048
+            limit: 72
+          - mode: SC
+            start: 6120
+            limit: 72
+          - mode: SC
+            start: 6192
+            limit: 72
+          - mode: SC
+            start: 6264
+            limit: 72
+          - mode: SJ
+            start: 0
+            limit: 24
+          - mode: SJ
+            start: 24
+            limit: 24
+          - mode: SJ
+            start: 48
+            limit: 24
+          - mode: SJ
+            start: 72
+            limit: 24
+          - mode: SJ
+            start: 96
+            limit: 24
+          - mode: SJ
+            start: 120
+            limit: 24
+          - mode: SJ
+            start: 144
+            limit: 24
+          - mode: SJ
+            start: 168
+            limit: 24
+          - mode: SJ
+            start: 192
+            limit: 24
+          - mode: SJ
+            start: 216
+            limit: 24
+          - mode: SJ
+            start: 240
+            limit: 24
+          - mode: SJ
+            start: 264
+            limit: 24
+          - mode: SJ
+            start: 288
+            limit: 24
+          - mode: SJ
+            start: 312
+            limit: 24
+          - mode: SJ
+            start: 336
+            limit: 24
+          - mode: SJ
+            start: 360
+            limit: 24
+          - mode: SJ
+            start: 384
+            limit: 24
+          - mode: SJ
+            start: 408
+            limit: 24
+          - mode: SJ
+            start: 432
+            limit: 24
+          - mode: SJ
+            start: 456
+            limit: 24
+          - mode: SJ
+            start: 480
+            limit: 24
+          - mode: SJ
+            start: 504
+            limit: 24
+          - mode: SJ
+            start: 528
+            limit: 24
+          - mode: SJ
+            start: 552
+            limit: 24
+          - mode: SS
+            start: 0
+            limit: 24
+          - mode: SS
+            start: 24
+            limit: 24
+          - mode: SS
+            start: 48
+            limit: 24
+          - mode: SS
+            start: 72
+            limit: 24
+          - mode: SS
+            start: 96
+            limit: 24
+          - mode: SS
+            start: 120
+            limit: 24
+          - mode: SS
+            start: 144
+            limit: 24
+          - mode: SS
+            start: 168
+            limit: 24
+          - mode: SS
+            start: 192
+            limit: 24
+          - mode: SS
+            start: 216
+            limit: 24
+          - mode: SS
+            start: 240
+            limit: 24
+          - mode: SS
+            start: 264
+            limit: 24
+          - mode: SS
+            start: 288
+            limit: 24
+          - mode: SS
+            start: 312
+            limit: 24
+          - mode: SS
+            start: 336
+            limit: 24
+          - mode: SS
+            start: 360
+            limit: 24
+          - mode: SS
+            start: 384
+            limit: 24
+          - mode: SS
+            start: 408
+            limit: 24
+          - mode: SS
+            start: 432
+            limit: 24
+          - mode: SS
+            start: 456
+            limit: 24
+          - mode: SS
+            start: 480
+            limit: 24
+          - mode: SS
+            start: 504
+            limit: 24
+          - mode: SS
+            start: 528
+            limit: 24
+          - mode: SS
+            start: 552
+            limit: 24
+          - mode: SS
+            start: 576
+            limit: 24
+          - mode: SS
+            start: 600
+            limit: 24
+          - mode: SS
+            start: 624
+            limit: 24
+          - mode: SS
+            start: 648
+            limit: 24
+          - mode: SS
+            start: 672
+            limit: 24
+          - mode: SS
+            start: 696
+            limit: 24
+          - mode: SS
+            start: 720
+            limit: 24
+          - mode: SS
+            start: 744
+            limit: 24
+          - mode: SS
+            start: 768
+            limit: 24
+          - mode: SS
+            start: 792
+            limit: 24
+          - mode: SS
+            start: 816
+            limit: 24
+          - mode: SS
+            start: 840
+            limit: 24
+          - mode: SB
+            start: 0
+            limit: 24
+          - mode: SB
+            start: 24
+            limit: 24
+          - mode: SB
+            start: 48
+            limit: 24
+          - mode: SB
+            start: 72
+            limit: 24
+          - mode: SB
+            start: 96
+            limit: 24
+          - mode: SB
+            start: 120
+            limit: 24
+          - mode: SB
+            start: 144
+            limit: 24
+          - mode: SB
+            start: 168
+            limit: 24
+          - mode: SB
+            start: 192
+            limit: 24
+          - mode: SB
+            start: 216
+            limit: 24
+          - mode: SB
+            start: 240
+            limit: 24
+          - mode: SB
+            start: 264
+            limit: 24
+          - mode: SB
+            start: 288
+            limit: 24
+          - mode: SB
+            start: 312
+            limit: 24
+          - mode: SB
+            start: 336
+            limit: 24
+          - mode: SB
+            start: 360
+            limit: 24
+          - mode: SB
+            start: 384
+            limit: 24
+          - mode: SB
+            start: 408
+            limit: 24
+          - mode: SB
+            start: 432
+            limit: 24
+          - mode: SB
+            start: 456
+            limit: 24
+          - mode: SB
+            start: 480
+            limit: 24
+          - mode: SB
+            start: 504
+            limit: 24
+          - mode: SB
+            start: 528
+            limit: 24
+          - mode: SB
+            start: 552
+            limit: 24
+          - mode: SB
+            start: 576
+            limit: 24
+          - mode: SB
+            start: 600
+            limit: 24
+          - mode: SB
+            start: 624
+            limit: 24
+          - mode: SB
+            start: 648
+            limit: 24
+          - mode: SB
+            start: 672
+            limit: 24
+          - mode: SB
+            start: 696
+            limit: 24
+          - mode: SB
+            start: 720
+            limit: 24
+          - mode: SB
+            start: 744
+            limit: 24
+          - mode: SB
+            start: 768
+            limit: 24
+          - mode: SB
+            start: 792
+            limit: 24
+          - mode: SB
+            start: 816
+            limit: 24
+          - mode: SB
+            start: 840
+            limit: 24
+          - mode: SB
+            start: 864
+            limit: 24
+          - mode: SB
+            start: 888
+            limit: 24
+          - mode: SB
+            start: 912
+            limit: 24
+          - mode: SB
+            start: 936
+            limit: 24
+          - mode: SB
+            start: 960
+            limit: 24
+          - mode: SB
+            start: 984
+            limit: 24
+          - mode: SB
+            start: 1008
+            limit: 24
+          - mode: SB
+            start: 1032
+            limit: 24
+          - mode: SB
+            start: 1056
+            limit: 24
+          - mode: SB
+            start: 1080
+            limit: 24
+          - mode: SB
+            start: 1104
+            limit: 24
+          - mode: SB
+            start: 1128
+            limit: 24
+          - mode: SD
+            start: 0
+            limit: 24
+          - mode: SD
+            start: 24
+            limit: 24
+          - mode: SD
+            start: 48
+            limit: 24
+          - mode: SD
+            start: 72
+            limit: 24
+          - mode: SD
+            start: 96
+            limit: 24
+          - mode: SD
+            start: 120
+            limit: 24
+          - mode: SD
+            start: 144
+            limit: 24
+          - mode: SD
+            start: 168
+            limit: 24
+          - mode: SD
+            start: 192
+            limit: 24
+          - mode: SD
+            start: 216
+            limit: 24
+          - mode: SD
+            start: 240
+            limit: 24
+          - mode: SD
+            start: 264
+            limit: 24
+          - mode: SD
+            start: 288
+            limit: 24
+          - mode: SD
+            start: 312
+            limit: 24
+          - mode: SD
+            start: 336
+            limit: 24
+          - mode: SD
+            start: 360
+            limit: 24
+          - mode: SD
+            start: 384
+            limit: 24
+          - mode: SD
+            start: 408
+            limit: 24
+          - mode: SD
+            start: 432
+            limit: 24
+          - mode: SD
+            start: 456
+            limit: 24
+          - mode: SD
+            start: 480
+            limit: 24
+          - mode: SD
+            start: 504
+            limit: 24
+          - mode: SD
+            start: 528
+            limit: 24
+          - mode: SD
+            start: 552
+            limit: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          CIR_COMPLEX=${{ matrix.mode }} CIR_START=${{ matrix.start }} CIR_LIMIT=${{ matrix.limit }} node tests/circus-game.test.mjs
+          if [[ "${{ matrix.mode }}" == BC || "${{ matrix.mode }}" == SBC ]]; then
+            CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_START=${{ matrix.start }} CIR_LIMIT=${{ matrix.limit }} node tests/circus-game.test.mjs
+          fi
+  sheep-buildings:
+    if: inputs.group == 'sheep-buildings'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - mode: SBC
+            start: 0
+            limit: 48
+          - mode: SBC
+            start: 48
+            limit: 48
+          - mode: SBC
+            start: 96
+            limit: 48
+          - mode: SBC
+            start: 144
+            limit: 48
+          - mode: SBC
+            start: 192
+            limit: 48
+          - mode: SBC
+            start: 240
+            limit: 48
+          - mode: SBC
+            start: 288
+            limit: 48
+          - mode: SBC
+            start: 336
+            limit: 48
+          - mode: SBC
+            start: 384
+            limit: 48
+          - mode: SBC
+            start: 432
+            limit: 48
+          - mode: SBC
+            start: 480
+            limit: 48
+          - mode: SBC
+            start: 528
+            limit: 48
+          - mode: SBC
+            start: 576
+            limit: 48
+          - mode: SBC
+            start: 624
+            limit: 48
+          - mode: SBC
+            start: 672
+            limit: 48
+          - mode: SBC
+            start: 720
+            limit: 48
+          - mode: SBC
+            start: 768
+            limit: 48
+          - mode: SBC
+            start: 816
+            limit: 48
+          - mode: SBC
+            start: 864
+            limit: 48
+          - mode: SBC
+            start: 912
+            limit: 48
+          - mode: SBC
+            start: 960
+            limit: 48
+          - mode: SBC
+            start: 1008
+            limit: 48
+          - mode: SBC
+            start: 1056
+            limit: 48
+          - mode: SBC
+            start: 1104
+            limit: 48
+          - mode: SBC
+            start: 1152
+            limit: 48
+          - mode: SBC
+            start: 1200
+            limit: 48
+          - mode: SBC
+            start: 1248
+            limit: 48
+          - mode: SBC
+            start: 1296
+            limit: 48
+          - mode: SBC
+            start: 1344
+            limit: 48
+          - mode: SBC
+            start: 1392
+            limit: 48
+          - mode: SBC
+            start: 1440
+            limit: 48
+          - mode: SBC
+            start: 1488
+            limit: 48
+          - mode: SBC
+            start: 1536
+            limit: 48
+          - mode: SBC
+            start: 1584
+            limit: 48
+          - mode: SBC
+            start: 1632
+            limit: 48
+          - mode: SBC
+            start: 1680
+            limit: 48
+          - mode: SBC
+            start: 1728
+            limit: 48
+          - mode: SBC
+            start: 1776
+            limit: 48
+          - mode: SBC
+            start: 1824
+            limit: 48
+          - mode: SBC
+            start: 1872
+            limit: 48
+          - mode: SBC
+            start: 1920
+            limit: 48
+          - mode: SBC
+            start: 1968
+            limit: 48
+          - mode: SBC
+            start: 2016
+            limit: 48
+          - mode: SBC
+            start: 2064
+            limit: 48
+          - mode: SBC
+            start: 2112
+            limit: 48
+          - mode: SBC
+            start: 2160
+            limit: 48
+          - mode: SBC
+            start: 2208
+            limit: 48
+          - mode: SBC
+            start: 2256
+            limit: 48
+          - mode: SBC
+            start: 2304
+            limit: 48
+          - mode: SBC
+            start: 2352
+            limit: 48
+          - mode: SBC
+            start: 2400
+            limit: 48
+          - mode: SBC
+            start: 2448
+            limit: 48
+          - mode: SBC
+            start: 2496
+            limit: 48
+          - mode: SBC
+            start: 2544
+            limit: 48
+          - mode: SBC
+            start: 2592
+            limit: 48
+          - mode: SBC
+            start: 2640
+            limit: 48
+          - mode: SBC
+            start: 2688
+            limit: 48
+          - mode: SBC
+            start: 2736
+            limit: 48
+          - mode: SBC
+            start: 2784
+            limit: 48
+          - mode: SBC
+            start: 2832
+            limit: 48
+          - mode: SBC
+            start: 2880
+            limit: 48
+          - mode: SBC
+            start: 2928
+            limit: 48
+          - mode: SBC
+            start: 2976
+            limit: 48
+          - mode: SBC
+            start: 3024
+            limit: 48
+          - mode: SBC
+            start: 3072
+            limit: 48
+          - mode: SBC
+            start: 3120
+            limit: 48
+          - mode: SBC
+            start: 3168
+            limit: 48
+          - mode: SBC
+            start: 3216
+            limit: 48
+          - mode: SBC
+            start: 3264
+            limit: 48
+          - mode: SBC
+            start: 3312
+            limit: 48
+          - mode: SBC
+            start: 3360
+            limit: 48
+          - mode: SBC
+            start: 3408
+            limit: 48
+          - mode: SBC
+            start: 3456
+            limit: 48
+          - mode: SBC
+            start: 3504
+            limit: 48
+          - mode: SBC
+            start: 3552
+            limit: 48
+          - mode: SBC
+            start: 3600
+            limit: 48
+          - mode: SBC
+            start: 3648
+            limit: 48
+          - mode: SBC
+            start: 3696
+            limit: 48
+          - mode: SBC
+            start: 3744
+            limit: 48
+          - mode: SBC
+            start: 3792
+            limit: 48
+          - mode: SBC
+            start: 3840
+            limit: 48
+          - mode: SBC
+            start: 3888
+            limit: 48
+          - mode: SBC
+            start: 3936
+            limit: 48
+          - mode: SBC
+            start: 3984
+            limit: 48
+          - mode: SBC
+            start: 4032
+            limit: 48
+          - mode: SBC
+            start: 4080
+            limit: 48
+          - mode: SBC
+            start: 4128
+            limit: 48
+          - mode: SBC
+            start: 4176
+            limit: 48
+          - mode: SBC
+            start: 4224
+            limit: 48
+          - mode: SBC
+            start: 4272
+            limit: 48
+          - mode: SBC
+            start: 4320
+            limit: 48
+          - mode: SBC
+            start: 4368
+            limit: 48
+          - mode: SBC
+            start: 4416
+            limit: 48
+          - mode: SBC
+            start: 4464
+            limit: 48
+          - mode: SBC
+            start: 4512
+            limit: 48
+          - mode: SBC
+            start: 4560
+            limit: 48
+          - mode: SBC
+            start: 4608
+            limit: 48
+          - mode: SBC
+            start: 4656
+            limit: 48
+          - mode: SBC
+            start: 4704
+            limit: 48
+          - mode: SBC
+            start: 4752
+            limit: 48
+          - mode: SBC
+            start: 4800
+            limit: 48
+          - mode: SBC
+            start: 4848
+            limit: 48
+          - mode: SBC
+            start: 4896
+            limit: 48
+          - mode: SBC
+            start: 4944
+            limit: 48
+          - mode: SBC
+            start: 4992
+            limit: 48
+          - mode: SBC
+            start: 5040
+            limit: 48
+          - mode: SBC
+            start: 5088
+            limit: 48
+          - mode: SBC
+            start: 5136
+            limit: 48
+          - mode: SBC
+            start: 5184
+            limit: 48
+          - mode: SBC
+            start: 5232
+            limit: 48
+          - mode: SBC
+            start: 5280
+            limit: 48
+          - mode: SBC
+            start: 5328
+            limit: 48
+          - mode: SBC
+            start: 5376
+            limit: 48
+          - mode: SBC
+            start: 5424
+            limit: 48
+          - mode: SBC
+            start: 5472
+            limit: 48
+          - mode: SBC
+            start: 5520
+            limit: 48
+          - mode: SBC
+            start: 5568
+            limit: 48
+          - mode: SBC
+            start: 5616
+            limit: 48
+          - mode: SBC
+            start: 5664
+            limit: 48
+          - mode: SBC
+            start: 5712
+            limit: 48
+          - mode: SBC
+            start: 5760
+            limit: 48
+          - mode: SBC
+            start: 5808
+            limit: 48
+          - mode: SBC
+            start: 5856
+            limit: 48
+          - mode: SBC
+            start: 5904
+            limit: 48
+          - mode: SBC
+            start: 5952
+            limit: 48
+          - mode: SBC
+            start: 6000
+            limit: 48
+          - mode: SBC
+            start: 6048
+            limit: 48
+          - mode: SBC
+            start: 6096
+            limit: 48
+          - mode: SBC
+            start: 6144
+            limit: 48
+          - mode: SBC
+            start: 6192
+            limit: 48
+          - mode: SBC
+            start: 6240
+            limit: 48
+          - mode: SBC
+            start: 6288
+            limit: 48
+          - mode: SBJ
+            start: 0
+            limit: 24
+          - mode: SBJ
+            start: 24
+            limit: 24
+          - mode: SBJ
+            start: 48
+            limit: 24
+          - mode: SBJ
+            start: 72
+            limit: 24
+          - mode: SBJ
+            start: 96
+            limit: 24
+          - mode: SBJ
+            start: 120
+            limit: 24
+          - mode: SBJ
+            start: 144
+            limit: 24
+          - mode: SBJ
+            start: 168
+            limit: 24
+          - mode: SBJ
+            start: 192
+            limit: 24
+          - mode: SBJ
+            start: 216
+            limit: 24
+          - mode: SBJ
+            start: 240
+            limit: 24
+          - mode: SBJ
+            start: 264
+            limit: 24
+          - mode: SBJ
+            start: 288
+            limit: 24
+          - mode: SBJ
+            start: 312
+            limit: 24
+          - mode: SBJ
+            start: 336
+            limit: 24
+          - mode: SBJ
+            start: 360
+            limit: 24
+          - mode: SBJ
+            start: 384
+            limit: 24
+          - mode: SBJ
+            start: 408
+            limit: 24
+          - mode: SBJ
+            start: 432
+            limit: 24
+          - mode: SBJ
+            start: 456
+            limit: 24
+          - mode: SBJ
+            start: 480
+            limit: 24
+          - mode: SBJ
+            start: 504
+            limit: 24
+          - mode: SBJ
+            start: 528
+            limit: 24
+          - mode: SBJ
+            start: 552
+            limit: 24
+          - mode: SBS
+            start: 0
+            limit: 24
+          - mode: SBS
+            start: 24
+            limit: 24
+          - mode: SBS
+            start: 48
+            limit: 24
+          - mode: SBS
+            start: 72
+            limit: 24
+          - mode: SBS
+            start: 96
+            limit: 24
+          - mode: SBS
+            start: 120
+            limit: 24
+          - mode: SBS
+            start: 144
+            limit: 24
+          - mode: SBS
+            start: 168
+            limit: 24
+          - mode: SBS
+            start: 192
+            limit: 24
+          - mode: SBS
+            start: 216
+            limit: 24
+          - mode: SBS
+            start: 240
+            limit: 24
+          - mode: SBS
+            start: 264
+            limit: 24
+          - mode: SBS
+            start: 288
+            limit: 24
+          - mode: SBS
+            start: 312
+            limit: 24
+          - mode: SBS
+            start: 336
+            limit: 24
+          - mode: SBS
+            start: 360
+            limit: 24
+          - mode: SBS
+            start: 384
+            limit: 24
+          - mode: SBS
+            start: 408
+            limit: 24
+          - mode: SBS
+            start: 432
+            limit: 24
+          - mode: SBS
+            start: 456
+            limit: 24
+          - mode: SBS
+            start: 480
+            limit: 24
+          - mode: SBS
+            start: 504
+            limit: 24
+          - mode: SBS
+            start: 528
+            limit: 24
+          - mode: SBS
+            start: 552
+            limit: 24
+          - mode: SBS
+            start: 576
+            limit: 24
+          - mode: SBS
+            start: 600
+            limit: 24
+          - mode: SBS
+            start: 624
+            limit: 24
+          - mode: SBS
+            start: 648
+            limit: 24
+          - mode: SBS
+            start: 672
+            limit: 24
+          - mode: SBS
+            start: 696
+            limit: 24
+          - mode: SBS
+            start: 720
+            limit: 24
+          - mode: SBS
+            start: 744
+            limit: 24
+          - mode: SBS
+            start: 768
+            limit: 24
+          - mode: SBS
+            start: 792
+            limit: 24
+          - mode: SBS
+            start: 816
+            limit: 24
+          - mode: SBS
+            start: 840
+            limit: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          CIR_COMPLEX=${{ matrix.mode }} CIR_START=${{ matrix.start }} CIR_LIMIT=${{ matrix.limit }} node tests/circus-game.test.mjs
+          if [[ "${{ matrix.mode }}" == BC || "${{ matrix.mode }}" == SBC ]]; then
+            CIR_COMPLEX=${{ matrix.mode }} CIR_NO_BID=1 CIR_START=${{ matrix.start }} CIR_LIMIT=${{ matrix.limit }} node tests/circus-game.test.mjs
+          fi
