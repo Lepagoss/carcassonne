@@ -163,3 +163,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 - #10 + modern #7 Siege: 864 candidate identities, representative full matches/replays and targeted 11-meeple supply and defender exclusions. Full CI configured; independent combined supply and rule review remain required. No training or production. Next Buildings.
   Local sample final result: 16/16 (4729 decisions).
+
+- #10 + #8 Buildings: 24/24 standard + 2/2 no-bidding representative games/replays (6209 decisions), 1152 standard and 576 draft identities. Targeted classic bridge/pyramid exclusion, modern coexistence, and ringmaster castle audience/score custody pass. Full CI configured; complex #6–8 and Sheep next. No training or production.

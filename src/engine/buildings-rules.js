@@ -41,7 +41,7 @@ function cityCandidates(s,placed,defs=tileDefinitions(s)){
   if(!classic(s)&&cells.some(p=>{const cell=at(s,p),part=defs.get(cell.tileId).cities.find(c=>c.id===p.segmentId);return part.edges.some(d=>{const n=getNeighbor(cell.x,cell.y,rotateDir(d,cell.rotation));return defs.get(at(s,n)?.tileId)?.townHall;});}))continue;
   if(s.buildings.castles.some(c=>c.cells.some(a=>cells.some(b=>a.x===b.x&&a.y===b.y&&a.segmentId===b.segmentId))))continue;
   const figures=cells.flatMap(p=>followersAt(at(s,p)).filter(m=>m.segmentId===p.segmentId).map(m=>({...p,m})));
-  if(classic(s)){if(figures.length!==1||!canBuild(s,'castle',figures[0].m.playerId)||!['normal','big','wagon','mayor'].includes(figures[0].m.piece??'normal'))continue;}
+  if(classic(s)){if(figures.length!==1||!canBuild(s,'castle',figures[0].m.playerId)||!['normal','big','wagon','mayor','ringmaster'].includes(figures[0].m.piece??'normal'))continue;}
   else if(figures.length>1||figures.some(o=>!normal(o.m))||cells.some(p=>specialsAt(at(s,p)).some(a=>a.segmentId===p.segmentId&&a.type!=="builder")))continue;
   out.push({cells,figure:figures[0]?{...figures[0].m,x:figures[0].x,y:figures[0].y}:null});
  }
