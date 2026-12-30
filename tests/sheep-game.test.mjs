@@ -2,21 +2,22 @@ import assert from 'node:assert/strict';
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from '../src/engine/official-session.js';
 import {getOfficialSheepOptions,getValidPlacements,previewMove} from '../src/engine/index.js';
 import {sampleOfficialLand} from '../src/engine/official-observation.js';
-import {enumerateSheepProfiles,offlineProfile,profileDigest} from '../src/engine/official-profile.js';
+import {enumerateSheepProfiles,enumerateSheepRiverInnsProfiles,offlineProfile,profileDigest} from '../src/engine/official-profile.js';
 import {tileDefinitions} from '../src/engine/tile-registry.js';
 import {seededRandom} from '../src/engine/deck.js';
 import {followersAt} from '../src/engine/pieces.js';
 import {FLOCK_INVENTORY,sheepTurnPlan} from '../src/engine/sheep-rules.js';
-const profiles=enumerateSheepProfiles();assert.equal(profiles.length,16);assert.equal(new Set(await Promise.all(profiles.map(profileDigest))).size,16);
+const profiles=process.env.SH_COMBINED?enumerateSheepRiverInnsProfiles():enumerateSheepProfiles();assert.equal(profiles.length,process.env.SH_COMBINED?56:16);assert.equal(new Set(await Promise.all(profiles.map(profileDigest))).size,profiles.length);
 let games=0,steps=0,placements=0,shepherds=0,grows=0,herds=0,wolves=0,geese=0,hills=0,naked=0,vineyards=0,previews=0,recalls=0;
 function conserve(s){
  const defs=tileDefinitions(s),counts=Object.fromEntries([...defs.values()].map(t=>[t.id,t.count]));
- for(const id of [...s.deck,...s.discardedTiles,...s.sheep.coveredHillCards,...Object.values(s.board).map(c=>c.tileId),...(s.currentTileId?[s.currentTileId]:[])])counts[id]--;
+ if(s.river)counts.D--;
+ for(const id of [...s.deck,...(s.river?.deck??[]),...s.discardedTiles,...s.sheep.coveredHillCards,...Object.values(s.board).map(c=>c.tileId),...(s.currentTileId?[s.currentTileId]:[])])counts[id]--;
  for(const [id,n] of Object.entries(counts))assert.equal(n,0,id);
  assert.deepEqual([...s.sheep.bag,...s.sheep.shepherds.flatMap(h=>h.tokens)].sort((a,b)=>a-b),FLOCK_INVENTORY.slice().sort((a,b)=>a-b));
- for(const p of s.players){const pieces=Object.values(s.board).flatMap(followersAt).filter(m=>m.playerId===p.id);assert.equal(p.meeplesLeft+pieces.filter(m=>!m.piece).length,7);assert.equal(p.shepherdLeft+s.sheep.shepherds.filter(h=>h.playerId===p.id).length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+pieces.filter(m=>m.piece==='abbot').length,1);}
+ for(const p of s.players){const pieces=Object.values(s.board).flatMap(followersAt).filter(m=>m.playerId===p.id);assert.equal(p.meeplesLeft+pieces.filter(m=>!m.piece).length,7);assert.equal(p.shepherdLeft+s.sheep.shepherds.filter(h=>h.playerId===p.id).length,1);if(p.abbotLeft!==undefined)assert.equal(p.abbotLeft+pieces.filter(m=>m.piece==='abbot').length,1);if(p.bigLeft!==undefined)assert.equal(p.bigLeft+pieces.filter(m=>m.piece==='big').length,1);}
 }
-for(const profile of profiles.slice(Number(process.env.SH_START??0),Number(process.env.SH_START??0)+Number(process.env.SH_LIMIT??16)))for(const i of [1,2]){
+for(const profile of profiles.slice(Number(process.env.SH_START??0),Number(process.env.SH_START??0)+Number(process.env.SH_LIMIT??profiles.length)))for(const i of process.env.SH_COMBINED?[1]:[1,2]){
  assert.equal(offlineProfile(profile).trainingEligible,false);const seed='sheep:'+JSON.stringify(profile)+':'+i,rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
  let session=createOfficialSession({...profile,players:Array.from({length:profile.playerCount},(_,i)=>({name:'P'+i})),seed});
  let n=0;
@@ -40,6 +41,6 @@ for(const profile of profiles.slice(Number(process.env.SH_START??0),Number(proce
   for(const e of ev.slice(same)){if(e.type==='flock_wolf')wolves++;if(e.type==='flock_herded')geese+=e.geese;if(e.type==='hill_covered')hills++;if(e.type==='hill_without_cover')naked++;if(e.type==='feature_scored'&&['monastery','garden'].includes(e.featureType)&&e.points>9)vineyards++;}
   steps++;
  }
- conserve(session.state);assert.deepEqual(replayOfficialSession(saveOfficialSession(session)),session);games++;console.log('passed',seed);
+ conserve(session.state);if(session.state.river)assert.equal(session.state.river.tip,null);assert.deepEqual(replayOfficialSession(saveOfficialSession(session)),session);games++;console.log('passed',seed);
 }
 console.log(JSON.stringify({games,steps,placements,shepherds,grows,herds,wolves,geese,hills,naked,vineyards,previews,recalls}));

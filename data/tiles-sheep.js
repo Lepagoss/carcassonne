@@ -16,7 +16,7 @@ const oppositeCaps=(id,attrs)=>tile(id,'CFCF',[f('f1','E0 E1 W0 W1',['c1','c2'])
 const independentCitiesFields=(id,attrs)=>tile(id,'FCFC',[f('f1','N0 N1',['c1','c2']),f('f2','S0 S1',['c1','c2'])],{cities:[c('c1','E'),c('c2','W')],...attrs});
 const innCorner=(id,attrs)=>tile(id,'CRRF',[f('f1','E0 S1 W0 W1',['c1']),f('f2','E1 S0')],{cities:[c('c1','N')],roads:[r('r1','ES')],...attrs});
 const villageSW=(id,attrs)=>tile(id,'FFRR',[f('f1','N0 N1 E0 E1 S0 W1'),f('f2','S1 W0')],{roads:[r('r1','S',[rr('r2')]),r('r2','W',[rr('r1')])],...attrs});
-const villageNS=(id,attrs)=>tile(id,'RFRF',[f('f1','N0 S1 W0 W1'),f('f2','N1 E0 E1 S0')],{roads:[r('r1','N',[rr('r2')]),r('r2','S',[rr('r1')])],garden:true,...attrs});
+const villageNS=(id,attrs)=>tile(id,'RFRF',[f('f1','N0 S1 W0 W1'),f('f2','N1 E0 E1 S0')],{roads:[r('r1','N',[rr('r2')]),r('r2','S',[rr('r1')])],...attrs});
 const EWandStub=(id,attrs)=>tile(id,'FRRR',[f('f1','N0 N1 E0 W1'),f('f2','E1 S0 S1 W0')],{roads:[r('r1','EW'),r('r2','S')],...attrs});
 const split=(id,{modern=false,geese=false,vineyard=true,count=1}={})=>tile(id,'CCCF',[f('f1','W0 W1',['c1','c2'])],{
  cities:[c('c1','NE',modern?'N0 N1 N2 N3 E0 E1':'N0 N1 N2 N3 E0 E1 E2'),c('c2','ES',modern?'E2 E3 S0 S1 S2 S3':'E3 S0 S1 S2 S3')],

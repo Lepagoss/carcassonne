@@ -3,8 +3,8 @@ import {CLASSIC_SHEEP as classic,MODERN_SHEEP as modern} from '../data/tiles-she
 import {buildFeatures,segmentKey} from '../src/engine/dsu.js';
 import {bridgeVariantsFor} from '../src/engine/bridge-overlay.js';
 const sum=(list,fn=()=>true)=>list.filter(fn).reduce((n,t)=>n+t.count,0);
-assert.equal(sum(classic),18);assert.equal(classic.length,16);assert.equal(sum(classic,t=>t.hill),8);assert.equal(sum(classic,t=>t.vineyard),8);assert.equal(sum(classic,t=>t.garden),2);
-assert.equal(sum(modern),19);assert.equal(modern.length,19);assert.equal(sum(modern,t=>t.geese),10);assert.equal(sum(modern,t=>t.vineyard),8);assert.equal(sum(modern,t=>t.deckGroup==='river'),1);assert.equal(sum(modern,t=>t.hill),0);
+assert.equal(sum(classic),18);assert.equal(classic.length,16);assert.equal(sum(classic,t=>t.hill),8);assert.equal(sum(classic,t=>t.vineyard),8);assert.equal(sum(classic,t=>t.garden),1);
+assert.equal(sum(modern),19);assert.equal(modern.length,19);assert.equal(sum(modern,t=>t.geese),10);assert.equal(sum(modern,t=>t.vineyard),8);assert.equal(sum(modern,t=>t.deckGroup==='river'),1);assert.equal(sum(modern,t=>t.hill),0);assert.equal(sum(modern,t=>t.garden),0);
 const defs=new Map([...classic,...modern].map(t=>[t.id,t]));assert.equal(defs.size,35);
 for(const t of defs.values()){
  const c=[],r=[],f=[];for(const [d,kind] of Object.entries(t.edges)){assert.ok(['C','F','R','W'].includes(kind));if(kind==='C')c.push(...[0,1,2,3].map(q=>d+q));else {if(kind==='R')r.push(d);f.push(d+'0',d+'1');}}
