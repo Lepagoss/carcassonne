@@ -203,3 +203,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages foundations: both distinct eight-card inventories and score-marker/hidden draw kernel tested in isolation. Classic per-award split, other-player collision and reward chain versus modern single-marker/one-message rule; exact figure return and final consolidation. No authoritative session or training admission yet.
 
 - Mini #2 Messages + early modules: 72/72 seeded sessions and exact replay through base, Abbot, River and Inns, including six players. Hidden message deck never enters public observation; targeted authoritative city completion/marker decision/reveal/extra turn in both editions. No training or production. Flying and Traders next.
+
+- Mini #2 Messages + Flying: 72/72 additional seeded complete sessions and exact replay; targeted actual flight onto a monastery, ordinary road scoring, then card 8 return of the exact flown figure UID. Flight commitment, privacy and marker choice kept separate. Traders/Builders next; no training or production.
