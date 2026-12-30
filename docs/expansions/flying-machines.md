@@ -1,0 +1,11 @@
+# Mini 1: Flying Machines (experimental)
+Sources: [publisher mini index](https://cundco.de/en/rules/cc-mini-expansions), [original English rule](https://cundco.de/media/f6/a3/43/1715104326/mini-1-the-flying-machines.pdf), official C2 Big Box 2017 rule pp.15/23 and C3.1 Big Box rule pp.15/23 ([English rulebook](https://cdn.svc.asmodee.net/production-zman/uploads/2024/10/Carcassonne-Big-Box-Rulebook.pdf)). Newer minis are documented by Big Box, not assumed to be rewritten in 2025.
+
+## Inventory and geometry
+Eight land cards in each edition, individually identified A–H. Arrow vectors and road topology are in data/tiles-flying.js. Five arrows are horizontal W (A/B/C/F/G), three NW diagonal (D/E/H), all before tile rotation. A and F are opposite corner orientations, B/D are EW, C NS, E ES. G/H have no road; H has a garden. C/G buildings are decorative pigs/farmhouse, not monasteries, per catalogue illustration legend. No artwork is stored.
+
+## Rule agreement
+After placing the land card, give up the normal placement action and commit either a normal follower or big follower (if available). Then roll the fair 1/2/3 tile die. Move in the exact rotated arrow direction by the roll; intermediate gaps do not stop the flight. The landing must be an incomplete road/city/monastery on the target tile, regardless of occupancy, never a field or garden. If none exists, the follower is returned and no replacement action is allowed. Separate authoritative decision stage needed for choosing the target only after revealing the roll. Player-level RNG must not be selectable or visible in public state; private replay can reproduce using a seed and counter. Landing must support multiple followers at the same segment with unique identifiers.
+
+## Implementation boundary
+The 16 faces, rotations, target calculations, die distribution, and incomplete object selection have executable tests in isolation. No live engine or model admission yet. Next: isolated ordinary base game turn adapter for both editions, Abbot/River/Inns, including exact save/replay and custody. Trader extra turn, fairy/dragon, Count/Shrine, Tower, Civic, Siege, Buildings, Sheep and Circus interactions are explicitly gated until verified. Original C1 bonus crop-circle card belongs to a separately catalogued historical edition, not silently added as a ninth C2/C3.1 flight card.
