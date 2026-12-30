@@ -27,7 +27,7 @@ function available(player,type){return player[type+"Left"]===1;}
 function proper(type,role){return type==="builder"?role==="road"||role==="city":type==="pig"&&role==="field";}
 export function getValidSpecialSpots(state,move){
  if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getValidSpecialSpots(prepared.state,prepared.move);}
- if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||!hasTraders(state)||state.pendingPigChoices?.length||move.recallAbbot||move.barn||move.acrobat||move.scorePyramid||move.portalAcrobat||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)||move.towerAction||move.princessRemoval||move.fairyTarget||(isClassic(state)&&move.portalMeeple))return [];
+ if(tileDefinition(state,state.currentTileId)?.noMeepleOnPlacement||!hasTraders(state)||state.pendingPigChoices?.length||Object.hasOwn(move,"fly")||move.recallAbbot||move.barn||move.acrobat||move.scorePyramid||move.portalAcrobat||["volcano","hoard"].includes(tileDefinition(state,state.currentTileId)?.symbol)||move.towerAction||move.princessRemoval||move.fairyTarget||(isClassic(state)&&move.portalMeeple))return [];
  const meeple=validateMove(state,move)??(!isClassic(state)?move.portalMeeple:null);
  const p=state.players[state.currentPlayerIndex];
  if(!isClassic(state)){

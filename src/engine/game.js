@@ -264,7 +264,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false,experimentalCircus=false,experimentalFlying=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
-  if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals"].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
+  if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
   if(experimentalFlying&&!ruleset.expansions.includes("flying-machines"))throw new RangeError("Flying Machines module required");
   if(experimentalCircus&&(!ruleset.expansions.includes(edition==="classic-2.1"?"under-big-top":"circus-artists")||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(ruleset.start)||ruleset.expansions.some(x=>!["under-big-top","circus-artists","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds"].includes(x))))throw new RangeError("Circus experiment supports modules through Sheep only");
   if(experimentalSheep&&(!ruleset.expansions.includes(edition==="classic-2.1"?"hills-sheep":"sheep-shepherds")||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(ruleset.start)||ruleset.expansions.some(x=>!["hills-sheep","sheep-shepherds","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","under-big-top","circus-artists"].includes(x))))throw new RangeError("Sheep experiment supports modules through #8");
@@ -430,7 +430,7 @@ function resolveMove(state, move, advance) {
   if(flying){
     if(!state.flying||!tileDefinition(state,state.currentTileId)?.flightDirection||!advance||
       !["normal","big"].includes(move.fly)||!(state.players[state.currentPlayerIndex][followerSupplyKey(move.fly)]>0)||
-      Object.keys(move).some(k=>!["x","y","rotation","tileId","fly","meeple"].includes(k))||move.meeple!=null)
+      Object.keys(move).some(k=>!["x","y","rotation","tileId","fly","meeple","takeExtraTurn"].includes(k))||move.meeple!=null)
       throw new EngineError("INVALID_FLIGHT_ACTION");
   }
 

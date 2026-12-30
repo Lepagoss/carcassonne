@@ -120,6 +120,7 @@ jobs:
       - run: node tests/circus-sheep-interactions.test.mjs
       - run: node tests/circus-complex-profiles.test.mjs
       - run: node tests/flying-rules.test.mjs
+      - run: node tests/flying-trader-interactions.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -967,3 +968,18 @@ jobs:
         with:
           node-version: '24'
       - run: FLY_START=${{ matrix.start }} FLY_LIMIT=12 node tests/flying-game.test.mjs
+
+  flying-trader-matrix:
+    if: github.ref_name == 'expansions/flying-machines-traders-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 12, 24, 36, 48, 60]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FLY_TRADER=1 FLY_START=${{ matrix.start }} FLY_LIMIT=12 node tests/flying-game.test.mjs
