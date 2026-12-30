@@ -45,6 +45,7 @@ function consume(next,pos){
  cleanupSpecials(next);
  if(protectedPiece){
    next.fantasy.heldBy=protectedPiece.playerId;
+   next.fantasy.heldOnTurn=next.turnNumber;
    next.fantasy.dragon=null;
    next.lastEvents.push({type:"dragon_repelled",playerId:protectedPiece.playerId,x:cell.x,y:cell.y});
    return true;
@@ -77,7 +78,7 @@ export function placeVolcanoOrHoard(state,pos){
  const next=structuredClone(state);
  if(!at(next,pos))throw new EngineError("DRAGON_INVALID_TILE");
  if(next.fantasy.pending)throw new EngineError("DRAGON_DECISION_REQUIRED");
- next.fantasy.dragon={x:pos.x,y:pos.y};next.fantasy.heldBy=null;
+ next.fantasy.dragon={x:pos.x,y:pos.y};next.fantasy.heldBy=null;delete next.fantasy.heldOnTurn;
  if(!classic(next)){
    if(!next.fantasy.hoards.some(h=>same(h,pos)))next.fantasy.hoards.push({x:pos.x,y:pos.y});
    setOrientation(next,"orient-hoard",0);

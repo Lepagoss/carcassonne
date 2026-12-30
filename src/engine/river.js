@@ -24,9 +24,9 @@ export function createRiver(edition,{seed,inns=false,traders=false,tower=false,c
 }
 export function riverStep(state,tileId,move){
  if(state.river?.classicII)return classicRiverIIStep(state,tileId,move,tileDefinitions(state));
- if(state.river?.double)return doubleRiverStep(state,tileId,move);
  const {x,y,rotation}=move;
  const required=state.joust?.requiredBend;if(required&&(required.x!==x||required.y!==y||required.rotation!==rotation))return null;
+ if(state.river?.double)return doubleRiverStep(state,tileId,move);
  const river=state.river;
  if(!river?.tip)return null;
  const {tip,lastBend}=river;

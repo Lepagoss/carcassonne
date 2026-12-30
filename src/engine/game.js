@@ -220,7 +220,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if((ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if((ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy"].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
 }
 
@@ -254,12 +254,12 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
       Object.assign(state,initTowerState(state,{towerDeck,experimentalSupply:options.experimentalTowerSupply===true}));
     }
     state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"),options);
-    if(ruleset.expansions.includes("jousts-crests")){
-      if(ruleset.start!=="river-i")state.board=joustSetupCells();const defs=[...tileDefinitions(state).values()],prizes=shuffle(defs.filter(t=>t.deckGroup==="prize").flatMap(t=>Array(t.count).fill(t.id)),options.seed===undefined?Math.random:seededRandom("joust-prizes:"+options.seed));
-      const additionalLandTiles=defs.filter(t=>["inns-cathedrals","traders-builders"].includes(t.expansion)).reduce((n,t)=>n+t.count,0);Object.assign(state,initJoustProtocol(state,{land:[...state.deck].reverse(),prizes,additionalLandTiles}));state.joust.boardInserted=ruleset.start!=="river-i";
-    }
     if(state.fantasy&&!isClassic(state)){
       const setup=removeModernFive(state.deck);state.deck=setup.landDeck;state.hiddenRemoved=setup.hiddenRemoved;
+    }
+    if(ruleset.expansions.includes("jousts-crests")){
+      if(ruleset.start!=="river-i")state.board=joustSetupCells();const defs=[...tileDefinitions(state).values()],prizes=shuffle(defs.filter(t=>t.deckGroup==="prize").flatMap(t=>Array(t.count).fill(t.id)),options.seed===undefined?Math.random:seededRandom("joust-prizes:"+options.seed));
+      const additionalLandTiles=defs.filter(t=>["inns-cathedrals","traders-builders","dragon-fairy"].includes(t.expansion)).reduce((n,t)=>n+t.count,0);Object.assign(state,initJoustProtocol(state,{land:[...state.deck].reverse(),prizes,additionalLandTiles}));state.joust.boardInserted=ruleset.start!=="river-i";
     }
     if(ruleset.expansions.includes("inns-cathedrals"))for(const p of state.players)p.bigLeft=1;
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
@@ -452,7 +452,7 @@ function resolveMove(state, move, advance) {
       if(!isClassic(next)&&next.fantasy&&(definition.symbol==="hoard"||double)){
         const h=double?Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B):{x,y};
         // Dragon relocates to the new hoard; orientation follows the watchman decision.
-        next.fantasy.dragon={x:h.x,y:h.y};next.fantasy.heldBy=null;
+        next.fantasy.dragon={x:h.x,y:h.y};next.fantasy.heldBy=null;delete next.fantasy.heldOnTurn;
       }
       if(a.kind==="floor")next=applyClassicTowerFloor(next,a,a.capture??null);
       else if(a.kind==="watch")next=placeTowerWatch(next,next.lastMove.footprint??{x,y},a);
@@ -474,7 +474,7 @@ function resolveMove(state, move, advance) {
       const option=remotePortalOptions(next).find(o=>o.x===pick.x&&o.y===pick.y&&o.type===pick.type&&o.segmentId===pick.segmentId&&o.piece===pick.piece);
       if(!option||(pick.x===x&&pick.y===y))throw new EngineError("PORTAL_INVALID_TARGET");
       const {x:px,y:py,...piece}=option;
-      addFollower(next.board[coordKey(px,py)],{...piece,playerId,...(next.civic&&(!isClassic(next)||["mayor","wagon"].includes(piece.piece))?{uid:"civic-"+next.civic.nextUid++,...(piece.piece==="scarecrow"?{lying:false}:{})}:{})},{allowOccupied:!!next.civic&&!isClassic(next)&&["mayor","scarecrow"].includes(piece.piece)});
+      addFollower(next.board[coordKey(px,py)],{...piece,playerId,...(next.civic&&(!isClassic(next)||["mayor","wagon"].includes(piece.piece))?{uid:"civic-"+next.civic.nextUid++,...(piece.piece==="scarecrow"?{lying:false}:next.joust?{uid:"joust-"+next.joust.nextFollowerUid++}:{})}:{})},{allowOccupied:!!next.civic&&!isClassic(next)&&["mayor","scarecrow"].includes(piece.piece)});
       const owner=next.players[next.currentPlayerIndex];
       owner[followerSupplyKey(piece.piece)]--;
       next.lastMove.portalMeeple=structuredClone(option);
@@ -535,7 +535,7 @@ export function getOfficialTowerOptions(state,move){
   if(tile.towerFoundation)next=registerTowerFoundation(next,move);
   if(next.fantasy&&!isClassic(next)&&(tile.symbol==="hoard"||double)){
     const h=double?Object.values(next.board).find(c=>c.tileId===DOUBLE_LAKE_B):move;
-    next.fantasy.dragon={x:h.x,y:h.y};next.fantasy.heldBy=null;
+    next.fantasy.dragon={x:h.x,y:h.y};next.fantasy.heldBy=null;delete next.fantasy.heldOnTurn;
   }
   if(next.fantasy&&tile.symbol==="volcano")next=placeVolcanoOrHoard(next,move);
   return {floors:classicFloorOptions(next).map(p=>({...p,captures:classicCaptureOptions(next,p)})),watchmen:towerWatchOptions(next,double?footprintCells(lakeFootprint(move.flip),move):move),ransom:ransomOptions(state)};
@@ -578,14 +578,15 @@ function finishPlacement(next,advance){
     // Completed unoccupied features also qualify; inspect all components before
     // normal scoring removes their followers. Other players may score points.
     const actor=next.players[next.currentPlayerIndex].id;
-    next.fantasy.fairyEligible=[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="road"||f.type==="city")&&
+    next.fantasy.fairyEligible=!!next.joust?.prizeFairyEligible||[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="road"||f.type==="city")&&
       f.segments.some(s=>{
-        if((s.x===x&&s.y===y)||((next.lastMove.tileId===DOUBLE_LAKE_A||next.lastMove.tileId===DOUBLE_LAKE_FLIP)&&next.board[coordKey(s.x,s.y)]?.tileId===DOUBLE_LAKE_B))return true;
+        if((s.x===x&&s.y===y)||next.joust?.insertionCells?.some(p=>p.x===s.x&&p.y===s.y)||((next.lastMove.tileId===DOUBLE_LAKE_A||next.lastMove.tileId===DOUBLE_LAKE_FLIP)&&next.board[coordKey(s.x,s.y)]?.tileId===DOUBLE_LAKE_B))return true;
         if(!tileDefinition(next,next.lastMove.tileId)?.townHall)return false;
         const cell=next.board[coordKey(s.x,s.y)],def=tileDefinition(next,cell.tileId),part=(f.type==="city"?def.cities:def.roads).find(p=>p.id===s.segmentId);
         return part.edges.some(d=>{const p=getNeighbor(s.x,s.y,rotateDir(d,cell.rotation));return p.x===x&&p.y===y;});
       })&&!f.playerIds.includes(actor));
   }
+  if(next.joust)delete next.joust.prizeFairyEligible;
   scoreCompleted(next);
   if(next.joust)Object.assign(next,reconcileJoustNominations(next));
   if(next.count?.cityEnabled)next.count.completedWinners=[...new Set(next.lastEvents.filter(e=>e.type==="feature_scored"&&e.points>0).flatMap(e=>e.playerIds))];
@@ -614,8 +615,11 @@ export function applyOfficialDragonDecision(state,actorId,direction,hoard){
     const draft=structuredClone(state);draft.fantasy.pending=null;
     next=returnHeldDragon(draft,actorId,hoard);
   }else next=applyDragonDecision(state,actorId,direction);
+  if(next.joust)next=reconcileJoustNominations(next);
   if(next.fantasy.pending)return next;
   const resume=next.fantasy.resume;next.fantasy.resume=null;
+  if(resume==="joust-draw")return drawJoustTurn(next);
+  if(resume==="joust-after-draw"){next=resumeJoustDraw(next);return next.currentTileId?next:drawJoustTurn(next);}
   if(resume==="civic-turn-start"){drawNext(next);return next;}
   if(resume==="draw"){drawNext(next,{skipPersonal:!!next.civic&&!isClassic(next)});return next;}
   if(resume==="after-draw"){
@@ -766,28 +770,35 @@ function drawJoustTurn(state){
    if(j.returnBuilderTo){next.players.find(p=>p.id===j.returnBuilderTo).builderLeft=1;delete j.returnBuilderTo;}
    let n=0;while(n<next.players.length&&!next.joust.awarded.some(p=>p.playerId===next.players[next.currentPlayerIndex].id)){next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;n++;}
    if(n===next.players.length){next=finishJoustNominations(next);finishGame(next);return next;}
+   if(next.fantasy?.heldBy===next.players[next.currentPlayerIndex].id){next.fantasy.resume="joust-draw";next.fantasy.pending={kind:"return-hoard",actorId:next.fantasy.heldBy,options:structuredClone(next.fantasy.hoards)};return next;}
    next=installJoustPrize(next,true);if(next.joust.prizeActive)return next;next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;continue;
   }
+  if(next.fantasy?.heldBy===actor&&next.fantasy.heldOnTurn!==next.turnNumber){next.fantasy.resume="joust-draw";next.fantasy.pending={kind:"return-hoard",actorId:actor,options:structuredClone(next.fantasy.hoards)};return next;}
   if(!j.stacks[j.stackIndex].landRemaining){next=beginJoustTournament(next,actor);if(next.joust.pending)return next;continue;}
   if(j.returnBuilderTo){next.players.find(p=>p.id===j.returnBuilderTo).builderLeft=1;delete j.returnBuilderTo;}
   const d=nextJoustLand(next);next=d.state;next.joust.heldLand=d.tileId;
-  next=installJoustPrize(next,false);if(next.joust.prizeActive)return next;
-  next.currentTileId=next.joust.heldLand;delete next.joust.heldLand;
-  if(getValidPlacements(next).length)return next;
-  next.discardedTiles.push(next.currentTileId);next.lastEvents.push({type:'tile_discarded',tileId:next.currentTileId});next.currentTileId=null;
+  if(tileDefinition(next,d.tileId)?.symbol==="dragon"&&next.fantasy?.dragon){next.fantasy.resume="joust-after-draw";next.lastEvents.push({type:"joust_dragon_before_prize",playerId:actor});next=beginModernMovement(next);next=reconcileJoustNominations(next);if(next.fantasy.pending)return next;next.fantasy.resume=null;}
+  next=resumeJoustDraw(next);if(next.currentTileId||next.joust.pending||next.fantasy?.pending||next.phase==="finished")return next;
+
  }
+}
+function resumeJoustDraw(next){
+ next=installJoustPrize(next,false);if(next.joust.prizeActive)return next;
+ next.currentTileId=next.joust.heldLand;delete next.joust.heldLand;
+ if(getValidPlacements(next).length)return next;
+ next.discardedTiles.push(next.currentTileId);next.lastEvents.push({type:'tile_discarded',tileId:next.currentTileId});next.currentTileId=null;return next;
 }
 function placeJoustPrizeMove(state,move,advance){
  const active=state.joust.prizeActive;if(!active||active.playerId!==state.players[state.currentPlayerIndex].id||!move||Object.keys(move).some(k=>!['x','y','rotation','meeple','joustNomination'].includes(k))||move.meeple!=null)throw new EngineError('INVALID_JOUST_PRIZE_MOVE');
  validatePlacement(state,move);let next=structuredClone(state),tileId=state.currentTileId,{x,y,rotation}=move,actor=active.playerId;next.board[coordKey(x,y)]={x,y,rotation,tileId,meeple:null};
  next.lastMove={x,y,rotation,tileId,playerId:actor,meeple:null,prize:true};next.lastEvents=[{type:'joust_prize_placed',playerId:actor,x,y,rotation,tileId}];
- if(move.joustNomination!=null)next=nominateJoust(state,next,{x,y},actor,move.joustNomination);next=recordJoustPrize(next,actor,{x,y});scoreCompleted(next);cleanupSpecials(next);scoreGoodsAndPigs(next,next.board[coordKey(x,y)]);next=reconcileJoustNominations(next);delete next.joust.prizeActive;next.currentTileId=null;
+ if(move.joustNomination!=null)next=nominateJoust(state,next,{x,y},actor,move.joustNomination);next=recordJoustPrize(next,actor,{x,y});if(next.fantasy){next.joust.prizeFairyEligible=!!next.joust.prizeFairyEligible||[...inspectFeatures(next)].some(f=>f.complete&&(f.type==="city"||f.type==="road")&&f.segments.some(p=>p.x===x&&p.y===y)&&!f.playerIds.includes(actor));}scoreCompleted(next);cleanupSpecials(next);scoreGoodsAndPigs(next,next.board[coordKey(x,y)]);next=reconcileJoustNominations(next);delete next.joust.prizeActive;next.currentTileId=null;
  if(!advance)return next;
  if(next.pendingPigChoices?.length){next.joust.prizeResume={final:active.final};return next;}
  return resumeJoustAfterPrize(next,active.final);
 }
 function resumeJoustAfterPrize(next,final){
- if(final){next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;next.turnNumber++;return drawJoustTurn(next);}
+ if(final){if(next.fantasy&&next.joust.prizeFairyEligible){delete next.joust.prizeFairyEligible;next.fantasy.fairyEligible=true;return afterScoring(next,true);}next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;next.turnNumber++;return drawJoustTurn(next);}
  next=installJoustPrize(next,false);if(next.joust.prizeActive)return next;
  next.currentTileId=next.joust.heldLand;delete next.joust.heldLand;if(getValidPlacements(next).length)return next;
  next.discardedTiles.push(next.currentTileId);next.lastEvents.push({type:'tile_discarded',tileId:next.currentTileId});return drawJoustTurn(next);
@@ -806,13 +817,13 @@ function drawJoustRiver(state){
   const id=next.river.deck.pop(),def=tileDefinition(next,id);
   const waters=Object.entries(def.edges).filter(([_,v])=>v==='W').map(([d])=>d),bend=waters.length===2&&!((waters.includes('N')&&waters.includes('S'))||(waters.includes('E')&&waters.includes('W')));
   next.currentTileId=id;
-  if(id==="MR12"&&!next.joust.boardInserted)throw new EngineError("JOUST_RIVER_INSERTION_BLOCKED");
+  if((id===DOUBLE_LAKE_A||id==="MR12"&&!next.river.double)&&!next.joust.boardInserted)throw new EngineError("JOUST_RIVER_INSERTION_BLOCKED");
   if(!next.joust.boardInserted&&bend){if(joustRiverInsertionOptions(next,id,tileDefinitions(next)).length){next.joust.riverPending=true;return next;}}
   else if(getValidPlacements(next,id).length)return next;
-  next.discardedTiles.push(id);next.lastEvents.push({type:'tile_discarded',tileId:id,river:true,provisional:true});next.currentTileId=null;
+  next.discardedTiles.push(id);if(id===DOUBLE_LAKE_A)next.discardedTiles.push(DOUBLE_LAKE_B);if(next.river.double&&id==="MR12")next.river.normalLakeDiscarded=true;next.lastEvents.push({type:'tile_discarded',tileId:id,river:true,provisional:true});next.currentTileId=null;
  }
  if(!next.joust.boardInserted)throw new EngineError('JOUST_RIVER_INSERTION_BLOCKED');
- next.river.openEndsAtExhaustion=next.river.tip?[structuredClone(next.river.tip)]:[];next.river.tip=null;return drawJoustTurn(next);
+ next.river.openEndsAtExhaustion=next.river.double?structuredClone(next.river.tips):next.river.tip?[structuredClone(next.river.tip)]:[];next.river.tip=null;if(next.river.double)next.river.tips=[];return drawJoustTurn(next);
 }
 export function getOfficialJoustRiverOptions(s,viewerId=null){
  if(!s.joust?.riverPending||s.joust.observationOnly)return null;const actorId=s.players[s.currentPlayerIndex].id,defs=tileDefinitions(s);

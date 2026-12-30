@@ -61,6 +61,8 @@ jobs:
       - run: node tests/joust-river-placement.test.mjs
       - run: node tests/modern-joust-river-phase.test.mjs
       - run: node tests/modern-joust-river-game.test.mjs
+      - run: node tests/modern-joust-dragon-phase.test.mjs
+      - run: node tests/modern-joust-dragon-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
       - run: node tests/modern-joust-game.test.mjs
       - run: node tests/modern-joust-trader-phase.test.mjs

@@ -9,7 +9,7 @@ import {sampleOfficialLand} from '../src/engine/official-observation.js';
 import {followersAt} from '../src/engine/pieces.js';
 import {joustRevealOptions} from '../src/engine/joust-protocol.js';
 import {statueBonus} from '../src/engine/joust-rules.js';
-const profiles=enumerateModernJoustBaseCandidates();assert.equal(profiles.length,18);assert.equal(new Set(await Promise.all(profiles.map(profileDigest))).size,18);assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['jousts-crests']}));assert.throws(()=>offlineProfile({...profiles[0],expansions:['jousts-crests','dragon-fairy']}));
+const profiles=enumerateModernJoustBaseCandidates();assert.equal(profiles.length,18);assert.equal(new Set(await Promise.all(profiles.map(profileDigest))).size,18);assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['jousts-crests']}));assert.throws(()=>offlineProfile({...profiles[0],expansions:['jousts-crests','towers-thieves']}));
 function conserve(s){const j=s.joust,counts=new Map([...tileDefinitions(s).values()].filter(t=>t.deckGroup!=='setup').map(t=>[t.id,t.count]));counts.set('D',counts.get('D')-1);
  for(const id of [...s.deck,...s.discardedTiles,...Object.values(s.board).filter(c=>!c.setup).map(c=>c.tileId),...j.stacks.flatMap(st=>st.prizes),...j.finalPrizes,...j.awarded.map(a=>a.tileId),...(j.heldLand?[j.heldLand]:[]),...(s.currentTileId&&!j.prizeActive?[s.currentTileId]:[])])counts.set(id,counts.get(id)-1);
  assert.ok([...counts].every(([_,n])=>n===0),JSON.stringify([...counts].filter(([_,n])=>n!==0)));

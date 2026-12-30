@@ -9,7 +9,7 @@ import {seededRandom,shuffle} from "./deck.js";
 const select=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]]));
 const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","pendingFairy","pendingRansom","discardedTiles","deferredDragonTiles"];
 const towerKeys=["unusedFloors","prisoners","nextPrisonerId","pending","lastRansomTurn","resume","floorsLeft","stolen","replacement","experimentalSupply","emptyFoundationFallbacks"];
-const fantasyKeys=["dragon","fairy","heldBy","hoards","pending","lastFairyStartTurn","fairyStartPaid","resume","fairyEligible"];
+const fantasyKeys=["dragon","fairy","heldBy","heldOnTurn","hoards","pending","lastFairyStartTurn","fairyStartPaid","resume","fairyEligible"];
 export function publicObservation(state,viewerId=null){
  const remaining=getRemainingTiles(state),active=state.joust?.prizeActive,held=state.joust?.heldLand,heldOwner=state.players[state.currentPlayerIndex].id;
  if(active&&viewerId!==active.playerId&&state.currentTileId)remaining[state.currentTileId]++;

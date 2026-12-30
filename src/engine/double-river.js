@@ -1,3 +1,4 @@
+import {MODERN_JOUSTS_LAND} from "../../data/tiles-jousts.js";
 // Two-tip river rules from the 2025 Dragon & Fairy pp. 1–2, base river rules.
 import {MODERN_RIVER} from "../../data/tiles-river.js";
 import {MODERN_INNS} from "../../data/tiles-inns.js";
@@ -10,13 +11,14 @@ import {tileDefinition,tileDefinitions} from "./tile-registry.js";
 import {shuffle,seededRandom} from "./deck.js";
 import {canPlaceFootprint,footprintCells,putFootprint} from "./multi-tile-placement.js";
 const dirs=["N","E","S","W"];
-export function createDoubleRiver(state,{seed,inns,traders,tower,civic}){
+export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts}){
  const random=seed===undefined?Math.random:seededRandom("double-river:"+seed);
  // The ordinary lake is shuffled into the other cards, not fixed at the end.
  const middle=MODERN_RIVER.slice(1).map(t=>t.id);
  if(inns)middle.push(...MODERN_INNS.filter(t=>t.expansion==="river").map(t=>t.id));
  if(traders)middle.push(...MODERN_TRADERS.filter(t=>t.expansion==="river").map(t=>t.id));
  if(tower)middle.push(...MODERN_TOWERS_THIEVES.filter(t=>t.expansion==="river").map(t=>t.id));
+ if(jousts)middle.push(...MODERN_JOUSTS_LAND.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
  const tips=[{x:0,y:0,direction:"S",axis:"S",lastBend:null},{x:1,y:0,direction:"N",axis:"N",lastBend:null}];
  return {board:putFootprint({},tileDefinitions(state),sourceFootprint,{x:0,y:0,rotation:0},{setup:true,cardKey:"double-source"}),
