@@ -24,6 +24,7 @@ jobs:
       - run: node tests/abbot.test.mjs
       - run: node tests/official-session.test.mjs
       - run: node tests/inns.test.mjs
+      - run: node tests/inns-geometry-review.test.mjs
       - run: node tests/official-profile.test.mjs
       - run: node tests/traders.test.mjs
       - run: node tests/dragon-rules.test.mjs
