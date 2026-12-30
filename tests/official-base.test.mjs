@@ -10,7 +10,7 @@ assert.deepEqual(blocked,prior);
 assert.deepEqual(drawOfficialPlayableTile({...blocked,deck:["C"]}),{deck:[],currentTileId:null,events:[{type:"tile_discarded",tileId:"C"}]});
 assert.deepEqual(drawPlayableTile(blocked).deck,["C"]);
 assert.equal(createGame({seed:0}).version,1);
-assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["dragon-fairy"]}),/not implemented/);
+assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["tower-thieves"]}),/not implemented/);
 const expected=Object.fromEntries(BASE_TILES.map(t=>[t.id,t.count]));
 function inventory(state) {
  const counts=Object.fromEntries(BASE_TILES.map(t=>[t.id,0]));
