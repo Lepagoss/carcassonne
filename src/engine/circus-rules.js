@@ -22,7 +22,7 @@ export function initCircus(s,{seed}={}){
 export function publicCircus(s){
  if(!s.circus)return null;const c=s.circus,counts=Object.fromEntries([1,3,4,5,6,7].map(n=>[n,PERFORMANCE_INVENTORY.filter(v=>v===n).length]));
  for(const r of c.revealed)counts[r.value]--;
- return {remainingTokens:counts,deckRemaining:c.deck.length,active:c.active?{x:c.active.x,y:c.active.y}:null,revealed:structuredClone(c.revealed),acrobats:structuredClone(c.acrobats),finalized:c.finalized};
+ return {remainingTokens:counts,deckRemaining:c.deck.length,nextUid:c.nextUid,lastMoveTurn:c.lastMoveTurn,active:c.active?{x:c.active.x,y:c.active.y}:null,revealed:structuredClone(c.revealed),acrobats:structuredClone(c.acrobats),finalized:c.finalized};
 }
 // Count pieces, not their strength. C2 special shepherds, pigs/builders/barns
 // are not meeples. C3.1 shepherds and watchmen count; barn/castle inhabitants

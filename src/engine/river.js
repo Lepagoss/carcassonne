@@ -1,3 +1,4 @@
+import {MODERN_CIRCUS} from "../../data/tiles-circus.js";
 import {MODERN_SHEEP} from "../../data/tiles-sheep.js";
 import {MODERN_BUILDINGS} from "../../data/tiles-buildings.js";
 import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
@@ -14,7 +15,7 @@ import { getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
 import { tileDefinition } from "./tile-registry.js";
 import { shuffle, seededRandom } from "./deck.js";
 const dirs=["N","E","S","W"];
-export function createRiver(edition,{seed,inns=false,traders=false,tower=false,civic=false,jousts=false,siege=false,buildings=false,sheep=false}={}){
+export function createRiver(edition,{seed,inns=false,traders=false,tower=false,civic=false,jousts=false,siege=false,buildings=false,sheep=false,circus=false}={}){
  const tiles=edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER;
  const random=seed===undefined?Math.random:seededRandom("river:"+seed);
  const middle=tiles.slice(1,-1).map(t=>t.id);
@@ -25,6 +26,7 @@ export function createRiver(edition,{seed,inns=false,traders=false,tower=false,c
  if(edition==="modern-2025"&&civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(edition==="modern-2025"&&siege)middle.push(...MODERN_SIEGE_TILES.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(edition==="modern-2025"&&buildings)middle.push(...MODERN_BUILDINGS.filter(t=>t.deckGroup==="river").map(t=>t.id));
+ if(edition==="modern-2025"&&circus)middle.push(...MODERN_CIRCUS.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(edition==="modern-2025"&&sheep)middle.push(...MODERN_SHEEP.filter(t=>t.deckGroup==="river").map(t=>t.id));
  return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }

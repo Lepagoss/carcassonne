@@ -142,3 +142,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + complex #8/6/7: 7 completed representative games/replays; full CI for both classic auction/draft Count starts (12,672 keys) and modern Joust/Siege (1,440 keys) configured, plus rerun of corrected #9 Joust/Siege chart. Total 24,768 enumerated provisional #9 candidate identities, not all tested yet. Count identity-only 6,336/6,336 green. No training or production; #10 isolated foundations complete and ordinary engine adapter in development.
+
+
+- #10 base + Abbot/River/Inns: all 72 seeded games and exact replays on final ordinary adapter, 7,760 placements, 938 acrobats, 181 pyramids, 846 performances, 275 ringmasters, 556 hidden-value preview checks. Both editions, legal seats and all subsets; explicit profile gate, no training or production. Next Traders/Builders, then later expansions. Offline engine v2.23 rejects older provisional saves after previous tournament chart correction.

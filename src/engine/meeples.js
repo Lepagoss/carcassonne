@@ -33,7 +33,8 @@ function candidates(state, move) {
   add("road", tile.roads);
   if (tile.monastery||tile.shrine) add("monastery", [{ id: "monastery" }]);
   add("field", tile.fields);
-  if(state.ruleset?.expansions.includes("inns-cathedrals"))spots.push(...spots.map(s=>({...s,piece:"big"})));
+  if(state.circus)spots.push(...spots.map(s=>({...s,piece:"ringmaster"})));
+  if(state.ruleset?.expansions.includes("inns-cathedrals"))spots.push(...spots.filter(s=>!s.piece).map(s=>({...s,piece:"big"})));
   if(state.ruleset?.expansions.includes("abbot")){
     if(tile.monastery||tile.shrine) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
     if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});

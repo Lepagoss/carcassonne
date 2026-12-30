@@ -1,3 +1,4 @@
+import {ringmasterBonus,finishCircus} from "./circus-rules.js";
 import {hillTieWinners,vineyardBonus} from "./sheep-rules.js";
 import {classicCastleFarmBonus,finalizeClassicCastles} from "./buildings-rules.js";
 import {bridgeRoadPoints} from "./bridge-overlay.js";
@@ -102,6 +103,7 @@ export function scoreCompleted(draft) {
     for(const f of followers){
       const cell=draft.board[coordKey(f.x,f.y)],m=followersAt(cell).find(x=>matchesFollowerReference(x,f));
       if(draft.fantasy)fairyScoreBonus(draft,cell,m);
+      if(draft.circus&&m.piece==="ringmaster"){const n=ringmasterBonus(draft,cell);draft.players.find(p=>p.id===m.playerId).score+=n;draft.lastEvents.push({type:"ringmaster_scored",playerId:m.playerId,x:cell.x,y:cell.y,points:n});}
       if(draft.civic&&(m.piece==="wagon"||(m.piece==="messenger"&&type==="road")))draft.civic.transfers.push({piece:{...m},origin:{x:f.x,y:f.y},segments:structuredClone(segments)});
       removeFollower(cell,m);
     }
@@ -114,7 +116,7 @@ export function scoreCompleted(draft) {
 export function getScores(state) {
   const isFinal = state.phase === "finished";
   const byPlayer = Object.fromEntries(state.players.map(({ id, score }) => [id, {
-    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}),...(state.joust?{statues:0}:{}),...(state.siege?{defenders:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}),...(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{king:0,robber:0}:{}) },
+    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}),...(state.joust?{statues:0}:{}),...(state.siege?{defenders:0}:{}),...(state.circus?{circus:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}),...(["king-robber","king-robber-cultists"].includes(state.ruleset?.classicSixMode)?{king:0,robber:0}:{}) },
   }]));
   if (!isFinal) {
     const index=buildFeatures(state.board,tileDefinitions(state));
@@ -143,6 +145,7 @@ export function getScores(state) {
       const points=3*Object.entries(state.siege.posts).filter(([id])=>!(state.siege.pending?.kind==="remove"&&state.siege.pending.post===id)).flatMap(([,post])=>[...post.row,...post.farmers]).filter(id=>id===player.id).length;
       byPlayer[player.id].pending.defenders=points;byPlayer[player.id].total+=points;
     }
+    if(state.circus)for(const player of state.players){const n=Object.values(state.board).reduce((sum,c)=>sum+followersAt(c).filter(m=>m.playerId===player.id&&m.piece==="ringmaster").length*ringmasterBonus(state,c),0)+5*state.circus.acrobats.filter(a=>a.playerId===player.id).length;byPlayer[player.id].pending.circus=n;byPlayer[player.id].total+=n;}
     if(state.joust)for(const player of state.players){const points=statueBonus(state,player.id);byPlayer[player.id].pending.statues=points;byPlayer[player.id].total+=points;}
     if(hasTraders(state))for(const player of state.players){
       const points=goodsBonus(state,player);
@@ -155,6 +158,7 @@ export function getScores(state) {
 
 /** @param {State} draft Private copy, still in playing phase. */
 export function finishGame(draft) {
+  if(draft.circus&&!draft.circus.finalized)Object.assign(draft,finishCircus(draft));
   if(draft.buildings&&draft.ruleset.edition==="classic-2.1")finalizeClassicCastles(draft);
   const { byPlayer } = getScores(draft);
   draft.finalBreakdown = Object.fromEntries(draft.players.map(p => {
