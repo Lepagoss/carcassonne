@@ -143,6 +143,12 @@
       "url": "https://cundco.de/media/d2/03/55/1715104340/bigbox-3-0-rules.pdf?ts=1773928855",
       "pages": 24,
       "sha256": "c47f12410d3ab6fdb2aec946b3184ea817ba727ef109b3e85a73a67d4b522ebc"
+    },
+    {
+      "source": "modern31bigbox",
+      "url": "https://cundco.de/media/26/95/90/1773929268/CC_BigBox_3.1_rule.pdf?ts=1773929331",
+      "pages": 24,
+      "sha256": "cd6628ac36dd2528e1521c114ecfd7da26ad331aa9ee3e49d99a06ba0108097f"
     }
   ],
   "note": "Official source references; original PDFs are not included."

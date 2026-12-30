@@ -23,6 +23,8 @@ jobs:
       - run: node tests/classic-river.test.mjs
       - run: node tests/abbot.test.mjs
       - run: node tests/official-session.test.mjs
+      - run: node tests/inns.test.mjs
+      - run: node tests/official-profile.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

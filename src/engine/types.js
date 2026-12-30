@@ -4,7 +4,7 @@ export {};
  *
  * @typedef {{
  *   playerId: string,
- *   piece?: "abbot",
+ *   piece?: "abbot"|"big",
  *   type: FeatureType,
  *   segmentId: string,
  * }} PlacedMeeple
@@ -23,6 +23,7 @@ export {};
  *   color: string,
  *   score: number,
  *   abbotLeft?: number,
+ *   bigLeft?: number,
  *   meeplesLeft: number // старт: 7
  * }} PlayerState
  *
@@ -73,11 +74,11 @@ export {};
  *     x: number,
  *     y: number,
  *     rotation: 0 | 1 | 2 | 3,
- *     meeple: { type: FeatureType, segmentId: string,piece?: "abbot" } | null,
+ *     meeple: { type: FeatureType, segmentId: string,piece?: "abbot"|"big" } | null,
  *     recallAbbot?: boolean,
  *   } | null,
  *   lastEvents: GameEvent[],
  * }} GameState
  */
-/** @typedef {{type: FeatureType, segmentId: string,piece?: "abbot"}} Spot */
+/** @typedef {{type: FeatureType, segmentId: string,piece?: "abbot"|"big"}} Spot */
 /** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null,recallAbbot?:boolean}} Move */

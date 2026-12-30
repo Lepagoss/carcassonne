@@ -25,8 +25,9 @@ export const CLASSIC_RIVER=[
 
 // Third-edition Big Box tile table p.22, and base rules supplement p.8.
 // Most middle tiles retain classic topology. Source and lake differ.
-// Source road/field junction is a provisional interpretation of the small printed
-// diagram; keep this river profile experimental pending an independent geometry check.
+// Confirmed the source road crosses the headwater on the dam; the 3.1 Big Box p.22
+// enlarged diagram shows three distinct fields separated by the two road edges and water.
+// This remains offline pending independent topology review.
 export const MODERN_RIVER=CLASSIC_RIVER.map((t,i)=>{
  if(i===0)return {...make(1,"RRWF",[field("f1","N1 E0"),field("f2","N0 S1 W0 W1"),field("f3","E1 S0")],{roads:[road(["N","E"])]}),id:"MR1"};
  if(i===3)return {...make(4,"WFWF",[field("f1","N0 S1 W0 W1"),field("f2","N1 E0 E1 S0")]),id:"MR4"};

@@ -20,12 +20,13 @@ function candidates(state, move) {
   const spots = [];
   /** @param {import("./types.js").FeatureType} type @param {{id:string}[]} parts */
   function add(type, parts) {
-    for (const segmentId of parts.map(p => p.id).sort()) spots.push({ type, segmentId });
+    for (const segmentId of parts.filter(p=>p.placeable!==false).map(p => p.id).sort()) spots.push({ type, segmentId });
   }
   add("city", tile.cities);
   add("road", tile.roads);
   if (tile.monastery) add("monastery", [{ id: "monastery" }]);
   add("field", tile.fields);
+  if(state.ruleset?.expansions.includes("inns-cathedrals"))spots.push(...spots.map(s=>({...s,piece:"big"})));
   if(state.ruleset?.expansions.includes("abbot")){
     if(tile.monastery) spots.push({type:"monastery",segmentId:"monastery",piece:"abbot"});
     if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});
@@ -39,7 +40,7 @@ function candidates(state, move) {
 export function getValidMeepleSpots(state, move) {
   validatePlacement(state, move);
   const p=state.players[state.currentPlayerIndex];
-  return candidates(state, move).free.filter(s=>s.piece==="abbot"?p.abbotLeft>0:p.meeplesLeft>0);
+  return candidates(state, move).free.filter(s=>s.piece==="abbot"?p.abbotLeft>0:s.piece==="big"?p.bigLeft>0:p.meeplesLeft>0);
 }
 
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
@@ -48,7 +49,7 @@ export function validateMove(state, move) {
   const choice = move.meeple;
   if (choice == null) return null;
   const p=state.players[state.currentPlayerIndex];
-  if(choice.piece==="abbot"?p.abbotLeft!==1:!p.meeplesLeft)throw new EngineError("NO_MEEPLES_LEFT");
+  if(choice.piece==="abbot"?p.abbotLeft!==1:choice.piece==="big"?p.bigLeft!==1:!p.meeplesLeft)throw new EngineError("NO_MEEPLES_LEFT");
   const { spots, free } = candidates(state, move);
   const spot = spots.find(s => s.type === choice.type && s.segmentId === choice.segmentId && s.piece===choice.piece);
   if (!spot) throw new EngineError("INVALID_MEEPLE_SEGMENT");
@@ -61,7 +62,7 @@ export function getMeepleRestrictions(state, move) {
   validatePlacement(state, move);
   const { spots, free } = candidates(state, move);
   const p=state.players[state.currentPlayerIndex];
-  const empty = spot=>spot.piece==="abbot"?p.abbotLeft!==1:p.meeplesLeft===0;
+  const empty = spot=>spot.piece==="abbot"?p.abbotLeft!==1:spot.piece==="big"?p.bigLeft!==1:p.meeplesLeft===0;
   return spots.filter(spot => empty(spot) || !free.includes(spot)).map(spot => ({
     ...spot, code: empty(spot) ? "NO_MEEPLES_LEFT" : "FEATURE_OCCUPIED",
   }));

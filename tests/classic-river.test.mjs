@@ -29,6 +29,20 @@ const board={"0,0":{tileId:"CR4",x:0,y:0,rotation:0,meeple:null},"1,0":{tileId:"
 const index=buildFeatures(board,tileDefinitions(a));
 assert.equal(index.bySegment.get(segmentKey(0,0,"f1")),index.bySegment.get(segmentKey(1,0,"f1")));
 assert.notEqual(index.bySegment.get(segmentKey(0,0,"f1")),index.bySegment.get(segmentKey(1,0,"f2")));
+// Modern 3.1: same turn after a separating straight is allowed when it is
+// not directed against the original south-going source; classic remains stricter.
+const modern=createOfficialBaseGame({...cfg,edition:"modern-2025",seed:42});
+const modernExample={...modern,river:{tip:{x:0,y:0,direction:"S"},lastBend:"right",deck:[]}};
+assert.equal(riverStep(modernExample,"MR7",{x:0,y:1,rotation:0}),null);
+const straight=riverStep(modernExample,"MR6",{x:0,y:1,rotation:0});
+assert.equal(straight.lastBend,null);
+assert.notEqual(riverStep({...modern,river:{...modernExample.river,...straight}},"MR7",{x:0,y:2,rotation:0}),null);
+// West-going path must not head north, irrespective of past bend state.
+assert.equal(riverStep({...modern,river:{tip:{x:0,y:0,direction:"W"},lastBend:null,deck:[]}},"MR7",{x:-1,y:0,rotation:1}),null);
+const sourceIndex=buildFeatures({"0,0":{tileId:"MR1",x:0,y:0,rotation:0,meeple:null}},tileDefinitions(modern));
+assert.equal(sourceIndex.features.size,4);
+assert.equal([...sourceIndex.features.values()].filter(f=>f.type==="road")[0].openEdges,2);
+assert.equal([...sourceIndex.features.values()].filter(f=>f.type==="field").length,3);
 let games=0,discards=0;
 for(const edition of ["classic-2.1","modern-2025"])for(let n=2;n<=5;n++)for(let seed=0;seed<24;seed++){
  const prefix=edition==="classic-2.1"?"CR":"MR";

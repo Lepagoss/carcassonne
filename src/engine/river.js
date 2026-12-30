@@ -1,17 +1,21 @@
+import { MODERN_INNS } from "../../data/tiles-inns.js";
 import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
 import { getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
 import { tileDefinition } from "./tile-registry.js";
 import { shuffle, seededRandom } from "./deck.js";
 const dirs=["N","E","S","W"];
-export function createRiver(edition,{seed}={}){
+export function createRiver(edition,{seed,inns=false}={}){
  const tiles=edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER;
  const random=seed===undefined?Math.random:seededRandom("river:"+seed);
- return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(tiles.slice(1,-1).map(t=>t.id),random)]};
+ const middle=tiles.slice(1,-1).map(t=>t.id);
+ if(edition==="modern-2025"&&inns)middle.push(...MODERN_INNS.filter(t=>t.expansion==="river").map(t=>t.id));
+ return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }
 export function riverStep(state,tileId,{x,y,rotation}){
  const river=state.river;
  if(!river?.tip)return null;
  const {tip,lastBend}=river;
+ const modern=state.ruleset.edition==="modern-2025";
  const target=getNeighbor(tip.x,tip.y,tip.direction);
  if(target.x!==x||target.y!==y)return null;
  const tile=tileDefinition(state,tileId);
@@ -25,8 +29,9 @@ export function riverStep(state,tileId,{x,y,rotation}){
  const delta=(dirs.indexOf(direction)-dirs.indexOf(tip.direction)+4)%4;
  if(delta===2)return null;
  const bend=delta===0?null:delta===1?"right":"left";
- if(bend && bend===lastBend)return null;
+ // 3.1 p.9 forbids adjacent same-direction bends and any bend back against source flow.
+ if(bend && (bend===lastBend || (modern && direction==="N")))return null;
  const future=getNeighbor(x,y,direction);
  if(state.board[future.x+","+future.y])return null;
- return {tip:{x,y,direction},lastBend:bend??lastBend};
+ return {tip:{x,y,direction},lastBend:modern?bend:bend??lastBend};
 }

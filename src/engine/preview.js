@@ -2,7 +2,7 @@
 import { buildFeatures } from "./dsu.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { EngineError } from "./errors.js";
-import { applyMove } from "./game.js";
+import { applyMove, previewOfficialPlacement } from "./game.js";
 import { getScores, inspectFeatures } from "./scoring.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -19,7 +19,7 @@ export function getFeatureInfo(state, target) {
       type, segments, complete, points, followers, leaderIds: playerIds,
       tileCount: new Set(segments.map(s => [s.x, s.y].join(","))).size,
       counts: Object.fromEntries(state.players.map(p =>
-        [p.id, followers.filter(m => m.playerId === p.id).length])),
+        [p.id, followers.filter(m => m.playerId === p.id).reduce((n,m)=>n+(m.piece==="big"?2:1),0)])),
     };
     if (feature.type === "monastery" || feature.type==="garden") return { ...common, missing: feature.missing };
     if (feature.type === "field") {
@@ -44,7 +44,7 @@ export function getFieldInfo(state, target) {
 
 /** @param {State} state @param {import("./types.js").Move} move */
 export function previewMove(state, move) {
-  const next = applyMove(state, move);
+  const next = state.version===2?previewOfficialPlacement(state,move):applyMove(state, move);
   return {
     board: next.board,
     scores: getScores(next),

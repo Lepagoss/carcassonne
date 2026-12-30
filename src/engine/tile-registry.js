@@ -1,5 +1,6 @@
 import { BASE_TILES } from "../../data/tiles-base.js";
 import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
+import { CLASSIC_INNS, MODERN_INNS } from "../../data/tiles-inns.js";
 // Eight garden-bearing physical copies in both official Big Box tile tables (p.22).
 const gardenTypes=new Set(["E","H","I","M","N","R","U","V"]);
 export const BASE_WITH_GARDENS=BASE_TILES.flatMap(tile=>gardenTypes.has(tile.id)
@@ -8,13 +9,14 @@ export const BASE_WITH_GARDENS=BASE_TILES.flatMap(tile=>gardenTypes.has(tile.id)
 const maps=new Map();
 export function tileDefinitions(state) {
   const isOfficial=state?.version===2, modules=isOfficial?state.ruleset?.expansions??[]:[];
-  const abbot=modules.includes("abbot"),river=modules.includes("river");
-  const edition=river?state.ruleset.edition:"base";
-  const key=edition+":"+abbot;
+  const abbot=modules.includes("abbot"),river=modules.includes("river"),inns=modules.includes("inns-cathedrals");
+  const edition=river||inns?state.ruleset.edition:"base";
+  const key=edition+":"+abbot+":"+river+":"+inns;
   if(!maps.has(key)){
     const land=abbot?BASE_WITH_GARDENS:BASE_TILES;
     const riverTiles=river?(edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER):[];
-    maps.set(key,new Map([...land,...riverTiles].map(t=>[t.id,t])));
+    const innsTiles=inns?(edition==="classic-2.1"?CLASSIC_INNS:MODERN_INNS.filter(t=>river||t.expansion!=="river")):[];
+    maps.set(key,new Map([...land,...riverTiles,...innsTiles].map(t=>[t.id,t])));
   }
   return maps.get(key);
 }

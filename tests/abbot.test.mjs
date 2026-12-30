@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { canRecallAbbot } from "../src/engine/game.js";
 import { createOfficialBaseGame, applyMove, getValidPlacements, getValidMeepleSpots } from "../src/engine/index.js";
 import { BASE_WITH_GARDENS } from "../src/engine/tile-registry.js";
 const cfg={edition:"classic-2.1",expansions:["abbot"],seed:14};
@@ -29,6 +30,8 @@ for(const [id,type] of [["E.g","garden"],["B","monastery"]]){
  if(id==="E.g")board["0,-1"]={...cell("E",0,-1),rotation:2};
  const s={...structuredClone(base),board,currentTileId:"B",deck:["B"]};
  s.players[0].abbotLeft=0;
+ const modern={...s,ruleset:{...s.ruleset,edition:"modern-2025"}};
+ assert.throws(()=>applyMove(modern,{x:1,y:1,rotation:0,recallAbbot:true}),{code:"INVALID_ABBOT_RECALL"});
  const next=applyMove(s,{x:1,y:1,rotation:0});
  assert.equal(next.players[0].score,9);assert.equal(next.players[0].abbotLeft,1);assert.equal(next.players[0].meeplesLeft,7);
  assert.equal(next.board["0,0"].meeple,null);
@@ -49,7 +52,7 @@ for(const edition of ["classic-2.1","modern-2025"])for(const river of [false,tru
   const abbot=spots.find(x=>x.piece==="abbot");
   let action={};
   if(abbot){action.meeple=abbot;placements++;}
-  else if(p.abbotLeft===0&&(seed+move)%5===0){action.recallAbbot=true;recalls++;}
+  else if(canRecallAbbot(s,place)&&(seed+move)%5===0){action.recallAbbot=true;recalls++;}
   else if(spots.length&&(seed+move)%2===0)action.meeple=spots[(seed+move)%spots.length];
   s=applyMove(s,{...place,...action});move++;
   for(const p of s.players){

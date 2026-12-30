@@ -1,13 +1,13 @@
 # Large expansions 1–2: versioned rules and acceptance fixtures
 
-Planning branch, not enabled. Classic sources: [Inns & Cathedrals 2.1](https://cundco.de/media/46/a4/fe/1715104333/cc-2-1-1-exp-en.pdf?ts=1773928804), [Traders & Builders 2.1](https://cundco.de/media/83/0d/e3/1715104336/cc-2-1-2-exp-en.pdf?ts=1773928804). Modern: [Inns 2025](https://cundco.de/media/4a/71/bb/1759057873/CC_ERW_1_2025_rules_EN.pdf?ts=1759057873), [Traders 2025](https://cundco.de/media/0d/dd/f6/1759057910/CC_ERW_2_2025_rules_EN.pdf?ts=1773929081), [official 2025 compatibility FAQ](https://cundco.de/media/cc/c6/4c/1758720966/CC_expansions_FAQ.pdf?ts=1758720966).
+Expansion 1 implemented in the experimental offline engine; expansion 2 is still a plan. Neither is released or admitted into training. Classic sources: [Inns & Cathedrals 2.1](https://cundco.de/media/46/a4/fe/1715104333/cc-2-1-1-exp-en.pdf?ts=1773928804), [Traders & Builders 2.1](https://cundco.de/media/83/0d/e3/1715104336/cc-2-1-2-exp-en.pdf?ts=1773928804). Modern: [Inns 2025](https://cundco.de/media/4a/71/bb/1759057873/CC_ERW_1_2025_rules_EN.pdf?ts=1759057873), [Traders 2025](https://cundco.de/media/0d/dd/f6/1759057910/CC_ERW_2_2025_rules_EN.pdf?ts=1773929081), [official 2025 compatibility FAQ](https://cundco.de/media/cc/c6/4c/1758720966/CC_expansions_FAQ.pdf?ts=1758720966).
 
 ## Expansion 1
-- Classic includes 18 extra normal tiles; 2025 box 24 incl one optional river card. Audit each road/city/field/monastery component, decorative garden and inn/cathedral feature association from the correct edition; don't copy art.
+- Classic includes 18 extra normal tiles; 2025 box 24 incl one optional river card. Abstract segment data now follows the official 2.1 and 3.1 p.22 tables and rulebook exceptions. Classic EI short stubs cannot be occupied; modern stubs are scoreable and the new roundabout has one four-way road. Both editions contain two garden tiles in this expansion, which are Abbot-eligible. No artwork is copied.
 - Both versions: completed road with ≥1 inn (2 * unique road tiles); completed city with ≥1 cathedral (3 * (unique city tiles + shields)). Multiple markers don't multiply bonus. Ordinary unmarked features keep base scoring.
 - Difference: classic incomplete marked roads/cities yield 0 at final; modern gives standard incomplete scoring. Centralize in a versioned score modifier, not the UI.
 - Big meeple separate inventory, one per player, strength 2 for majority of its role. Same placement conditions as normal follower. All tied majorities get full points. Return after scoring. It may attach to legal roles under later version-specific rules. No double-counting piece on multi-branch tiles.
-- Sixth seat supported by expansion component set; expand engine/UI/server separately with tests rather than silently allow six online.
+- Sixth seat now supported in offline v2 only; v1 still rejects it. UI/server integration remains separate.
 - Tests: marked road 1/2 inns, marked city 2 cathedrals, repeated same tile counts, shield, incomplete across profiles, tie 1 big vs 2 normals; legal return & score on combined feature; gardens/inn-associated segment edge fixtures; six-color and player count invariants.
 
 ## Expansion 2 – classic
