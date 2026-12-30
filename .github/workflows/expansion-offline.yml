@@ -47,6 +47,7 @@ jobs:
       - run: node tests/modern-civic-game.test.mjs
       - run: node tests/modern-civic-phase.test.mjs
       - run: node tests/expansion-six-primitives.test.mjs
+      - run: node tests/expansion-six-manifest.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
