@@ -772,6 +772,15 @@
     #inspection nav { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
     #boardLayer .tile-cell { cursor: help; }
     #inspectionLayer { pointer-events: none; }
+      [hidden] { display: none !important; }
+    #network { background:#ecf4ff; padding:14px; border-radius:12px; }
+    #network summary { cursor:pointer; font-weight:700; color:#204999; }
+    #network fieldset { border:0; margin:0; padding:0; }
+    #network input { margin:8px 0; width:100%; }
+    #roomStatus, #roomPlayers { margin:10px 0; overflow-wrap:anywhere; }
+    #setupModal.networked .modal > :not(#network) { display:none; }
+    #roomBar { padding:8px; background:#ecf4ff; border-radius:9px; font-size:13px; overflow-wrap:anywhere; }
+    #roomBar button { margin-left:6px; padding:4px 8px; }
   </style>
 </head>
 <body>
@@ -808,6 +817,7 @@
     </main>
 
     <aside class="sidebar">
+      <div id="roomBar" hidden><span id="roomIdentity"></span><button id="roomExit">Выйти</button></div>
       <section class="panel-card" id="turnPanel">
         <div class="section-head">
           <span class="section-title">Текущий ход</span>
@@ -862,11 +872,28 @@
     <div class="modal">
       <div>
         <h2 id="setupTitle">Новая партия — Каркассон</h2>
-        <p>Выберите 2–5 игроков с уникальными цветами. Подключён игровой движок <code>src/engine/index.js</code> (API v1.2 + предпросмотр).</p>
+        <p>Играйте за одним экраном или пригласите друзей, если сервер подключён.</p>
       </div>
 
+      <details id="network" hidden>
+        <summary>Онлайн · 2–5 игроков</summary>
+        <div id="roomStatus" role="status"></div>
+        <fieldset id="roomForm">
+          <button type="button" id="roomResume" hidden>Вернуться в последнюю комнату</button>
+          <label>Ваше имя<input class="seed-input" id="roomName" maxlength="24" autocomplete="nickname"></label>
+          <button id="roomCreate" class="primary">Создать комнату</button>
+          <input class="seed-input" id="roomCode" maxlength="10" placeholder="Код приглашения" aria-label="Код приглашения">
+          <button id="roomJoin">Войти по коду</button>
+        </fieldset>
+        <div id="roomLobby" hidden>
+          <div id="roomPlayers"></div>
+          <button id="roomCopy">Скопировать ссылку</button>
+          <button id="roomStart" class="primary">Начать игру</button>
+          <button id="roomLeave">Выйти</button>
+        </div>
+      </details>
       <div>
-        <div class="section-title" style="margin-bottom:6px;">Количество игроков</div>
+        <div class="section-title" style="margin-bottom:6px;">За одним экраном · количество игроков</div>
         <div class="count-picker" id="countPicker"></div>
       </div>
 
@@ -916,6 +943,7 @@
   </div>
 
   <script type="module">
+    import { onlineControls } from "./src/ui/online.js";
     import { BASE_TILES } from "./data/tiles-base.js";
     import { DIRS, normalizeRotation, rotateDir, createTileSvg } from "./src/ui/tile-svg.js";
     import {
@@ -1332,6 +1360,16 @@
       preview = null;
       forecast.textContent = "";
       if (!ui.draft || ui.state.phase !== "playing") return;
+      if (network.active()) {
+        const { x, y, rotation, meeple } = ui.draft;
+        const playerId = ui.state.players[ui.state.currentPlayerIndex].id;
+        const tile = { x, y, rotation, tileId: ui.state.currentTileId,
+          meeple: meeple && { ...meeple, playerId } };
+        preview = { board: { ...ui.state.board, [coordKey(x, y)]: tile } };
+        forecast.textContent = "Сервер проверит ход после подтверждения.";
+        if (meeple) inspect({ x, y, ...meeple });
+        return;
+      }
       preview = previewMove(ui.state, ui.draft);
       const gains = ui.state.players.filter(p => preview.scoreDelta[p.id])
         .map(p => p.name + " +" + preview.scoreDelta[p.id]);
@@ -1391,6 +1429,7 @@
 
     function renderSlotsLayer() {
       slotsLayer.innerHTML = "";
+      if (!network.canMove()) return;
       if (!ui.state || ui.state.phase !== "playing" || !ui.state.currentTileId) return;
 
       const tileDef = TILE_MAP.get(ui.state.currentTileId);
@@ -1501,16 +1540,20 @@
       draftLayer.appendChild(wrap);
     }
 
+    function deckSize(state) {
+      return state.deck?.length ?? Object.values(state.remaining).reduce((a,b) => a+b, 0);
+    }
+
     function renderTurnPanel() {
       renderForecast();
       const s = ui.state;
       if (!s) return;
 
-      const left = s.deck.length + (s.currentTileId ? 1 : 0);
+      const left = deckSize(s) + (s.currentTileId ? 1 : 0);
       deckMeta.textContent =
         s.phase === "playing"
           ? `Ход ${s.turnNumber} · осталось: ${left}`
-          : `Финал · ход ${s.turnNumber - 1}${s.deck.length ? ` · не подошло: ${s.deck.length}` : ""}`;
+          : `Финал · ход ${s.turnNumber - 1}${deckSize(s) ? ` · не подошло: ${deckSize(s)}` : ""}`;
 
       previewTileBox.innerHTML = "";
 
@@ -1535,13 +1578,13 @@
       badge.textContent = `${tileDef.id} · ${displayRot * 90}°`;
       previewTileBox.appendChild(badge);
 
-      btnRotateCW.disabled = false;
-      btnRotateCCW.disabled = false;
+      btnRotateCW.disabled = !network.canMove();
+      btnRotateCCW.disabled = !network.canMove();
 
       if (!ui.draft) {
         phaseLabel.textContent = `Ходит ${currentPlayer.name}`;
         phaseLabel.style.color = currentPlayer.color;
-        phaseNote.textContent = `Выберите синюю клетку на поле (или ↻ для автоповорота).`;
+        phaseNote.textContent = !network.canMove() ? "Можно осматривать поле и двигать камеру." : `Выберите синюю клетку на поле (или ↻ для автоповорота).`;
         draftControls.style.display = "none";
         return;
       }
@@ -1760,8 +1803,8 @@
           flashSegments(ev.segments, "#f59e0b");
         } else if (ev.type === "game_finished") {
           pushLog(
-            state.deck.length > 0
-              ? `Не осталось подходящих тайлов (${state.deck.length}) — партия завершена.`
+            deckSize(state) > 0
+              ? `Не осталось подходящих тайлов (${deckSize(state)}) — партия завершена.`
               : "Партия завершена — финальный подсчёт выполнен."
           );
         }
@@ -1769,6 +1812,7 @@
     }
 
     function selectDraftPlacement(x, y, rotation) {
+      if (!network.canMove()) return;
       try {
         const spots = getValidMeepleSpots(ui.state, { x, y, rotation });
         ui.selectedRotation = rotation;
@@ -1783,6 +1827,7 @@
     }
 
     function toggleDraftMeeple(spot) {
+      if (!network.canMove()) return;
       if (!ui.draft) return;
       const cur = ui.draft.meeple;
       if (cur && cur.type === spot.type && cur.segmentId === spot.segmentId) {
@@ -1795,6 +1840,7 @@
     }
 
     function rotateCurrent(delta) {
+      if (!network.canMove()) return;
       if (!ui.state || ui.state.phase !== "playing") return;
 
       if (!ui.draft) {
@@ -1850,7 +1896,13 @@
     }
 
     function confirmMove() {
+      if (!network.canMove()) return;
       if (!ui.draft || !ui.state || ui.state.phase !== "playing") return;
+      if (network.active()) {
+        network.submit(ui.draft);
+        cancelDraft();
+        return;
+      }
       const actor = ui.state.players[ui.state.currentPlayerIndex];
       const moveTileId = ui.state.currentTileId;
       const draftCopy = { ...ui.draft };
@@ -1937,6 +1989,7 @@
         name: p.name,
         color: p.color,
       }));
+      if (network.active()) return;
       const rawSeed = seedInput.value.trim();
 
       try {
@@ -2097,6 +2150,30 @@
         e.preventDefault();
         cancelDraft();
       }
+    });
+
+    const network = onlineControls({
+      notify: message => showToast(message, "error"),
+      update(state, changed) {
+        const first = !ui.state || !document.getElementById("btnOpenSetup").hidden;
+        if (first) ui.log = [];
+        document.getElementById("btnOpenSetup").hidden = true;
+        document.getElementById("btnNewGameFromResults").hidden = true;
+        setupModal.classList.add("hidden");
+        ui.state = state;
+        ui.selectedRotation = 0;
+        ui.draft = null;
+        ui.validMeepleSpots = [];
+        if (changed) ui.resultsDismissed = false;
+        if (changed && state.lastMove) {
+          const m = state.lastMove;
+          const player = state.players.find(p => p.id === m.playerId);
+          pushLog(player.name + " · " + m.tileId + " → (" + m.x + ", " + m.y + ")");
+          processStateEvents(state);
+        }
+        renderAll();
+        if (first) fitBoardToView();
+      },
     });
 
     // Старт: показываем окно выбора 2–5 игроков

@@ -1,7 +1,7 @@
 // @ts-check
 
 import { BASE_TILES } from "../../data/tiles-base.js";
-import { getValidPlacements } from "./placements.js";
+import { hasPlacement } from "./placements.js";
 
 /** @param {string|number} seed */
 function seededRandom(seed) {
@@ -52,7 +52,7 @@ function shuffle(deck, random) {
 /**
  * Hold blocked copies aside during this draw to guarantee termination.
  * A null result means no playable tile remains, even if the deck is nonempty.
- * @param {Parameters<typeof getValidPlacements>[0] & {deck: readonly string[]}} state
+ * @param {Parameters<typeof hasPlacement>[0] & {deck: readonly string[]}} state
  * @returns {{deck: string[], currentTileId: string|null, events: Array<{type:"tile_returned_to_deck", tileId:string}>}}
  */
 export function drawPlayableTile(state) {
@@ -63,7 +63,7 @@ export function drawPlayableTile(state) {
   const events = [];
   while (deck.length) {
     const tileId = /** @type {string} */ (deck.pop());
-    if (!getValidPlacements(state, tileId).length) {
+    if (!hasPlacement(state, tileId)) {
       skipped.push(tileId);
       events.push({ type: "tile_returned_to_deck", tileId });
       continue;

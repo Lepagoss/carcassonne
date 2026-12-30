@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_DB: tiles
+    volumes:
+      - rooms:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tiles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    init: true
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_PASSWORD}
+      PGDATABASE: tiles
+      HOST: 0.0.0.0
+      ORIGIN: ${ORIGIN:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+volumes:
+  rooms:

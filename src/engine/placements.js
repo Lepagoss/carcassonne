@@ -37,22 +37,31 @@ function constraints(board, x, y) {
 /** @param {State} state @param {string|null} [tileId] @returns {Placement[]} */
 export function getValidPlacements(state, tileId = state.currentTileId) {
   if (state.phase === "finished" || tileId === null) return [];
-  const edges = edgesFor(tileId);
-  const cells = new Map();
-  for (const tile of Object.values(state.board)) {
-    for (const dir of directions) {
-      const cell = getNeighbor(tile.x, tile.y, dir);
-      const key = coordKey(cell.x, cell.y);
-      if (!state.board[key]) cells.set(key, cell);
-    }
-  }
+  return search(state.board, tileId, false);
+}
 
+/** @param {State} state @param {string} tileId */
+export function hasPlacement(state, tileId) {
+  return state.phase !== "finished" && search(state.board, tileId, true).length > 0;
+}
+
+/** @param {Board} board @param {string} tileId @param {boolean} firstOnly @returns {Placement[]} */
+function search(board, tileId, firstOnly) {
+  const edges = edgesFor(tileId);
+  const cells = new Set();
   const placements = [];
-  for (const { x, y } of cells.values()) {
-    const required = constraints(state.board, x, y);
-    for (const rotation of rotations) {
-      if (directions.every(dir => !required[dir] || required[dir] === edges[rotation][dir])) {
-        placements.push({ x, y, rotation });
+  for (const tile of Object.values(board)) {
+    for (const side of directions) {
+      const { x, y } = getNeighbor(tile.x, tile.y, side);
+      const key = coordKey(x, y);
+      if (board[key] || cells.has(key)) continue;
+      cells.add(key);
+      const required = constraints(board, x, y);
+      for (const rotation of rotations) {
+        if (directions.every(dir => !required[dir] || required[dir] === edges[rotation][dir])) {
+          placements.push({ x, y, rotation });
+          if (firstOnly) return placements;
+        }
       }
     }
   }

@@ -1,0 +1,8 @@
+*
+!src/
+!data/
+!game.html
+!index.html
+!server/
+server/node_modules/
+server/.env*
