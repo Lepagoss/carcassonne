@@ -63,6 +63,8 @@ jobs:
       - run: node tests/modern-joust-river-game.test.mjs
       - run: node tests/modern-joust-dragon-phase.test.mjs
       - run: node tests/modern-joust-dragon-game.test.mjs
+      - run: node tests/modern-joust-tower-phase.test.mjs
+      - run: JT_LIMIT=4 node tests/modern-joust-tower-game.test.mjs
       - run: node tests/joust-protocol.test.mjs
       - run: node tests/modern-joust-game.test.mjs
       - run: node tests/modern-joust-trader-phase.test.mjs
@@ -152,3 +154,17 @@ jobs:
       - run: npm install --prefix "$RUNNER_TEMP/carc-pw" --no-audit --no-fund playwright@1.62.1
       - run: node "$RUNNER_TEMP/carc-pw/node_modules/playwright/cli.js" install chromium --with-deps --only-shell
       - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node tests/expansion-picker-browser.test.cjs
+  modern-joust-tower:
+    if: github.ref_name == 'expansions/modern-joust-tower-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 24, 48, 72, 96, 120]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: JT_START=${{ matrix.start }} JT_LIMIT=24 node tests/modern-joust-tower-game.test.mjs

@@ -20,7 +20,8 @@ export function publicObservation(state,viewerId=null){
  const publicUnseenLand=Object.fromEntries([...tileDefinitions(state).values()]
    .filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"&&!t.personal).map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
  const hiddenRemovalCount=state.hiddenRemoved?.length??0;
- const knownLandDeckLength=state.deck.length+(held&&viewerId!==heldOwner?1:0);
+ const heldTower=held&&tileDefinitions(state).get(held)?.deckGroup==="tower";
+ const knownLandDeckLength=state.deck.length+(held&&!heldTower&&viewerId!==heldOwner?1:0);
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
    river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length,...(state.river.classicII?{classicII:true,tips:state.river.tips,forkPlaced:state.river.forkPlaced,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{}),...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
    decisionActorId:(state.joust?.pending?.order?.[state.joust.pending.cursor])??getOfficialCountOptions(state)?.actorId??state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
@@ -31,7 +32,7 @@ export function publicObservation(state,viewerId=null){
  if(state.fantasy)view.fantasy=select(state.fantasy,fantasyKeys);
  if(state.tower)view.tower=select(state.tower,towerKeys);
  if(state.towerDeck){
-  view.knownTowerDeckLength=state.towerDeck.length;
+  view.knownTowerDeckLength=state.towerDeck.length+(heldTower&&viewerId!==heldOwner?1:0);
   view.publicUnseenTower=Object.fromEntries([...tileDefinitions(state).values()].filter(t=>t.deckGroup==="tower").map(t=>[t.id,remaining[t.id]]));
  }
  return structuredClone(view);
