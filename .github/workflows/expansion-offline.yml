@@ -142,6 +142,7 @@ jobs:
       - run: if test -f tests/messages-joust-interactions.test.mjs; then node tests/messages-joust-interactions.test.mjs; fi
       - run: if test -f tests/messages-siege-interactions.test.mjs; then node tests/messages-siege-interactions.test.mjs; fi
       - run: if test -f tests/messages-modern-buildings-interactions.test.mjs; then node tests/messages-modern-buildings-interactions.test.mjs; fi
+      - run: if test -f tests/messages-classic-draft-interactions.test.mjs; then node tests/messages-classic-draft-interactions.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1336,3 +1337,19 @@ jobs:
         with:
           node-version: '24'
       - run: MSG_BUILD=1 MSG_START=${{ matrix.start }} MSG_LIMIT=48 node tests/messages-mini-game.test.mjs
+
+  messages-classic-draft-matrix:
+    if: github.ref_name == 'expansions/messages-mini-classic-draft-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        start: [0,48,96,144,192,240,288,336,384,432,480,528]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: MSG_DRAFT=1 MSG_START=${{ matrix.start }} MSG_LIMIT=48 node tests/messages-mini-game.test.mjs

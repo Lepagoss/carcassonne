@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {createOfficialBaseGame,applyOfficialBazaarDecision} from "../src/engine/game.js";
+import {startBazaar,completeBazaarPlacement} from "../src/engine/bazaar-stage.js";
+const setup=()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["messages-mini","bridges-castles-bazaars"],experimentalMessages:true,experimentalBuildings:true,classicBazaarMode:"draft",seed:1});
+assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["messages-mini","bridges-castles-bazaars"],experimentalMessages:true,experimentalBuildings:true}));
+let s=setup(),[a,b]=s.players;
+s.deck=["B","B","B","B","B"];s.currentTileId=null;s.messages.queuedExtra=1;s.messages.turnExtra=true;
+s=startBazaar(s);assert.equal(s.bazaar.host,a.id);assert.equal(s.bazaar.hostMessageExtras,1);assert.equal(s.messages.queuedExtra,0);
+s=applyOfficialBazaarDecision(s,b.id,{cardId:s.bazaar.pending.options[0].cardId});assert.equal(s.currentPlayerIndex,1);
+s.currentTileId=null;s.messages.queuedExtra=1;s.messages.turnExtra=true;
+let result=completeBazaarPlacement(s);s=result.state;assert.equal(s.currentPlayerIndex,1);assert.equal(s.bazaar.active.mode,"bonus");assert.ok(s.currentTileId);assert.equal(s.messages.queuedExtra,0);
+s.currentTileId=null;result=completeBazaarPlacement(s);s=result.state;assert.equal(s.bazaar.pending.actorId,a.id);
+s=applyOfficialBazaarDecision(s,a.id,{cardId:s.bazaar.pending.options[0].cardId});assert.equal(s.currentPlayerIndex,0);
+s.currentTileId=null;result=completeBazaarPlacement(s);s=result.state;assert.equal(result.resumeDraw,true);assert.equal(s.currentPlayerIndex,0);assert.equal(s.messages.queuedExtra,0);assert.equal(s.bazaar,undefined);
+console.log("Messages + classic no-bid Bazaar: host extra queued separately, awarded player's own extra consumes before next draft, then host resumes.");

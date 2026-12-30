@@ -30,6 +30,7 @@ export function startBazaar(s){
   if(reveal.length!==prepared.players.length)fail();prepared.deck.push(...reveal.reverse());
  }
  const next=beginClassicBazaar(prepared);if(!next.bazaar)fail();next.bazaar.hostBonus=next.pendingBonus===true;
+ if(next.messages){next.bazaar.hostMessageExtras=next.messages.queuedExtra??0;next.messages.queuedExtra=0;next.messages.turnExtra=false;}
  if(next.fantasy)next.bazaar.hostFairyPaid=!!next.fantasy.fairyStartPaid;
  if(next.tower)next.bazaar.hostRansomPaid=next.tower.lastRansomTurn===next.turnNumber-(next.bonusTurn?1:0);
  next.pendingBonus=false;next.bonusTurn=false;
@@ -66,8 +67,8 @@ function advanceAward(s){
   if(getValidPlacements(s).length){if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_placement_turn',playerId:id,tileId:award.tileId,cardId:award.cardId});return {state:s,resumeDraw:false};}
   s.discardedTiles.push(award.tileId);award.status='discarded';s.lastEvents.push({type:'bazaar_card_discarded',playerId:id,tileId:award.tileId,provisional:true});s.currentTileId=null;b.cursor++;s.turnNumber++;
  }
- const host=indexOf(s,b.host),hostBonus=b.hostBonus,hostFairyPaid=b.hostFairyPaid,hostRansomPaid=b.hostRansomPaid;s.lastEvents.push({type:'bazaar_finished',host:b.host,awards:structuredClone(b.awards)});
- delete s.bazaar;if(hostBonus&&s.fantasy)s.fantasy.fairyStartPaid=hostFairyPaid;if(hostBonus&&s.tower)s.tower.lastRansomTurn=hostRansomPaid?s.turnNumber-1:null;s.currentPlayerIndex=hostBonus?host:(host+1)%s.players.length;s.pendingBonus=false;s.bonusTurn=hostBonus;s.currentTileId=null;
+ const host=indexOf(s,b.host),hostBonus=b.hostBonus,hostMessageExtras=b.hostMessageExtras??0,hostFairyPaid=b.hostFairyPaid,hostRansomPaid=b.hostRansomPaid;s.lastEvents.push({type:'bazaar_finished',host:b.host,awards:structuredClone(b.awards)});
+ delete s.bazaar;if(hostBonus&&s.fantasy)s.fantasy.fairyStartPaid=hostFairyPaid;if(hostBonus&&s.tower)s.tower.lastRansomTurn=hostRansomPaid?s.turnNumber-1:null;s.currentPlayerIndex=(hostBonus||hostMessageExtras>0)?host:(host+1)%s.players.length;if(s.messages){s.messages.queuedExtra=Math.max(0,hostMessageExtras-(hostBonus?0:1));s.messages.turnExtra=s.messages.queuedExtra>0;}s.pendingBonus=false;s.bonusTurn=hostBonus;s.currentTileId=null;
  return {state:s,resumeDraw:true};
 }
 export function beginBazaarPlacements(s){
@@ -82,20 +83,25 @@ export function completeBazaarPlacement(s,{discarded=false,drawBonus=drawOfficia
  const id=b.active.playerId,award=b.awards.find(a=>a.playerId===id);if(id!==idAt(s,s.currentPlayerIndex)||!award)fail();
  if(b.active.mode==='award'){
   if(award.status!=='active')fail();award.status=discarded?'discarded':'placed';
-  if(!discarded&&s.pendingBonus===true){
-   // Any builder continuation is an ordinary draw but cannot trigger a
-   // nested auction while the awarded round is active.
-   s.pendingBonus=false;s.bonusTurn=true;
+ }
+ // Builder and message continuations belong to the current award owner,
+ // never the next award. Ordinary extra draws remain inside the awarded
+ // round; nested bazaars remain disabled. Host extras are stored separately.
+ const builder=!discarded&&s.pendingBonus===true;
+ const message=!discarded&&!builder&&(s.messages?.queuedExtra??0)>0;
+ if(builder||message){
+   s.pendingBonus=false;s.bonusTurn=builder;
+   if(message){s.messages.queuedExtra--;s.messages.turnExtra=s.messages.queuedExtra>0;}
    const abbey=s.civic?personalTileOptions(s):[];
    if(abbey.length){
     s.turnNumber++;b.active.mode='bonus';s.currentTileId=null;if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));
     s.civic.pending={kind:"personal",actorId:id,options:abbey,mustPlace:false};
-    s.lastEvents.push({type:'bazaar_builder_turn',playerId:id,personalChoice:true});return {state:s,resumeDraw:false};
+    s.lastEvents.push({type:builder?'bazaar_builder_turn':'bazaar_message_turn',playerId:id,personalChoice:true});return {state:s,resumeDraw:false};
    }
    const draw=drawBonus(s);s.deck=draw.deck;s.discardedTiles.push(...draw.events.filter(e=>e.type==="tile_discarded").map(e=>e.tileId));s.lastEvents.push(...draw.events);
-   if(draw.currentTileId){s.turnNumber++;s.currentTileId=draw.currentTileId;b.active.mode='bonus';if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:'bazaar_builder_turn',playerId:id});return {state:s,resumeDraw:false};}
-  }
+   if(draw.currentTileId){s.turnNumber++;s.currentTileId=draw.currentTileId;b.active.mode='bonus';if(s.fantasy)Object.assign(s,classicFairyStartBonus(s));s.lastEvents.push({type:builder?'bazaar_builder_turn':'bazaar_message_turn',playerId:id});return {state:s,resumeDraw:false};}
  }
+ if(s.messages){s.messages.queuedExtra=0;s.messages.turnExtra=false;}
  s.currentTileId=null;s.pendingBonus=false;s.bonusTurn=false;s.turnNumber++;b.cursor++;return advanceAward(s);
 }
 
