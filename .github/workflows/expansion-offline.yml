@@ -146,6 +146,7 @@ jobs:
       - run: if test -f tests/messages-sheep-interactions.test.mjs; then node tests/messages-sheep-interactions.test.mjs; fi
       - run: if test -f tests/messages-circus-interactions.test.mjs; then node tests/messages-circus-interactions.test.mjs; fi
       - run: if test -f tests/ferries-foundation.test.mjs; then node tests/ferries-foundation.test.mjs; fi
+      - run: if test -f tests/ferries-interactions.test.mjs; then node tests/ferries-interactions.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1388,3 +1389,19 @@ jobs:
         with:
           node-version: '24'
       - run: MSG_CIRCUS=1 MSG_START=${{ matrix.start }} MSG_LIMIT=48 node tests/messages-mini-game.test.mjs
+
+  ferries-base-matrix:
+    if: github.ref_name == 'expansions/ferries-mini-base-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        start: [0,12,24,36,48,60]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FERRY_START=${{ matrix.start }} FERRY_LIMIT=12 node tests/ferries-game.test.mjs

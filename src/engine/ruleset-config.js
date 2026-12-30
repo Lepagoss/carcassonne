@@ -20,6 +20,7 @@ const CLASSIC=Object.freeze([...COMMON,
   entry("under-big-top","Цирк",10,"high"),
   entry("flying-machines","Летательные аппараты",11,"medium"),
   entry("messages-mini","Послания (мини №2)",12,"high"),
+  entry("ferries","Паромы (мини №3)",13,"high"),
 ]);
 const MODERN=Object.freeze([...COMMON,
   entry("dragon-fairy","Дракон и фея",3,"high"),
@@ -32,6 +33,7 @@ const MODERN=Object.freeze([...COMMON,
   entry("circus-artists","Цирк и артисты",10,"high"),
   entry("flying-machines","Летательные аппараты",11,"medium"),
   entry("messages-mini","Послания (мини №2)",12,"high"),
+  entry("ferries","Паромы (мини №3)",13,"high"),
 ]);
 const BY_EDITION=Object.freeze({"classic-2.1":CLASSIC,"modern-2025":MODERN});
 export const INITIAL_MODULES=Object.freeze(["river","abbot","inns-cathedrals","traders-builders"]);

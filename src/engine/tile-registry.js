@@ -1,3 +1,4 @@
+import {CLASSIC_FERRIES,MODERN_FERRIES} from "../../data/tiles-ferries.js";
 import {CLASSIC_FLYING,MODERN_FLYING} from "../../data/tiles-flying.js";
 import {CLASSIC_CIRCUS,MODERN_CIRCUS} from "../../data/tiles-circus.js";
 import {CLASSIC_SHEEP,MODERN_SHEEP} from "../../data/tiles-sheep.js";
@@ -36,13 +37,14 @@ export function tileDefinitions(state) {
   const riverII=isOfficial&&["river-ii","river-i-ii"].includes(state.ruleset.start);
   const countCity=isOfficial&&state.ruleset.start==="count-city";
   const jousts=modules.includes("jousts-crests"),siege=modules.includes("sieges-defenders");
+  const ferries=modules.includes("ferries");
   const flying=modules.includes("flying-machines");
   const circus=modules.includes("under-big-top")||modules.includes("circus-artists");
   const sheep=modules.includes("hills-sheep")||modules.includes("sheep-shepherds");
   const fullBuildings=modules.includes("castles-bridges")||modules.includes("bridges-castles-bazaars");
-  const edition=flying||circus||sheep||fullBuildings||siege||jousts||countCity||river||inns||traders||dragon||tower||civic||king||cultists||riverII?state.ruleset.edition:"base";
+  const edition=ferries||flying||circus||sheep||fullBuildings||siege||jousts||countCity||river||inns||traders||dragon||tower||civic||king||cultists||riverII?state.ruleset.edition:"base";
   const bridges=!!state?.buildings||fullBuildings;
-  const key=flying+":"+circus+":"+sheep+":"+fullBuildings+":"+bridges+":"+edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic+":"+king+":"+cultists+":"+riverII+":"+countCity+":"+jousts+":"+siege;
+  const key=ferries+":"+flying+":"+circus+":"+sheep+":"+fullBuildings+":"+bridges+":"+edition+":"+abbot+":"+river+":"+inns+":"+traders+":"+dragon+":"+tower+":"+civic+":"+king+":"+cultists+":"+riverII+":"+countCity+":"+jousts+":"+siege;
   if(!maps.has(key)){
     const baseLand=abbot?BASE_WITH_GARDENS:BASE_TILES;
     const land=baseLand;
@@ -50,7 +52,7 @@ export function tileDefinitions(state) {
     const riverTiles=riverII?[...rII,...(river?CLASSIC_RIVER.slice(1,-1):[])]:river?(edition==="classic-2.1"?CLASSIC_RIVER:dragon?[...MODERN_RIVER.slice(1),...MODERN_DRAGON_RIVER]:MODERN_RIVER):siege?[MODERN_RIVER[0],MODERN_RIVER.at(-1)]:[];
     const innsTiles=inns?(edition==="classic-2.1"?CLASSIC_INNS:MODERN_INNS.filter(t=>river||t.expansion!=="river")):[];
     const tradersTiles=traders?(edition==="classic-2.1"?CLASSIC_TRADERS:MODERN_TRADERS.filter(t=>river||t.expansion!=="river")):[];
-    const cards=[...land,...(flying?(edition==="classic-2.1"?CLASSIC_FLYING:MODERN_FLYING):[]),...(circus?(edition==="classic-2.1"?CLASSIC_CIRCUS:MODERN_CIRCUS.filter(t=>river||t.deckGroup!=="river")):[]),...(sheep?(edition==="classic-2.1"?CLASSIC_SHEEP:MODERN_SHEEP.filter(t=>river||t.deckGroup!=="river")):[]),...(fullBuildings?(edition==="classic-2.1"?CLASSIC_BUILDINGS.map(t=>({...t,roads:t.roads.map(r=>({...r,inn:!!(inns&&r.inn)}))})):MODERN_BUILDINGS.filter(t=>river||t.deckGroup!=="river")):[]),...(siege?[...MODERN_SIEGE_TILES.filter(t=>river||t.deckGroup!=="river"),...SIEGE_FORTRESS_DEFINITIONS]:[]),...(jousts?[...MODERN_JOUSTS_LAND.filter(t=>river||t.deckGroup!=="river"),...MODERN_JOUSTS_PRIZES,...JOUST_SETUP_DEFINITIONS.filter(t=>t.id.startsWith(river?"MJTR":"MJTP"))]:[]),...(countCity?CLASSIC_COUNT_DEFINITIONS:[]),...(king?CLASSIC_KING_ROBBER:[]),...(cultists?CLASSIC_CULTISTS:[]),...riverTiles,...innsTiles,...tradersTiles,...(tower?(edition==="classic-2.1"?CLASSIC_TOWER:MODERN_TOWERS_THIEVES.filter(t=>river||t.expansion!=="river")):[]),...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[]),...(civic?(edition==="classic-2.1"?[...CLASSIC_CIVIC,ABBEY_TILE]:[...MODERN_CIVIC.filter(t=>river||t.expansion!=="river"),TOWN_HALL_TILE]):[])].map(t=>civic&&edition==="modern-2025"?withMessengerEnds(t):t);
+    const cards=[...land,...(ferries?(edition==="classic-2.1"?CLASSIC_FERRIES:MODERN_FERRIES):[]),...(flying?(edition==="classic-2.1"?CLASSIC_FLYING:MODERN_FLYING):[]),...(circus?(edition==="classic-2.1"?CLASSIC_CIRCUS:MODERN_CIRCUS.filter(t=>river||t.deckGroup!=="river")):[]),...(sheep?(edition==="classic-2.1"?CLASSIC_SHEEP:MODERN_SHEEP.filter(t=>river||t.deckGroup!=="river")):[]),...(fullBuildings?(edition==="classic-2.1"?CLASSIC_BUILDINGS.map(t=>({...t,roads:t.roads.map(r=>({...r,inn:!!(inns&&r.inn)}))})):MODERN_BUILDINGS.filter(t=>river||t.deckGroup!=="river")):[]),...(siege?[...MODERN_SIEGE_TILES.filter(t=>river||t.deckGroup!=="river"),...SIEGE_FORTRESS_DEFINITIONS]:[]),...(jousts?[...MODERN_JOUSTS_LAND.filter(t=>river||t.deckGroup!=="river"),...MODERN_JOUSTS_PRIZES,...JOUST_SETUP_DEFINITIONS.filter(t=>t.id.startsWith(river?"MJTR":"MJTP"))]:[]),...(countCity?CLASSIC_COUNT_DEFINITIONS:[]),...(king?CLASSIC_KING_ROBBER:[]),...(cultists?CLASSIC_CULTISTS:[]),...riverTiles,...innsTiles,...tradersTiles,...(tower?(edition==="classic-2.1"?CLASSIC_TOWER:MODERN_TOWERS_THIEVES.filter(t=>river||t.expansion!=="river")):[]),...(dragon?(edition==="classic-2.1"?CLASSIC_PRINCESS_DRAGON:MODERN_DRAGON_FAIRY):[]),...(civic?(edition==="classic-2.1"?[...CLASSIC_CIVIC,ABBEY_TILE]:[...MODERN_CIVIC.filter(t=>river||t.expansion!=="river"),TOWN_HALL_TILE]):[])].map(t=>civic&&edition==="modern-2025"?withMessengerEnds(t):t);
     maps.set(key,new Map([...cards,...(bridges?bridgeVariantsFor(cards):[])].map(t=>[t.id,t])));
   }
   return maps.get(key);
