@@ -9,6 +9,7 @@ import { normalizeRuleset } from "./ruleset-config.js";
 import { createRiver, riverStep } from "./river.js";
 import { getValidPlacements } from "./placements.js";
 import { tileDefinitions } from "./tile-registry.js";
+import { followersAt,removeFollower } from "./pieces.js";
 import { hasTraders,isClassic,initTraders,validateSpecial,detectBuilderTrigger,placeSpecial,cleanupSpecials,scoreGoodsAndPigs,resolvePigChoice } from "./traders.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -107,7 +108,7 @@ export function applyMove(state, move) { return resolveMove(state,move,true); }
 export function canRecallAbbot(state,move){
   const player=state.players[state.currentPlayerIndex];
   if(!state.ruleset?.expansions.includes("abbot")||player.abbotLeft!==0||move.meeple||move.special)return false;
-  const cell=Object.values(state.board).find(c=>c.meeple?.piece==="abbot"&&c.meeple.playerId===player.id);
+  const cell=Object.values(state.board).find(c=>followersAt(c).some(m=>m.piece==="abbot"&&m.playerId===player.id));
   if(!cell)return false;
   if(state.ruleset.edition==="classic-2.1")return true;
   let points=0;
@@ -128,7 +129,7 @@ function resolveMove(state, move, advance) {
   const special=validateSpecial(state,move);
   const playerBefore=state.players[state.currentPlayerIndex];
   const recall=move.recallAbbot===true;
-  const recalled=recall?Object.values(state.board).find(c=>c.meeple?.piece==="abbot"&&c.meeple.playerId===playerBefore.id):null;
+  const recalled=recall?Object.values(state.board).find(c=>followersAt(c).some(m=>m.piece==="abbot"&&m.playerId===playerBefore.id)):null;
   if(move.recallAbbot!==undefined&&typeof move.recallAbbot!=="boolean")throw new EngineError("INVALID_ABBOT_RECALL");
   if(recall&&!canRecallAbbot(state,move))throw new EngineError("INVALID_ABBOT_RECALL");
   const tileId = state.currentTileId;
@@ -148,10 +149,11 @@ function resolveMove(state, move, advance) {
   if (recall) {
     let points=0;
     for(let i=recalled.x-1;i<=recalled.x+1;i++)for(let j=recalled.y-1;j<=recalled.y+1;j++)if(next.board[coordKey(i,j)])points++;
-    next.board[coordKey(recalled.x,recalled.y)].meeple=null;
+    const abbot=followersAt(recalled).find(m=>m.piece==="abbot"&&m.playerId===playerId);
+    removeFollower(next.board[coordKey(recalled.x,recalled.y)],abbot);
     player.abbotLeft=1; player.score+=points;
     next.lastMove.recallAbbot=true;
-    next.lastEvents.push({type:"abbot_recalled",playerId,x:recalled.x,y:recalled.y,points,featureType:recalled.meeple.type});
+    next.lastEvents.push({type:"abbot_recalled",playerId,x:recalled.x,y:recalled.y,points,featureType:abbot.type});
   }
   if (meeple) {
     if(meeple.piece==="abbot")player.abbotLeft--; else if(meeple.piece==="big")player.bigLeft--; else player.meeplesLeft--;

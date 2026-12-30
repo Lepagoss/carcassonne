@@ -2,6 +2,7 @@
 import { tileDefinitions } from "./tile-registry.js";
 import { buildFeatures } from "./dsu.js";
 import { hasTraders,classicPigBonus,goodsBonus } from "./traders.js";
+import { followersAt,removeFollower } from "./pieces.js";
 import { coordKey } from "./geometry.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -63,10 +64,11 @@ export function* inspectFeatures(state, completed, index = buildFeatures(state.b
     const followers = [];
     for (const segment of object.segments) {
       const { x, y, segmentId } = segment;
-      const m = state.board[coordKey(x, y)].meeple;
-      if (!m || m.segmentId !== segmentId || m.type !== object.type) continue;
-      counts.set(m.playerId, (counts.get(m.playerId) ?? 0) + (m.piece==="big"?2:1));
-      followers.push({ ...segment, playerId: m.playerId, featureType: m.type, ...(m.piece?{piece:m.piece}:{}) });
+      for(const m of followersAt(state.board[coordKey(x,y)])){
+        if(m.segmentId!==segmentId||m.type!==object.type)continue;
+        counts.set(m.playerId,(counts.get(m.playerId)??0)+(m.piece==="big"?2:1));
+        followers.push({...segment,playerId:m.playerId,featureType:m.type,...(m.piece?{piece:m.piece}:{})});
+      }
     }
     if (completed !== undefined && !followers.length) continue;
     const max = Math.max(...counts.values());
@@ -85,7 +87,7 @@ export function scoreCompleted(draft) {
       if(followers.some(m=>m.playerId===p.id&&m.piece==="abbot"))p.abbotLeft=1;
       if(followers.some(m=>m.playerId===p.id&&m.piece==="big"))p.bigLeft=1;
     }
-    for (const { x, y } of followers) draft.board[coordKey(x, y)].meeple = null;
+    for(const f of followers)removeFollower(draft.board[coordKey(f.x,f.y)],{playerId:f.playerId,segmentId:f.segmentId,type:f.featureType,piece:f.piece});
     draft.lastEvents.push({ type: "feature_scored", featureType: type, points,
       segments, playerIds, returnedMeeples: followers });
   }

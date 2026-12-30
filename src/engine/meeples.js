@@ -1,3 +1,4 @@
+import { followersAt } from "./pieces.js";
 // @ts-check
 import { tileDefinitions, tileDefinition } from "./tile-registry.js";
 import { buildFeatures, segmentKey } from "./dsu.js";
@@ -14,7 +15,7 @@ function candidates(state, move) {
   const { bySegment } = buildFeatures(board,tileDefinitions(state));
   const taken = new Set();
   for (const cell of Object.values(state.board)) {
-    if (cell.meeple) taken.add(bySegment.get(segmentKey(cell.x, cell.y, cell.meeple.segmentId)));
+    for(const m of followersAt(cell))taken.add(bySegment.get(segmentKey(cell.x,cell.y,m.segmentId)));
   }
   /** @type {import("./types.js").Spot[]} */
   const spots = [];

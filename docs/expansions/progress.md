@@ -13,11 +13,13 @@
 - Traders & Builders #2: both 24-card manifests, goods ownership/final majority, classic standalone and modern attached special pieces, single double-turn, modern pig choice queue and classic final farm bonus, optional river card, independent piece inventories. 216 complete seeded games on all 72 expansion-2-enabled profiles, 72 full replays, 780 builders placed, 862 pigs, 282 pig choices, 272 goods.
 - 144 distinct offline profiles including all combinations of the first four modules, with six seats only when Inns is on. SHA-256 profile/manifest/engine identity; training gate remains false until independent geometry and interaction review.
 
+- Dragon/Fairy #3 isolated mechanics and shared multiple-follower cell support implemented; classic six-step and modern two-run movement, fairy, princess, portal, and atomic multi-cell footprint fixtures pass. **Not playable yet:** exact tile manifests and authoritative game-phase integration are pending. Existing 144 profiles remain unchanged, no training enabled. See [dragon-engine.md](dragon-engine.md).
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.
 3. Traders & Builders (#2) implemented and tested offline over all first-four-module combinations. Independent physical topology and cross-module rule review follows before training promotion; old pre-v2.2 experimental saves are intentionally rejected.
-4. Proceed numbered #3 through #10 one at a time (classic #7 belongs to earlier edition; add historical profile separately). Add all legal subsets and interaction fixtures as modules finish.
+4. Finish #3 physical manifests and authoritative phase integration, then proceed #4 through #10 one at a time (classic #7 belongs to earlier edition; add historical profile separately). Add all legal subsets and interaction fixtures as modules finish.
 5. Official minis/standalone card packs are a separate wave. Catalog and implement each with edition-specific rules and declared compatibility; do not invent cross-expansion rules where publisher explicitly leaves them undefined. See [official mini index](https://cundco.de/en/rules/cc-mini-expansions).
 6. When profiles pass exact rule/manifest acceptance, run independent seeded self-play by edition, combination and seat count; only then train/evolve on those profiles. Do not mix in legacy checkpoint data without a documented transfer experiment. No production release without separate approval.
 

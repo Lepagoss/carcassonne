@@ -26,6 +26,8 @@ jobs:
       - run: node tests/inns.test.mjs
       - run: node tests/official-profile.test.mjs
       - run: node tests/traders.test.mjs
+      - run: node tests/dragon-rules.test.mjs
+      - run: node tests/multi-tile-placement.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

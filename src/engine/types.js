@@ -15,6 +15,8 @@ export {};
  *   tileId: string,
  *   rotation: 0 | 1 | 2 | 3,
  *   meeple: PlacedMeeple | null,
+ *   extraMeeples?: PlacedMeeple[],
+ *   extraSpecials?: Array<{type:"builder"|"pig",segmentId:string,playerId:string}>,
  *   special?:{type:"builder"|"pig",segmentId:string,playerId:string},
  * }} PlacedTile
  *

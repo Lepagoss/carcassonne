@@ -1,6 +1,7 @@
 import { buildFeatures,segmentKey } from "./dsu.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
 import { coordKey } from "./geometry.js";
+import { followersAt,specialsAt,addSpecial,removeSpecialPiece,removeFollower } from "./pieces.js";
 import { EngineError } from "./errors.js";
 import { validateMove } from "./meeples.js";
 
@@ -18,8 +19,7 @@ function component(index,cell,segmentId){
  return index.bySegment.get(segmentKey(cell.x,cell.y,segmentId));
 }
 function ownsMeeple(board,index,root,playerId){
- return !!root&&Object.values(board).some(cell=>cell.meeple?.playerId===playerId&&
-   component(index,cell,cell.meeple.segmentId)===root);
+ return !!root&&Object.values(board).some(cell=>followersAt(cell).some(m=>m.playerId===playerId&&component(index,cell,m.segmentId)===root));
 }
 function available(player,type){return player[type+"Left"]===1;}
 function proper(type,role){return type==="builder"?role==="road"||role==="city":type==="pig"&&role==="field";}
@@ -56,13 +56,14 @@ export function validateSpecial(state,move){
 export function detectBuilderTrigger(state,next,newCell){
  if(!hasTraders(state)||state.bonusTurn)return false;
  const actor=state.players[state.currentPlayerIndex];
- const existing=Object.values(state.board).find(c=>c.special?.type==="builder"&&c.special.playerId===actor.id);
+ const existing=Object.values(state.board).find(c=>specialsAt(c).some(s=>s.type==="builder"&&s.playerId===actor.id));
  if(!existing)return false;
  const index=graph(next);
- const root=component(index,existing,existing.special.segmentId);
+ const builder=specialsAt(existing).find(s=>s.type==="builder"&&s.playerId===actor.id);
+ const root=component(index,existing,builder.segmentId);
  if(!root||!index.features.get(root)?.segments.some(s=>s.x===newCell.x&&s.y===newCell.y))return false;
  if(!isClassic(state)){
-   delete next.board[coordKey(existing.x,existing.y)].special;
+   removeSpecialPiece(next.board[coordKey(existing.x,existing.y)],builder);
    next.pendingBuilder=true;
  }
  next.lastEvents.push({type:"builder_triggered",playerId:actor.id});
@@ -71,20 +72,19 @@ export function detectBuilderTrigger(state,next,newCell){
 export function placeSpecial(next,cell,special){
  if(!special)return;
  const player=next.players.find(p=>p.id===special.playerId);
- cell.special=special;player[special.type+"Left"]=0;
+ addSpecial(cell,special);player[special.type+"Left"]=0;
  next.lastEvents.push({type:"special_placed",specialType:special.type,playerId:special.playerId,segmentId:special.segmentId,x:cell.x,y:cell.y});
 }
 export function cleanupSpecials(next){
  if(!hasTraders(next))return;
  const index=graph(next);
- for(const cell of Object.values(next.board)){
-  if(!cell.special)continue;
-  const {playerId,segmentId,type}=cell.special;
+ for(const cell of Object.values(next.board))for(const special of specialsAt(cell)){
+  const {playerId,segmentId,type}=special;
   const connected=isClassic(next)?ownsMeeple(next.board,index,component(index,cell,segmentId),playerId):
-    cell.meeple?.playerId===playerId&&cell.meeple.segmentId===segmentId;
+    followersAt(cell).some(m=>m.playerId===playerId&&m.segmentId===segmentId);
   if(!connected){
    next.players.find(p=>p.id===playerId)[type+"Left"]=1;
-   delete cell.special;
+   removeSpecialPiece(cell,special);
    next.lastEvents.push({type:"special_returned",playerId,specialType:type,x:cell.x,y:cell.y});
   }
  }
@@ -109,12 +109,13 @@ export function scoreGoodsAndPigs(next,newCell){
  // clockwise; no next tile is drawn until the final decision is submitted.
  for(let offset=0;offset<next.players.length;offset++){
    const player=next.players[(next.currentPlayerIndex+offset)%next.players.length];
-   const cell=Object.values(next.board).find(c=>c.special?.type==="pig"&&c.special.playerId===player.id);
+   const cell=Object.values(next.board).find(c=>specialsAt(c).some(s=>s.type==="pig"&&s.playerId===player.id));
    if(!cell)continue;
-   const field=index.features.get(component(index,cell,cell.special.segmentId));
+   const pig=specialsAt(cell).find(s=>s.type==="pig"&&s.playerId===player.id);
+   const field=index.features.get(component(index,cell,pig.segmentId));
    let points=0;
    for(const city of field.cities)if(index.features.get(city)?.openEdges===0)points+=3;
-   next.pendingPigChoices.push({actorId:player.id,x:cell.x,y:cell.y,segmentId:cell.special.segmentId,points});
+   next.pendingPigChoices.push({actorId:player.id,x:cell.x,y:cell.y,segmentId:pig.segmentId,points});
    // The pig stays reserved until its owner resolves the required choice.
  }
  scorePendingPig(next);
@@ -129,11 +130,13 @@ export function resolvePigChoice(next,actorId,returnFarmer){
  const pending=next.pendingPigChoices?.[0];
  if(!pending||pending.actorId!==actorId||typeof returnFarmer!=="boolean")throw new EngineError("INVALID_PIG_CHOICE");
  const cell=next.board[coordKey(pending.x,pending.y)],player=next.players.find(p=>p.id===actorId);
- if(cell?.special?.type!=="pig"||cell.special.playerId!==actorId||cell.meeple?.playerId!==actorId||cell.meeple.type!=="field")throw new EngineError("INVALID_PIG_STATE");
- delete cell.special;player.pigLeft=1;
+ const pig=specialsAt(cell).find(s=>s.type==="pig"&&s.playerId===actorId&&s.segmentId===pending.segmentId);
+ const farmer=followersAt(cell).find(m=>m.playerId===actorId&&m.type==="field"&&m.segmentId===pending.segmentId);
+ if(!pig||!farmer)throw new EngineError("INVALID_PIG_STATE");
+ removeSpecialPiece(cell,pig);player.pigLeft=1;
  if(returnFarmer){
-   if(cell.meeple.piece==="big")player.bigLeft=1;else player.meeplesLeft++;
-   cell.meeple=null;
+   if(farmer.piece==="big")player.bigLeft=1;else player.meeplesLeft++;
+   removeFollower(cell,farmer);
  }
  next.pendingPigChoices.shift();
  next.lastEvents.push({type:"pig_returned",playerId:actorId,returnedFarmer:returnFarmer,x:pending.x,y:pending.y});
@@ -142,8 +145,7 @@ export function resolvePigChoice(next,actorId,returnFarmer){
 export function classicPigBonus(state,feature,playerId,index){
  if(!hasTraders(state)||!isClassic(state)||feature.type!=="field")return 0;
  const hasPig=feature.segments.some(seg=>{
-   const s=state.board[coordKey(seg.x,seg.y)].special;
-   return s?.type==="pig"&&s.playerId===playerId&&s.segmentId===seg.segmentId;
+   return specialsAt(state.board[coordKey(seg.x,seg.y)]).some(s=>s.type==="pig"&&s.playerId===playerId&&s.segmentId===seg.segmentId);
  });
  if(!hasPig)return 0;
  return [...feature.cities].filter(id=>index.features.get(id)?.openEdges===0).length;
