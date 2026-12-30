@@ -120,7 +120,7 @@ function barnRoot(s,vertex,defs,index){
  const anchors=[];
  for(const detail of corners){
   const c=at(s,{x:vertex.x+detail.dx,y:vertex.y+detail.dy}),tile=defs.get(c?.tileId);
-  if(!tile)return null;
+  if(!tile||c.setupGroupId)return null;
   const f=tile.fields.find(f=>detail.ports.every(p=>f.ports.some(a=>rotatePort(a,c.rotation)===p)));
   if(!f)return null;anchors.push({...pos(c),segmentId:f.id});
  }

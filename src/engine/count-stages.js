@@ -1,3 +1,4 @@
+import {followersAt} from "./pieces.js";
 // Isolated Count scoring protocol. Candidate for authoritative integration:
 // no session currently exposes these decisions. Release figures remain reserved
 // until the caller processes the ready feature (including wagon/fairy rules).
@@ -80,3 +81,13 @@ export function submitCountMarketRelease(s,id,choice){
  return {state:next,figure:{...figures[0],target:structuredClone(choice.target)}};
 }
 export function finishCountMarket(s){if(countMarketOptions(s)?.kind!=='done')fail();const next=structuredClone(s);next.count.pending=null;return next;}
+
+// An existing farmer on a field occupied by a new/existing barn identifies
+// the scoring trigger after placement, not every barn on the entire board.
+export function countBarnScoringFeatures(s,defs=tileDefinitions(s)){
+ if(!s.civic)return [];const index=buildFeatures(s.board,defs),result=[];
+ const roots=new Set(s.civic.barns.map(b=>index.bySegment.get(segmentKey(b.anchor.x,b.anchor.y,b.anchor.segmentId))));
+ for(const root of roots){const f=index.features.get(root);if(!f||f.type!=="field"||!f.segments.some(p=>followersAt(cellAt(s,p)).some(m=>m.type==="field"&&m.segmentId===p.segmentId)))continue;
+  const targets=f.segments.filter(p=>target(s,defs,p,"field"));if(targets.length)result.push({role:"field",segments:f.segments,targets});
+ }return result.sort((a,b)=>key(a).localeCompare(key(b),"en"));
+}

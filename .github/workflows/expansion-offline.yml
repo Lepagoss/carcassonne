@@ -55,6 +55,8 @@ jobs:
       - run: node tests/classic-count-stages.test.mjs
       - run: node tests/classic-count-city-phase.test.mjs
       - run: COUNT_LIMIT=4 node tests/classic-count-city-game.test.mjs
+      - run: node tests/classic-count-civic-phase.test.mjs
+      - run: CCIV_LIMIT=4 node tests/classic-count-civic-game.test.mjs
       - run: KING_LIMIT=4 node tests/classic-king-robber-game.test.mjs
       - run: CULT_LIMIT=4 node tests/classic-cultists-game.test.mjs
       - run: RII_LIMIT=4 node tests/classic-river-ii-game.test.mjs
@@ -114,6 +116,20 @@ jobs:
         with:
           node-version: '24'
       - run: COUNT_START=${{ matrix.start }} COUNT_LIMIT=72 node tests/classic-count-city-game.test.mjs
+  classic-count-civic:
+    if: github.ref_name == 'expansions/classic-count-civic-engine' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648, 720, 792, 864, 936, 1008, 1080]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CCIV_START=${{ matrix.start }} CCIV_LIMIT=72 node tests/classic-count-civic-game.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

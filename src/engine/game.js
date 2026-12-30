@@ -1,5 +1,5 @@
 import {classicCountBoard} from "../../data/count-city-graph.js";
-import {beginCountScoringPlan,countScoreOptions,selectCountScoreFeature,submitCountScoreRelease,advanceCountScoringPlan,beginCountMarket,countMarketOptions,submitCountMarketRelease,finishCountMarket} from "./count-stages.js";
+import {beginCountScoringPlan,countScoreOptions,selectCountScoreFeature,submitCountScoreRelease,advanceCountScoringPlan,beginCountMarket,countMarketOptions,submitCountMarketRelease,finishCountMarket,countBarnScoringFeatures} from "./count-stages.js";
 import {createClassicRiverII} from "./classic-river-ii.js";
 // @ts-check
 import {DOUBLE_LAKE_A,DOUBLE_LAKE_FLIP,DOUBLE_LAKE_B,lakeFootprint} from "../../data/tiles-dragon-river.js";
@@ -216,7 +216,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null, classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags});
-  if((["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&(!experimentalClassicCountCity||ruleset.expansions.includes("abbey-mayor")))|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if((["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic}, ruleset);
 }
 
@@ -557,7 +557,7 @@ export function applyOfficialCivicTransfer(state,id,target){
 }
 function finishPlacement(next,advance){
   const {x,y}=next.lastMove;
-  if(next.count?.cityEnabled&&next.count.deferredPlan){next.count.pending=next.count.deferredPlan;delete next.count.deferredPlan;return progressCountScoring(next,advance);}
+  if(next.count?.cityEnabled&&next.count.deferredPlan){next.count.pending=next.count.deferredPlan;delete next.count.deferredPlan;next.count.pending.features.push(...countBarnScoringFeatures(next));return progressCountScoring(next,advance);}
   if(next.civic&&!isClassic(next)&&offerModernEnclosures(next,"score")){next.currentTileId=null;return next;}
   if(next.fantasy&&!isClassic(next)){
     // Completed unoccupied features also qualify; inspect all components before
@@ -578,7 +578,7 @@ function finishPlacement(next,advance){
   next.currentTileId=null;
   if(next.pendingPigChoices?.length)return next;
   if(next.civic){
-    if(isClassic(next))next=scoreBarnConnections(next);
+    if(isClassic(next)){next=scoreBarnConnections(next);if(next.count?.cityEnabled)next.count.completedWinners=[...new Set([...(next.count.completedWinners??[]),...next.lastEvents.filter(e=>e.type==="barn_farm_scored"&&e.completeCities>0).flatMap(e=>e.playerIds)])];}
     next=advanceCivicTransfers(next);
     if(next.civic.pending)return next;
   }
@@ -721,7 +721,8 @@ export function applyOfficialCountDecision(state,actorId,action){
    next.count.entryResolvedTurn=next.turnNumber;return afterScoring(next,true);
  }
  if(o.kind==='market-release'){
-   const {state:next,figure}=submitCountMarketRelease(state,actorId,action.choice);attachCountFigure(next,figure);
+   const {state:released,figure}=submitCountMarketRelease(state,actorId,action.choice);let next=released;attachCountFigure(next,figure);
+   if(next.civic)next=scoreBarnConnections(next);
    if(countMarketOptions(next)?.kind==='done'){const finished=finishCountMarket(next);finishGame(finished);return finished;}
    return next;
  }

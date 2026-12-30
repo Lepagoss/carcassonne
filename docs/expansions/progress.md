@@ -39,6 +39,8 @@
 
 - #6 Count authoritative partial mode: 12-cell flagged/flagless setup, distinct optional King/Robber and Cultists modules, staged clockwise releases and entry, final market, exterior portal/dragon/tower, public observation/replay. 24 complete games/replays and targeted phases passed, 1,152 provisional profile identities, full sharded matrix configured. Abbey/Barn interaction and independent physical review not yet enabled.
 
+- #6 Count + Abbey & Mayor: market releases on barn-triggered fields, Count entry after barn scoring, Mayor/Wagon transfer, final market into barn (one-point farmer return) and setup corner restriction. 24 complete games/replays and targeted phases passed, 1,152 additional candidate identities, full sharded matrix configured. Classic #6 submodules and legal start types now have experimental engine paths; independent geometry/rule sign-off and full CI remain pending.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.
