@@ -139,3 +139,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #10 Circus/Artists: isolated rule primitives and full candidate physical inventory (40 cards, 32 faces, 128 rotations) pass. Official modern 8 acrobat/11 ordinary circus/1 River distribution confirmed visually; the catalogue mistakenly labels two L circus faces as acrobats. Token custody, hidden values, audience, 3-figure pyramid, ringmaster neighborhood, edition-specific extra supply and final scoring order tested in isolation. No engine admission, no training or production. Continue #9 complex CI before integrating full #10 turn path.
+
+
+- #9 + complex #8/6/7: 7 completed representative games/replays; full CI for both classic auction/draft Count starts (12,672 keys) and modern Joust/Siege (1,440 keys) configured, plus rerun of corrected #9 Joust/Siege chart. Total 24,768 enumerated provisional #9 candidate identities, not all tested yet. Count identity-only 6,336/6,336 green. No training or production; #10 isolated foundations complete and ordinary engine adapter in development.
