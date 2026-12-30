@@ -264,7 +264,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false,experimentalCircus=false,experimentalFlying=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
-  if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves"].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
+  if(ruleset.expansions.includes("flying-machines")&&(!experimentalFlying||ruleset.expansions.some(x=>!["flying-machines","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors"].includes(x))))throw new RangeError("Flying Machines experiment incomplete");
   if(experimentalFlying&&!ruleset.expansions.includes("flying-machines"))throw new RangeError("Flying Machines module required");
   if(experimentalCircus&&(!ruleset.expansions.includes(edition==="classic-2.1"?"under-big-top":"circus-artists")||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(ruleset.start)||ruleset.expansions.some(x=>!["under-big-top","circus-artists","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds"].includes(x))))throw new RangeError("Circus experiment supports modules through Sheep only");
   if(experimentalSheep&&(!ruleset.expansions.includes(edition==="classic-2.1"?"hills-sheep":"sheep-shepherds")||!["standard","river-i","river-ii","river-i-ii","count-city"].includes(ruleset.start)||ruleset.expansions.some(x=>!["hills-sheep","sheep-shepherds","abbot","river","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","under-big-top","circus-artists"].includes(x))))throw new RangeError("Sheep experiment supports modules through #8");
@@ -406,7 +406,7 @@ function restoreModernCivicPlacement(state){
   return {state:next,placement:{x,y,rotation,...(stage.flip!==undefined?{flip:stage.flip}:{})}};
 }
 export function applyOfficialCivicFollower(state,id,action){
-  if(state.civic?.pending?.kind!=="follower"||state.civic.pending.actorId!==id||!action||typeof action!=="object"||Array.isArray(action)||Object.keys(action).some(k=>!["meeple","special","recallAbbot","towerAction","portalMeeple",...(state.buildings?.experimentalBuildings?["building","maiden"]:[]),...(state.siege?["siegeDefense"]:[]),...(state.circus?["acrobat","scorePyramid","portalAcrobat"]:[])].includes(k)))throw new EngineError("CIVIC_INVALID_FOLLOWER_ACTION");
+  if(state.civic?.pending?.kind!=="follower"||state.civic.pending.actorId!==id||!action||typeof action!=="object"||Array.isArray(action)||Object.keys(action).some(k=>!["meeple","special","recallAbbot","towerAction","portalMeeple",...(state.flying?["fly"]:[]),...(state.buildings?.experimentalBuildings?["building","maiden"]:[]),...(state.siege?["siegeDefense"]:[]),...(state.circus?["acrobat","scorePyramid","portalAcrobat"]:[])].includes(k)))throw new EngineError("CIVIC_INVALID_FOLLOWER_ACTION");
   const restored=restoreModernCivicPlacement(state);
   return resolveMove(restored.state,{...restored.placement,...action},true);
 }
@@ -632,6 +632,7 @@ function resolveMove(state, move, advance) {
   return finishPlacement(next,advance);
 }
 export function getOfficialFlightOptions(state,placement){
+ if(state.flying&&state.civic?.pending?.kind==="follower"){const restored=restoreModernCivicPlacement(state);return getOfficialFlightOptions(restored.state,restored.placement);}
  if(!state.flying||state.flying.pending)return [];
  validatePlacement(state,placement);
  if(!tileDefinition(state,state.currentTileId)?.flightDirection)return [];
@@ -709,7 +710,7 @@ export function getOfficialCivicOptions(state,move){
   if(move&&Object.hasOwn(move,"bridge")){const prepared=prepareBridgeMove(state,move,tileDefinitions(state));return getOfficialCivicOptions(prepared.state,prepared.move);}
   if(state.civic.pending?.kind==="follower"){
     const restored=restoreModernCivicPlacement(state),s=restored.state,p=restored.placement;
-    return {decision:structuredClone(state.civic.pending),...(s.circus?{circus:getOfficialCircusOptions(s,p)}:{}),...(s.buildings?.experimentalBuildings?{buildings:getOfficialBuildingOptions(s,p)}:{}),meeples:getValidMeepleSpots(s,move?{...p,...move}:p),tower:getOfficialTowerOptions(s,p),fantasy:getClassicFantasyOptions(s,p),recallAbbot:canRecallAbbot(s,p),specials:move?getValidSpecialSpots(s,{...p,...move}):[]};
+    return {decision:structuredClone(state.civic.pending),...(s.flying?{flying:getOfficialFlightOptions(s,p)}:{}),...(s.circus?{circus:getOfficialCircusOptions(s,p)}:{}),...(s.buildings?.experimentalBuildings?{buildings:getOfficialBuildingOptions(s,p)}:{}),meeples:getValidMeepleSpots(s,move?{...p,...move}:p),tower:getOfficialTowerOptions(s,p),fantasy:getClassicFantasyOptions(s,p),recallAbbot:canRecallAbbot(s,p),specials:move?getValidSpecialSpots(s,{...p,...move}):[]};
   }
   if(state.civic.pending)return {decision:structuredClone(state.civic.pending)};
   if(!move)return {};

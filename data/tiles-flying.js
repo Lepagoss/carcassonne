@@ -7,7 +7,7 @@ const base=id=>BASE_TILES.find(t=>t.id===id);
 const road=(id,source,rotation,flightDirection)=> {
  const t=base(source);
  return {id,count:1,expansion:"flying-machines",edges:getRotatedEdges(t,rotation),cities:[],
-  roads:t.roads.map(r=>({...r,edges:r.edges.map(d=>rotateDir(d,rotation))})),
+  roads:t.roads.map(r=>({...r,edges:r.edges.map(d=>rotateDir(d,rotation)),ends:[]})),
   fields:t.fields.map(f=>({...f,ports:f.ports.map(p=>rotatePort(p,rotation))})),flightDirection};
 };
 const field=(id,flightDirection,garden=false)=>({id,count:1,expansion:"flying-machines",
