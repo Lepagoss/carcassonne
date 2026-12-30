@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {createOfficialBaseGame,getOfficialSiegeDefenseOptions,getOfficialFlightOptions,applyMove} from "../src/engine/game.js";
+import {tileDefinitions} from "../src/engine/tile-registry.js";
+import {flightLandingOptions} from "../src/engine/flying-rules.js";
+import {getValidPlacements} from "../src/engine/placements.js";
+import {siegeFortressCells} from "../data/siege-setup-graph.js";
+const s=createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","sieges-defenders"],experimentalFlying:true,experimentalSiege:true,seed:1,shuffleFn:items=>[...items.filter(t=>t!=="MFLYG"),"MFLYG"]});
+assert.equal(s.players[0].meeplesLeft,9);
+assert.equal(s.currentTileId,"MFLYG");
+const pick=getValidPlacements(s)[0];assert.deepEqual(getOfficialFlightOptions(s,pick),["normal"]);
+assert.deepEqual(getOfficialSiegeDefenseOptions(s,{...pick,fly:"normal"}),[]);
+assert.throws(()=>applyMove(s,{...pick,fly:"normal",siegeDefense:{post:"bad"}}));
+const board=siegeFortressCells();board["4,2"]={x:4,y:2,tileId:"MFLYG",rotation:0,meeple:null};
+assert.deepEqual(flightLandingOptions(board,{x:4,y:2},1,tileDefinitions(s)).spots,[]);
+console.log("Flying + Siege: actual nine-follower supply, flight excludes defender investment, synthetic fortress parts not landable.");
