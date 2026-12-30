@@ -219,3 +219,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + classic #6 Count, Cultists, King/Robber and River II: 6336/6336 distinct candidate identities, excluding unresolved classic Tower. 12/12 representative seeded full matches and exact session replays, 1402 decisions, 9 Count entries, 7 releases and one market release. Targeted actual road score and marker allocation precede Count entry without double counting. Full matrix available through bounded manual dispatch; no production or training.
 
 - Mini #2 Messages + modern Jousts: 1152 distinct candidate profiles and 18/18 representative complete seeded matches/exact replay. Actual final prize scores city, resolves marker/message and finalizes once. Full matrix configured; no production or training.
+
+- Mini #2 Messages + modern Siege: 1728 distinct candidate profiles, 18/18 representative complete sessions and exact replay, 6235 decisions, 800 defender choices, 255 attack victims. Targeted attack awards survive victim interruption. Defence-post figures remain distinct from land knights, provisional. Full matrix configured, no production or training.

@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 // Abstract board-game mechanics for official 2025 #7. The physical fortress
 // graph, land manifest, and turn integration are deliberately separate.
 import {followersAt,identityFields,matchesFollowerReference,removeFollower,returnFollowerToSupply} from './pieces.js';
@@ -46,7 +47,7 @@ export function investDefender(s,id,placed,choice,context={}){
 }
 function scorePost(next,post,{deferReturn=false}={}){
  const p=valid(next,post);
- for(const id of [...p.row,...p.farmers]){player(next,id).score+=3;next.lastEvents.push({type:'siege_defender_scored',playerId:id,post,points:3});}
+ for(const id of [...p.row,...p.farmers]){player(next,id).score+=3;recordMessageAward(next,id,3);next.lastEvents.push({type:'siege_defender_scored',playerId:id,post,points:3});}
  if(!deferReturn)clearPost(next,post);
 }
 function clearPost(next,post){const p=valid(next,post);for(const id of [...p.row,...p.farmers])player(next,id).meeplesLeft++;p.row=[];p.farmers=[];p.catapult=false;}
