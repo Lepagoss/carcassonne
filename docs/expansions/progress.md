@@ -221,3 +221,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + modern Jousts: 1152 distinct candidate profiles and 18/18 representative complete seeded matches/exact replay. Actual final prize scores city, resolves marker/message and finalizes once. Full matrix configured; no production or training.
 
 - Mini #2 Messages + modern Siege: 1728 distinct candidate profiles, 18/18 representative complete sessions and exact replay, 6235 decisions, 800 defender choices, 255 attack victims. Targeted attack awards survive victim interruption. Defence-post figures remain distinct from land knights, provisional. Full matrix configured, no production or training.
+
+- Mini #2 Messages + modern Buildings: 1,152 distinct early-module candidates, 14/14 representative full sessions and exact replay, 4059 decisions, 24 castles, 4 barns, 25 maiden actions. Targeted maiden/barn score ledger and exact minority return. Full matrix configured, no production or training.

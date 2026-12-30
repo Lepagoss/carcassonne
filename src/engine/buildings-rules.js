@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 // Abstract rule primitives for both official #8 editions. Engine integration
 // (dynamic variants, special scoring phases, persisted decisions) is separate.
 import {coordKey,getNeighbor,getRotatedEdges,oppositeDir,rotateDir,rotatePort} from './geometry.js';
@@ -67,7 +68,7 @@ export function redeemMaiden(s,id,castleId,{placedFollower=false,recalledAbbot=f
  const mark=s.buildings?.castles.find(c=>c.id===castleId);
  if(classic(s)||placedFollower||recalledAbbot||id!==actor(s)||mark?.figure?.playerId!==id||mark.createdTurn===s.turnNumber)fail();
  const next=structuredClone(s),knights=Object.values(next.board).flatMap(followersAt).filter(m=>m.type==='city'&&(normal(m)||m.piece==='big')).length,maidens=next.buildings.castles.filter(c=>c.figure).length;
- const points=knights+maidens;player(next,id).score+=points;player(next,id).meeplesLeft++;next.buildings.castles.find(c=>c.id===castleId).figure=null;next.lastEvents.push({type:'maiden_scored',playerId:id,castleId,points});return next;
+ const points=knights+maidens;player(next,id).score+=points;recordMessageAward(next,id,points);player(next,id).meeplesLeft++;next.buildings.castles.find(c=>c.id===castleId).figure=null;next.lastEvents.push({type:'maiden_scored',playerId:id,castleId,points});return next;
 }
 export function castleNeighborhood(castle){
  const [a,b]=castle.cells;if(!adjacent(a,b))fail();const horizontal=a.y===b.y;
@@ -81,7 +82,7 @@ export function scoreClassicCastles(s,completedInOrder,allowedIds=null){
   if(!Number.isFinite(feature.points)||!Array.isArray(feature.cells))fail();
   const queue=[feature.cells];
   while(queue.length){const cells=queue.shift();for(const c of next.buildings.castles)if(c.figure&&c.createdTurn!==next.turnNumber&&(!allowedIds||allowedIds.includes(c.id))&&touches(c,cells)){
-   const m=c.figure,p=player(next,m.playerId),fairy=next.fantasy?.fairy?.castleId===c.id;const points=(m.piece==='mayor'?0:feature.points)+(fairy?3:0);p.score+=points;if(fairy)next.fantasy.fairy=null;if(m.piece==="wagon"&&next.civic)next.civic.transfers.push({piece:{...m},origin:c.cells[0],segments:c.cells,castleFief:castleNeighborhood(c)});else returnFollowerToSupply(p,m.piece);c.figure=null;queue.push(c.cells);next.lastEvents.push({type:'classic_castle_scored',playerId:p.id,castleId:c.id,points});
+   const m=c.figure,p=player(next,m.playerId),fairy=next.fantasy?.fairy?.castleId===c.id;const points=(m.piece==='mayor'?0:feature.points)+(fairy?3:0);p.score+=points;recordMessageAward(next,m.playerId,points);if(fairy)next.fantasy.fairy=null;if(m.piece==="wagon"&&next.civic)next.civic.transfers.push({piece:{...m},origin:c.cells[0],segments:c.cells,castleFief:castleNeighborhood(c)});else returnFollowerToSupply(p,m.piece);c.figure=null;queue.push(c.cells);next.lastEvents.push({type:'classic_castle_scored',playerId:p.id,castleId:c.id,points});
   }}
  }
  return next;
@@ -113,7 +114,7 @@ export function buildModernBarn(s,placed,vertex,target,defs=tileDefinitions(s)){
 }
 export function scoreModernBarn(s,id){
  const barn=s.buildings?.barns.find(b=>b.id===id);if(!barn||barn.scored||barn.createdTurn!==s.turnNumber||classic(s))fail();
- const next=structuredClone(s),points=Object.values(next.board).flatMap(followersAt).filter(farmer).length;player(next,barn.playerId).score+=points;next.buildings.barns.find(b=>b.id===id).scored=true;next.lastEvents.push({type:'modern_barn_scored',playerId:barn.playerId,barnId:id,points});return next;
+ const next=structuredClone(s),points=Object.values(next.board).flatMap(followersAt).filter(farmer).length;player(next,barn.playerId).score+=points;recordMessageAward(next,barn.playerId,points);next.buildings.barns.find(b=>b.id===id).scored=true;next.lastEvents.push({type:'modern_barn_scored',playerId:barn.playerId,barnId:id,points});return next;
 }
 
 // Additional one point over each completed city underlying a classic castle;
