@@ -39,7 +39,7 @@ export function bridgePlacementOptions(s,placement,defs,tileId=s.currentTileId){
    if(!classic(s)&&(!continued||bridgeTouch))continue;
    const affected=[board[coordKey(placement.x,placement.y)],cell];
    for(const c of affected){const dfn=c.x===cell.x&&c.y===cell.y?overlay:defs.get(c.tileId),edges=getRotatedEdges(dfn,c.rotation);
-    for(const dir of dirs){const n=getNeighbor(c.x,c.y,dir),nb=board[coordKey(n.x,n.y)];if(!nb)continue;const d2=nb.x===cell.x&&nb.y===cell.y?overlay:defs.get(nb.tileId),e2=getRotatedEdges(d2,nb.rotation);if(edges[dir]!==e2[oppositeDir(dir)])valid=false;}
+    for(const dir of dirs){const n=getNeighbor(c.x,c.y,dir),nb=board[coordKey(n.x,n.y)];if(!nb)continue;const d2=nb.x===cell.x&&nb.y===cell.y?overlay:defs.get(nb.tileId),e2=getRotatedEdges(d2,nb.rotation);if(edges[dir]!==e2[oppositeDir(dir)]&&edges[dir]!=='*'&&e2[oppositeDir(dir)]!=='*')valid=false;}
    }
    if(valid)result.push({x:cell.x,y:cell.y,axis,variantId:overlay.id});
   }
@@ -54,7 +54,7 @@ export function bridgeRoadPoints(feature,board,defs,complete,modern,inn=false){
 
 // Bridge-only sandbox or bounded full #8 offline experiment: River, Abbot,
 // Inns and Traders only. No live profile or training admission.
-export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&['standard','river-i'].includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars','princess-dragon','dragon-fairy','tower','towers-thieves','abbey-mayor','messengers-mayors'].includes(x));
+export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&(classic(s)?['standard','river-i','river-ii','river-i-ii','count-city']:['standard','river-i']).includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars','princess-dragon','dragon-fairy','tower','towers-thieves','abbey-mayor','messengers-mayors','count-king-robber'].includes(x));
 // Only the hoard half of the double lake has two opposite field edges
 // (local E/W). It is part of the one atomic physical card, not an already
 // present neighboring tile. The temporary staged alias cannot be redirected.

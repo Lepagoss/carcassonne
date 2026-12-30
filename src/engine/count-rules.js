@@ -25,11 +25,15 @@ export function initCountState(s,{cityEnabled=false}={}){
 // Record requires completion, irrespective of claim/majority or point bonuses.
 // Compare feature identities before/after, not just segments of the placed tile:
 // closure via an Abbey has no new city or road segment itself.
-export function updateKingRobber(before,after,actorId,defs=tileDefinitions(after)){
- const next=structuredClone(after);if(!player(next,actorId))fail("COUNT_INVALID_ACTOR");
+const castleCity=(s,f)=>f.type==="city"&&s.buildings?.castles.some(c=>key({segments:c.cells})===key(f));
+export function kingRobberCandidates(before,after,defs=tileDefinitions(after)){
  const old=new Set(completed(before,defs).map(key));
- for(const f of completed(next,defs).filter(f=>!old.has(key(f)))){
-  if(specialCity(next,f,defs))continue;
+ return completed(after,defs).filter(f=>!old.has(key(f))&&!specialCity(after,f,defs)).map(f=>({type:f.type,segments:structuredClone(f.segments)}));
+}
+export function applyKingRobberCandidates(after,actorId,candidates){
+ const next=structuredClone(after);if(!player(next,actorId))fail("COUNT_INVALID_ACTOR");
+ for(const f of candidates){
+  if(castleCity(next,f))continue;
   const marker=f.type==="city"?"king":"robber",size=footprint(f),previous=next.count[marker];
   if(!previous||size>previous.size){
    next.count[marker]={playerId:actorId,size,anchor:{...f.segments[0]}};
@@ -38,8 +42,9 @@ export function updateKingRobber(before,after,actorId,defs=tileDefinitions(after
  }
  return next;
 }
+export function updateKingRobber(before,after,actorId,defs=tileDefinitions(after)){return applyKingRobberCandidates(after,actorId,kingRobberCandidates(before,after,defs));}
 export function kingRobberBonus(s,id,defs=tileDefinitions(s)){
- const done=completed(s,defs);
+ const done=completed(s,defs).filter(f=>!castleCity(s,f));
  return {king:s.count.king?.playerId===id?done.filter(f=>f.type==="city").length:0,robber:s.count.robber?.playerId===id?done.filter(f=>f.type==="road").length:0};
 }
 // District admission is conditional on actual completed-feature scoring, not

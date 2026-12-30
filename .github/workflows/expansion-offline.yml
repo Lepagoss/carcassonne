@@ -90,6 +90,8 @@ jobs:
       - run: node tests/buildings-civic-profile.test.mjs
       - run: node tests/buildings-bazaar-draft.test.mjs
       - run: node tests/buildings-draft-profile.test.mjs
+      - run: node tests/buildings-count-interactions.test.mjs
+      - run: node tests/buildings-count-profile.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BT_EDITION=classic-2.1 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
@@ -378,3 +380,22 @@ jobs:
             tower) BT_DRAFT=1 BT_START=${{ matrix.start }} BT_LIMIT=24 node tests/buildings-tower-game.test.mjs ;;
             civic) BC_DRAFT=1 BC_START=${{ matrix.start }} BC_LIMIT=24 node tests/buildings-civic-game.test.mjs ;;
           esac
+
+  buildings-count-matrix:
+    if: github.ref_name == 'expansions/buildings-count-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        mode: [auction, draft]
+        start: [0, 96, 192, 288, 384, 480, 576, 672, 768, 864, 960, 1056, 1152, 1248, 1344, 1440, 1536, 1632, 1728, 1824, 1920, 2016, 2112, 2208, 2304, 2400, 2496, 2592, 2688, 2784, 2880, 2976, 3072, 3168, 3264, 3360, 3456, 3552, 3648, 3744, 3840, 3936, 4032, 4128, 4224, 4320, 4416, 4512, 4608, 4704, 4800, 4896, 4992, 5088, 5184, 5280, 5376, 5472, 5568, 5664, 5760, 5856, 5952, 6048, 6144, 6240]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          if [ "${{ matrix.mode }}" = draft ]; then export BCOUNT_DRAFT=1; fi
+          BCOUNT_START=${{ matrix.start }} BCOUNT_LIMIT=96 node tests/buildings-count-game.test.mjs
