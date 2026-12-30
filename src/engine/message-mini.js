@@ -52,7 +52,13 @@ export function messageActionOptions(s,id,cardId){
    if(classic(s)||f.playerIds.includes(id))options.push({kind:"score-return",target:ref(m),feature:featureId(f),points:f.points});
    if(classic(s)||nonMajority)options.push({kind:"return-only",target:ref(m),feature:featureId(f),points:0});
   }
-  if(!classic(s)&&nonMajority)for(const f of mine.filter(f=>!allowed.includes(f)))for(const m of own(f,id))options.push({kind:"return-only",target:ref(m),feature:featureId(f),points:0});
+  if(!classic(s)&&nonMajority){
+   for(const f of mine.filter(f=>!allowed.includes(f)))for(const m of own(f,id))options.push({kind:"return-only",target:ref(m),feature:featureId(f),points:0});
+   // The printed modern alternative says ANY one meeple in the play area.
+   // Watchmen are not represented in inspectFeatures, but are ordinary meeples.
+   if(s.tower)for(const c of Object.values(s.board))for(const m of followersAt(c).filter(q=>q.playerId===id&&q.type==="tower"))
+    options.push({kind:"return-only",target:ref({...m,x:c.x,y:c.y}),feature:`tower:${c.x},${c.y}`,points:0});
+  }
  }
  return options;
 }

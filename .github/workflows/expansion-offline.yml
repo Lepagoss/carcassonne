@@ -136,6 +136,7 @@ jobs:
       - run: if test -f tests/messages-flying-interactions.test.mjs; then node tests/messages-flying-interactions.test.mjs; fi
       - run: if test -f tests/messages-traders-interactions.test.mjs; then node tests/messages-traders-interactions.test.mjs; fi
       - run: if test -f tests/messages-dragon-interactions.test.mjs; then node tests/messages-dragon-interactions.test.mjs; fi
+      - run: if test -f tests/messages-modern-tower-interactions.test.mjs; then node tests/messages-modern-tower-interactions.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1236,3 +1237,19 @@ jobs:
         with:
           node-version: '24'
       - run: MSG_DRAGON=1 MSG_START=${{ matrix.start }} MSG_LIMIT=24 node tests/messages-mini-game.test.mjs
+
+  messages-modern-tower-matrix:
+    if: github.ref_name == 'expansions/messages-mini-modern-tower-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        start: [0, 24, 48, 72, 96, 120, 144, 168, 192, 216, 240, 264]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: MSG_TOWER=1 MSG_START=${{ matrix.start }} MSG_LIMIT=24 node tests/messages-mini-game.test.mjs

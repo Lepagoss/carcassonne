@@ -209,3 +209,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + Traders/Builders: 144/144 seeded complete games and exact replay, with or without Flying. 19,168 decisions, 366 messages, 229 pig decisions, 205 builder-turn observations. Actual three consecutive turns and persistent multi-owner score ledger verified. No production or training; Dragon/Fairy next.
 
 - Mini #2 Messages + Dragon/Fairy: 288/288 seeded complete games and exact replay through earlier modules, with or without Flying/Traders and modern double River. 61,462 decisions, 1583 messages, 11,644 dragon decisions, 1810 fairy choices. The classical fairy award ledger and modern resumption after marker decisions tested; combined timing and card-8 fairy interpretation remain provisional. No production or training.
+
+- Mini #2 Messages + modern Towers & Thieves: final corrected matrix 288/288 seeded complete games/exact session replay, 49,144 decisions, 937 messages, 1,665 watchman placements, 113 growth choices. Separate classic Tower gate: two-marker ransom payment allocation unspecified in official sources. No production or training.

@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 import {removeAcrobat} from "./circus-rules.js";
 // Expansion #4 mechanics primitives. Integration, physical manifests, actor
 // routing and public observation are not enabled until independently verified.
@@ -150,7 +151,7 @@ export function placeTowerWatch(s,placed,where){
  const next=structuredClone(s),c=at(next,where),id=actor(next),occupant=watch(c);
  if(occupant){
   removeBoardFollower(next,c,occupant,{returnToSupply:true});
-  if(occupant.playerId!==id)player(next,occupant.playerId).score+=2;
+  if(occupant.playerId!==id){player(next,occupant.playerId).score+=2;recordMessageAward(next,occupant.playerId,2);}
  }
  takeFromSupply(next,id,where.piece);addFollower(c,{playerId:id,type:"tower",segmentId:"tower",...(where.piece?{piece:where.piece}:{})});
  next.lastEvents.push({type:"tower_watchman",playerId:id,...pos(c),replaced:occupant?.playerId??null});return next;
@@ -171,7 +172,7 @@ function resolveThief(s,tileId,value){
  }else{
   const bonus=s.tower.stolen?.value??0;
   for(const c of guards){
-   const m=watch(c);player(s,m.playerId).score+=value+bonus;
+   const m=watch(c);player(s,m.playerId).score+=value+bonus;recordMessageAward(s,m.playerId,value+bonus);
    if(s.fantasy)fairyScoreBonus(s,c,m);
    removeBoardFollower(s,c,m,{returnToSupply:true});
    s.lastEvents.push({type:"tower_watch_scored",playerId:m.playerId,...pos(c),points:value+bonus});
