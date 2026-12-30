@@ -45,6 +45,8 @@
 - #6 modern Jousts: both large-board graphs defined, plain tournament board integrated with hidden nominations/reveal, prize stack/winners/redraw, statues, final prize turns, viewer redaction and session replay. Base, Abbot, Inns and Traders subsets (36 additional candidate identities) completed 36 games/replays, 462 nominations and 213 prize placements. Pig and bonus-turn interaction tests pass; no River/Dragon/Tower/Civic admission yet.
 - [Expansion-conditioned bot curriculum](../expansion-bot-generalization.md) and tested covering-array planner: 12, 22, 42 abstract ten-toggle selections cover all 2-, 3-, 4-way tuples. Training gate stays fail-closed; all legal verified profiles require separate performance evaluation.
 
+- Modern Jousts first-bend River insertion geometry tested for both tournament orientations/four directions, with exterior matching and outward continuation. Helper is isolated; next connect the authoritative River draw, choice/replay/nomination pipeline, then Dragon/Tower/Civic.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.

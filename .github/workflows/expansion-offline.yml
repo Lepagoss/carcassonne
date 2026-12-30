@@ -58,6 +58,7 @@ jobs:
       - run: node tests/classic-count-civic-phase.test.mjs
       - run: CCIV_LIMIT=4 node tests/classic-count-civic-game.test.mjs
       - run: node tests/joust-setup-graph.test.mjs
+      - run: node tests/joust-river-placement.test.mjs
       - run: node tests/joust-protocol.test.mjs
       - run: node tests/modern-joust-game.test.mjs
       - run: node tests/modern-joust-trader-phase.test.mjs
