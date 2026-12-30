@@ -1,5 +1,6 @@
 // @ts-check
 
+import { normalizeFerryPair } from "./ferry-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import {
   coordKey, getNeighbor, rotateDir, rotatePort, oppositeDir, oppositePort,
@@ -104,6 +105,13 @@ export function buildFeatures(board, definitions = tileDefinitions()) {
     for (const part of tile.cities) add("city", part);
     for (const part of tile.roads) add("road", part);
     for (const part of tile.fields) add("field", part);
+  }
+
+  // Ferries join road stubs without changing persistent segment IDs.
+  // Rebuild on every graph query, so repositioning can also split roads.
+  for(const cell of Object.values(board))if(cell.ferryPair!==undefined){
+    const pair=normalizeFerryPair(definitions.get(cell.tileId),cell.ferryPair);
+    union(segmentKey(cell.x,cell.y,pair[0]),segmentKey(cell.x,cell.y,pair[1]));
   }
 
   // Large physical setup pieces can cross an internal seam in more than one

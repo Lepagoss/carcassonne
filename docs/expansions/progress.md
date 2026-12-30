@@ -229,3 +229,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + Sheep: 1728 distinct early-module candidates, 18/18 representative games/exact session replay. Shared herd awards and exact minority shepherd return conserve all physical flock tokens and hide future draw order; no production or training.
 
 - Mini #2 Messages + Circus: 1728 distinct early-module candidates, 18/18 representative complete games/replays, 5383 decisions, 900 allocations, 136 messages. Targeted performance/return/extra draw accounting. Full matrix configured; no production or training.
+
+- Mini #3 Ferries foundation: both Big Box catalogues checked, 16 abstract faces, 216 rotated pair and graph split tests; first eligible ferry path search. No live game/training admission. Original standalone official rule resolves mandatory placement even without follower; combined timing pending tests.
