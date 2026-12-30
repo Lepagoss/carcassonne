@@ -318,3 +318,17 @@ export function enumerateMessageBuildingComplexProfiles(group){
 export function enumerateMessageSheepProfiles(){return [...enumerateSheepProfiles(),...enumerateSheepRiverInnsProfiles(),...enumerateSheepTraderProfiles(),...enumerateSheepDragonProfiles(),...enumerateSheepTowerProfiles(),...enumerateSheepCivicProfiles()].filter(p=>!p.expansions.includes("tower")).flatMap(p=>[{...p,expansions:[...p.expansions,"messages-mini"],experimentalMessages:true},{...p,expansions:[...p.expansions,"messages-mini","flying-machines"],experimentalMessages:true,experimentalFlying:true}]);}
 
 export function enumerateMessageCircusProfiles(){return [...enumerateCircusProfiles(),...enumerateCircusTraderProfiles(),...enumerateCircusDragonProfiles(),...enumerateCircusTowerProfiles(),...enumerateCircusCivicProfiles()].filter(p=>!p.expansions.includes("tower")).flatMap(p=>[{...p,expansions:[...p.expansions,"messages-mini"],experimentalMessages:true},{...p,expansions:[...p.expansions,"messages-mini","flying-machines"],experimentalMessages:true,experimentalFlying:true}]);}
+
+// No classic Tower or paid Bazaar until two-marker payment is resolved.
+export function enumerateMessageComplexProfiles(group){
+ const unique=new Map();
+ for(const p of enumerateFlyingComplexProfiles(group)){
+  if(p.expansions.includes("tower")||(p.expansions.includes("bridges-castles-bazaars")&&p.classicBazaarMode!=="draft"))continue;
+  for(const flying of [false,true]){
+   const candidate={...p,expansions:[...p.expansions.filter(x=>flying||x!=="flying-machines"),"messages-mini"],experimentalMessages:true,experimentalFlying:flying};
+   const key=JSON.stringify(canonical(normalizeRuleset(candidate)));
+   unique.set(key,candidate);
+  }
+ }
+ return [...unique.values()];
+}

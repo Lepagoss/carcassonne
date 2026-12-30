@@ -145,6 +145,7 @@ jobs:
       - run: if test -f tests/messages-classic-draft-interactions.test.mjs; then node tests/messages-classic-draft-interactions.test.mjs; fi
       - run: if test -f tests/messages-sheep-interactions.test.mjs; then node tests/messages-sheep-interactions.test.mjs; fi
       - run: if test -f tests/messages-circus-interactions.test.mjs; then node tests/messages-circus-interactions.test.mjs; fi
+      - run: if test -f tests/messages-complex-identities.test.mjs; then node tests/messages-complex-identities.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
