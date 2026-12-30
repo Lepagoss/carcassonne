@@ -1,3 +1,4 @@
+import {publicJoustObservation} from "./joust-protocol.js";
 import {getOfficialCountOptions} from "./game.js";
 import {currentShrineChallenges} from "./count-rules.js";
 // Public observation is deliberately separate from authoritative session/replay.
@@ -9,18 +10,21 @@ const select=(source,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(sour
 const publicKeys=["version","ruleset","phase","turnNumber","players","currentPlayerIndex","board","currentTileId","finalBreakdown","winnerIds","lastMove","lastEvents","bonusTurn","pendingBonus","pendingBuilder","pendingPigChoices","pendingFairy","pendingRansom","discardedTiles","deferredDragonTiles"];
 const towerKeys=["unusedFloors","prisoners","nextPrisonerId","pending","lastRansomTurn","resume","floorsLeft","stolen","replacement","experimentalSupply","emptyFoundationFallbacks"];
 const fantasyKeys=["dragon","fairy","heldBy","hoards","pending","lastFairyStartTurn","fairyStartPaid","resume","fairyEligible"];
-export function publicObservation(state){
- const remaining=getRemainingTiles(state);
+export function publicObservation(state,viewerId=null){
+ const remaining=getRemainingTiles(state),active=state.joust?.prizeActive,held=state.joust?.heldLand,heldOwner=state.players[state.currentPlayerIndex].id;
+ if(active&&viewerId!==active.playerId&&state.currentTileId)remaining[state.currentTileId]++;
+ if(held&&viewerId===heldOwner)remaining[held]--;
  // Include face-down removed cards in the unseen multiset; their identities
  // are unavailable. Exclude publicly revealed deferred cards from sampling.
  const deferred=state.deferredDragonTiles??[];
  const publicUnseenLand=Object.fromEntries([...tileDefinitions(state).values()]
-   .filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&!t.personal).map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
+   .filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"&&!t.personal).map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
  const hiddenRemovalCount=state.hiddenRemoved?.length??0;
- const knownLandDeckLength=state.deck.length;
+ const knownLandDeckLength=state.deck.length+(held&&viewerId!==heldOwner?1:0);
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
    river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,remaining:state.river.deck.length,...(state.river.classicII?{classicII:true,tips:state.river.tips,forkPlaced:state.river.forkPlaced,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{}),...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
-   decisionActorId:getOfficialCountOptions(state)?.actorId??state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
+   decisionActorId:(state.joust?.pending?.order?.[state.joust.pending.cursor])??getOfficialCountOptions(state)?.actorId??state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
+ if(state.joust){view.joust=publicJoustObservation(state,viewerId);if(active&&viewerId!==active.playerId)view.currentTileId=null;if(held&&viewerId===heldOwner)view.joust.heldLand=held;if(active)view.joust.prizeActive={playerId:active.playerId,final:active.final,...(viewerId===active.playerId?{tileId:state.currentTileId,heldLand:state.joust.heldLand}:{})};}
  if(state.civic)view.civic=structuredClone(state.civic);
  if(state.count){view.count=structuredClone(state.count);view.countDecision=getOfficialCountOptions(state);}
  if(["cultists","king-robber-cultists"].includes(state.ruleset?.classicSixMode))view.shrineChallenges=currentShrineChallenges(state);

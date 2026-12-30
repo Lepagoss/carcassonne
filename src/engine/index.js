@@ -14,3 +14,5 @@ export { applyOfficialDragonDecision,getClassicFantasyOptions,getOfficialTowerOp
 export { dragonDecision } from "./dragon-rules.js";
 
 export {getOfficialCountOptions,applyOfficialCountDecision} from "./game.js";
+
+export {getOfficialJoustNominationOptions,applyOfficialJoustReveal} from "./game.js";

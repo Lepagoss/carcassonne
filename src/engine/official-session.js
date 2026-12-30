@@ -1,15 +1,18 @@
 // Experimental ruleset session; no server wiring and no change to legacy v1 saves.
-import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision } from "./game.js";
+import { createOfficialBaseGame, applyMove, applyPigChoice, applyOfficialDragonDecision,applyModernFairyChoice,applyOfficialTowerExchange,applyOfficialTowerGrowth,applyOfficialRansom,applyOfficialPersonalChoice,applyOfficialCivicTransfer,applyOfficialCivicFollower,applyOfficialCivicEnclosure,getOfficialCountOptions,applyOfficialCountDecision,applyOfficialJoustReveal } from "./game.js";
 import { publicObservation } from "./official-observation.js";
 import { dragonDecision } from "./dragon-rules.js";
 import { tileDefinitions } from "./tile-registry.js";
 import { OFFLINE_ENGINE_VERSION } from "./official-profile.js";
-export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true}){
+export function createOfficialSession({edition,expansions=[],players,seed=Math.random().toString(36),experimentalDoubleRiver=false,experimentalTowerSupply=false,experimentalClassicAbbeyEnd=false,experimentalModernCivic=false,classicSixMode=null,classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false}){
  if(typeof seed!=="string"&&typeof seed!=="number")throw new RangeError("Invalid seed");
- const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII,experimentalClassicCountCity,classicCountFlags});
- return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalClassicCountCity?{experimentalClassicCountCity:true,classicCountFlags}:{}),...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
+ const state=createOfficialBaseGame({edition,expansions,players,seed,experimentalDoubleRiver,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,classicSixMode,classicStart,experimentalClassicRiverII,experimentalClassicCountCity,classicCountFlags,experimentalJousts});
+ return {initial:{edition,expansions:[...expansions],players:state.players.map(({name,id,color})=>({name,id,color})),seed,...(experimentalJousts?{experimentalJousts:true}:{}),...(experimentalClassicCountCity?{experimentalClassicCountCity:true,classicCountFlags}:{}),...(classicStart!=="standard"?{classicStart}:{}),...(experimentalClassicRiverII?{experimentalClassicRiverII:true}:{}),...(classicSixMode?{classicSixMode}:{}),...(experimentalDoubleRiver?{experimentalDoubleRiver:true}:{}),...(experimentalTowerSupply?{experimentalTowerSupply:true}:{}),...(experimentalClassicAbbeyEnd?{experimentalClassicAbbeyEnd:true}:{}),...(experimentalModernCivic?{experimentalModernCivic:true}:{})},state,history:[]};
 }
 export function submitOfficialMove(session,actor,move){
+ const jout=session.state.joust?.pending;
+ if(jout){if(jout.kind!=="reveal"||jout.order[jout.cursor]!==actor||!move||Object.keys(move).length!==1||!Object.hasOwn(move,"joustReveal"))throw new RangeError("Tournament reveal required");const state=applyOfficialJoustReveal(session.state,actor,move.joustReveal);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
+ if(Object.hasOwn(move,"joustReveal"))throw new RangeError("No tournament reveal pending");
  const count=getOfficialCountOptions(session.state);
  if(count){if(count.actorId!==actor||!move||Object.keys(move).length!==1||!Object.hasOwn(move,"countAction"))throw new RangeError("Count decision required");const state=applyOfficialCountDecision(session.state,actor,move.countAction);return {...session,state,history:[...session.history,{actor,move:structuredClone(move)}]};}
  if(Object.hasOwn(move,"countAction"))throw new RangeError("No Count decision pending");
@@ -48,6 +51,6 @@ export function replayOfficialSession(json,through){
  for(const {actor,move} of saved.history.slice(0,n))result=submitOfficialMove(result,actor,move);
  return result;
 }
-export function publicOfficialState(session){
- return {...publicObservation(session.state),revision:session.history.length};
+export function publicOfficialState(session,viewerId=null){
+ return {...publicObservation(session.state,viewerId),revision:session.history.length};
 }

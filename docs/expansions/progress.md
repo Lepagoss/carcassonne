@@ -41,6 +41,10 @@
 
 - #6 Count + Abbey & Mayor: market releases on barn-triggered fields, Count entry after barn scoring, Mayor/Wagon transfer, final market into barn (one-point farmer return) and setup corner restriction. 24 complete games/replays and targeted phases passed, 1,152 additional candidate identities, full sharded matrix configured. Classic #6 submodules and legal start types now have experimental engine paths; independent geometry/rule sign-off and full CI remain pending.
 
+- Classic #6 full profile-specific CI: 6,336 games and replays across King/Robber, Cultists, River II, Count and Count+Civic matrices; all profile shards green. Independent rule/geometry review and preceding regression verify jobs separate.
+- #6 modern Jousts: both large-board graphs defined, plain tournament board integrated with hidden nominations/reveal, prize stack/winners/redraw, statues, final prize turns, viewer redaction and session replay. Base, Abbot, Inns and Traders subsets (36 additional candidate identities) completed 36 games/replays, 462 nominations and 213 prize placements. Pig and bonus-turn interaction tests pass; no River/Dragon/Tower/Civic admission yet.
+- [Expansion-conditioned bot curriculum](../expansion-bot-generalization.md) and tested covering-array planner: 12, 22, 42 abstract ten-toggle selections cover all 2-, 3-, 4-way tuples. Training gate stays fail-closed; all legal verified profiles require separate performance evaluation.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.

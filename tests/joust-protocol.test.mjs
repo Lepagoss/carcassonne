@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame} from '../src/engine/index.js';
+import {tileDefinitions} from '../src/engine/tile-registry.js';
+import {MODERN_JOUSTS_PRIZES} from '../data/tiles-jousts.js';
+import {initJoustProtocol,nextJoustLand,reconcileJoustNominations,joustNominationOptions,nominateJoust,beginJoustTournament,joustRevealOptions,revealJoustEmblem,prepareJoustPrize,recordJoustPrize,finishJoustNominations,publicJoustObservation} from '../src/engine/joust-protocol.js';
+import {statueBonus} from '../src/engine/joust-rules.js';
+const land=Array(60).fill('D'),prizes=MODERN_JOUSTS_PRIZES.flatMap(p=>Array(p.count).fill(p.id));
+const base=()=>initJoustProtocol(createOfficialBaseGame({edition:'modern-2025',seed:1}),{land,prizes});
+const cell=(x,y,tileId='D',meeple=null)=>({x,y,tileId,rotation:0,meeple});
+const road=(id,uid)=>({playerId:id,uid,type:'road',segmentId:'r1'});
+let s=base();s.board={'0,0':cell(0,0,'D',road('p1','a')),'5,0':cell(5,0,'D',road('p2','b'))};
+let a=structuredClone(s);a.board['1,0']=cell(1,0);let choice=joustNominationOptions(s,a,{x:1,y:0},'p1')[0];assert.deepEqual(choice.emblems,[0,1,2,3,5]);a=nominateJoust(s,a,{x:1,y:0},'p1',{...choice,emblem:5});assert.equal(a.joust.emblemsByPlayer.p1.length,4);assert.equal(joustNominationOptions(s,a,{x:1,y:0},'p1').length,0);assert.ok(!a.lastEvents.at(-1).emblem);
+let b=structuredClone(a);b.turnNumber++;b.board['6,0']=cell(6,0);choice=joustNominationOptions(a,b,{x:6,y:0},'p2')[0];b=nominateJoust(a,b,{x:6,y:0},'p2',{...choice,emblem:3});
+const publicView=publicJoustObservation(b);assert.ok(publicView.nominations.every(n=>n.emblem===undefined));assert.deepEqual(publicView.emblemsByPlayer,{p1:{count:4},p2:{count:4}});assert.ok(publicView.stacks.every(s=>!s.land&&!s.prizes));assert.equal(publicJoustObservation(b,'p1').nominations[0].emblem,5);assert.equal(publicJoustObservation(b,'p1').nominations[1].emblem,undefined);
+let swapped=structuredClone(b);swapped.joust.nominations[1].emblem=2;swapped.joust.emblemsByPlayer.p2=swapped.joust.emblemsByPlayer.p2.map(v=>v===2?3:v);assert.deepEqual(publicJoustObservation(swapped,'p1'),publicJoustObservation(b,'p1'));
+let removed=structuredClone(b);removed.board['0,0'].meeple=null;removed=reconcileJoustNominations(removed);assert.equal(removed.joust.nominations.length,1);assert.deepEqual(removed.joust.emblemsByPlayer.p1,[0,1,2,3,5]);
+while(b.joust.stacks[0].landRemaining){const d=nextJoustLand(b);assert.equal(d.tileId,'D');b=d.state;}assert.throws(()=>nextJoustLand(b),RangeError);
+let t=beginJoustTournament(b,'p1'),o=joustRevealOptions(t,'p1');assert.equal(o.actorId,'p1');assert.equal(o.options[0].value,7);assert.throws(()=>revealJoustEmblem(t,'p2',o.options[0]),RangeError);
+t=revealJoustEmblem(t,'p1',o.options[0]);o=joustRevealOptions(t,'p1');assert.equal(o.actorId,'p2');assert.equal(o.options[0].emblem,undefined);assert.equal(o.revealed[0].emblem,5);t=revealJoustEmblem(t,'p2',o.options[0]);assert.equal(t.joust.pending,null);assert.equal(t.joust.stackIndex,1);assert.equal(t.joust.crownRole,'city');assert.deepEqual(t.joust.awarded.map(a=>[a.playerId,a.emblem]),[['p1',5],['p2',undefined]]);assert.ok(publicJoustObservation(t).awarded.every(a=>a.tileId===undefined));
+const totalPrizes=j=>j.stacks.flatMap(s=>s.prizes).length+j.finalPrizes.length+j.awarded.length+j.placedPrizes.length;
+assert.equal(totalPrizes(t.joust),12);const first=t.joust.awarded[0].tileId;let prepared=prepareJoustPrize(t,'p1',id=>id!==first);assert.ok(prepared.prize);assert.notEqual(prepared.prize.tileId,first);assert.equal(prepared.prize.emblem,5);assert.equal(prepared.state.joust.finalPrizes.at(-1),first);assert.equal(totalPrizes(prepared.state.joust),12);
+let lost=prepareJoustPrize(t,'p1',()=>false);assert.equal(lost.prize,null);assert.equal(lost.state.joust.awarded.length,1);assert.equal(totalPrizes(lost.state.joust),12);assert.ok(lost.state.joust.discardedEmblems.some(e=>e.playerId==='p1'&&e.emblem===5));
+let placed=prepared.state;const defs=new Map([...tileDefinitions(placed),...MODERN_JOUSTS_PRIZES.map(p=>[p.id,p])]);placed.board['9,0']=cell(9,0,prepared.prize.tileId);placed=recordJoustPrize(placed,'p1',{x:9,y:0},defs);assert.equal(placed.joust.statues.length,1);assert.equal(statueBonus(placed,'p1',defs),3);assert.equal(totalPrizes(placed.joust),12);assert.throws(()=>recordJoustPrize(placed,'p1',{x:9,y:0},defs),RangeError);
+// Emblem conservation across available, nominated, revealed, awarded, statues and discarded.
+for(const id of ['p1','p2'])assert.deepEqual([...placed.joust.emblemsByPlayer[id],...placed.joust.nominations.filter(n=>n.playerId===id).map(n=>n.emblem),...placed.joust.awarded.filter(n=>n.playerId===id&&n.emblem!==undefined).map(n=>n.emblem),...placed.joust.statues.filter(n=>n.playerId===id).map(n=>n.emblem),...placed.joust.discardedEmblems.filter(n=>n.playerId===id).map(n=>n.emblem)].sort((a,b)=>a-b),[0,1,2,3,5]);
+let noEntrants=base();while(noEntrants.deck.length){while(noEntrants.joust.stacks[noEntrants.joust.stackIndex].landRemaining)noEntrants=nextJoustLand(noEntrants).state;noEntrants=beginJoustTournament(noEntrants,'p1');}assert.equal(noEntrants.joust.finalResolved,true);assert.equal(noEntrants.joust.finishedTournaments,6);assert.equal(totalPrizes(noEntrants.joust),12);
+assert.equal(finishJoustNominations(b).joust.nominations.length,0);
+console.log('Joust lifecycle: nomination privacy/return, mandatory reveal, six stack boundaries, prize allocation/redraw, statue and exact emblem/prize conservation.');

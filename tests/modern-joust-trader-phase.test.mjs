@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame,applyMove,applyPigChoice} from '../src/engine/index.js';
+import {publicObservation} from '../src/engine/official-observation.js';
+import {addSpecial} from '../src/engine/pieces.js';
+let s=createOfficialBaseGame({edition:'modern-2025',expansions:['jousts-crests','traders-builders'],experimentalJousts:true,seed:1});
+const cell=(x,y,tileId,rotation=0,meeple=null)=>({x,y,tileId,rotation,meeple});
+s.board['10,9']=cell(10,9,'E',2,{playerId:'p1',type:'city',segmentId:'c1',uid:'p1-knight'});s.players[0].meeplesLeft--;s.players[0].builderLeft=0;addSpecial(s.board['10,9'],{playerId:'p1',type:'builder',segmentId:'c1'});
+s.board['9,10']=cell(9,10,'E',1);s.board['9,9']=cell(9,9,'B',0,{playerId:'p2',type:'field',segmentId:'f1',uid:'farmer'});s.players[1].meeplesLeft--;s.players[1].pigLeft=0;addSpecial(s.board['9,9'],{playerId:'p2',type:'pig',segmentId:'f1'});
+s.joust.nominations=[{playerId:'p2',type:'field',x:9,y:9,segmentId:'f1',uid:'farmer',emblem:3}];s.joust.emblemsByPlayer.p2=s.joust.emblemsByPlayer.p2.filter(e=>e!==3);
+s.joust.awarded=[{playerId:'p1',tileId:'MJCI',emblem:5}];s.joust.heldLand='B';s.joust.prizeActive={playerId:'p1',final:false};s.currentTileId='MJCI';const turn=s.turnNumber;
+let next=applyMove(s,{x:10,y:10,rotation:0,meeple:null});assert.equal(next.pendingPigChoices[0].actorId,'p2');assert.equal(next.joust.prizeResume.final,false);assert.equal(next.currentTileId,null);assert.equal(next.players[0].builderLeft,1);assert.ok(!next.pendingBuilder);assert.ok(!next.pendingBonus);
+assert.equal(publicObservation(next).joust.heldLand,undefined);assert.equal(publicObservation(next,'p1').joust.heldLand,'B');assert.equal(publicObservation(next).knownLandDeckLength,next.deck.length+1);
+next=applyPigChoice(next,'p2',true);assert.equal(next.currentTileId,'B');assert.equal(next.turnNumber,turn);assert.equal(next.currentPlayerIndex,0);assert.equal(next.joust.nominations.length,0);assert.deepEqual(next.joust.emblemsByPlayer.p2,[0,1,2,3,5]);assert.equal(next.players[1].pigLeft,1);assert.equal(next.players[1].meeplesLeft,7);
+console.log('Prize city triggers pig scoring/return but not builder double-turn; held normal draw stays private until resume.');
