@@ -25,6 +25,10 @@
 
 - #5 modern Messengers & Mayors: authoritative staged land placement, enclosure choices before follower action, immediate newly deployed mayor/scarecrow activation, mandatory final Town Hall turns, Messenger road/city continuation and explicit endpoints on all earlier compatible road tiles, correct UID-linked attachments and Town Hall goods/monastery rules. 288 additional provisional candidate identities; 12 full smoke games and replays plus the all-modules six-player test and phase-specific fixtures passed. Full matrix running. **1,152 profiles including 756 provisional**; no training approval.
 
+
+- #5 2025 matrix exposed Messenger transfer onto a dragon hoard (exact profile 105, seed 13). Regression fixed and reproduced successfully; first 72 non-Dragon profiles unaffected, Dragon-containing profiles rerunning. The related classic Wagon dragon-tile filter also has a regression fixture.
+- #6 rule primitives started while #5 matrix runs: King/Robber records, Count district reservations/releases, shrine challenges, Jousts setup charts (all 50 rows), ranking/ties, nominations and statue bonus tested in isolation. No #6 registered tiles or playable profile yet; [rules and next steps](count-jousts.md).
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.
