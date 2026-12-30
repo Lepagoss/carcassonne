@@ -152,6 +152,7 @@ jobs:
       - run: if test -f tests/ferries-flying-interactions.test.mjs; then node tests/ferries-flying-interactions.test.mjs; fi
       - run: if test -f tests/ferries-messages-interactions.test.mjs; then node tests/ferries-messages-interactions.test.mjs; fi
       - run: if test -f tests/ferries-dragon-interactions.test.mjs; then node tests/ferries-dragon-interactions.test.mjs; fi
+      - run: if test -f tests/ferries-tower-interactions.test.mjs; then node tests/ferries-tower-interactions.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -1458,3 +1459,19 @@ jobs:
         with:
           node-version: '24'
       - run: FERRY_DRAGON=1 FERRY_START=${{ matrix.start }} FERRY_LIMIT=12 node tests/ferries-game.test.mjs
+
+  ferries-tower-matrix:
+    if: github.ref_name == 'expansions/ferries-mini-tower-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        start: [0,12,24,36,48,60,72,84,96,108,120,132,144,156,168,180,192,204,216,228,240,252,264,276,288,300,312,324,336,348,360,372,384,396,408,420,432,444,456,468,480,492,504,516,528,540,552,564,576,588,600,612,624,636,648,660,672,684,696,708,720,732,744,756,768,780,792,804,816,828,840,852]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FERRY_TOWER=1 FERRY_START=${{ matrix.start }} FERRY_LIMIT=12 node tests/ferries-game.test.mjs

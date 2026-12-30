@@ -241,3 +241,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #3 Ferries + Flying/Messages (each alone or combined): 432/432 full seeded games and exact replay, 57,986 decisions; targeted flight→ferry relocation and ferry→score→message ordering in both editions. Cumulative branch includes previously verified Messages complex candidate matrix. No production or model training.
 
 - Mini #3 Ferries + Dragon/Fairy: 576/576 complete seeded games/exact replays, 123,839 decisions; target verifies remote closure after ferry relocation, correct fairy assignment and no duplicate scoring. Both editions, modern double River, prior early minis. No production or training.
+
+- Mini #3 Ferries + Tower: 864/864 complete matches and exact replays, 156,206 decisions, actual capture and modern watchman message-ledger ordering. Classic Tower + Messages remains gated; no production or training. Distributed learning plan recorded in docs/expansions/distributed-training.md, not activated.
