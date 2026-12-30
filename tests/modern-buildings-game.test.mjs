@@ -35,8 +35,8 @@ assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['cas
 assert.throws(()=>offlineProfile({edition:'modern-2025',expansions:['castles-bridges'],playerCount:2}));
 assert.equal(offlineProfile({edition:'modern-2025',expansions:['castles-bridges'],playerCount:2,experimentalBuildings:true}).trainingEligible,false);
 let games=0,bridges=0,castles=0,barns=0,maidens=0,redeemed=0;
-for(const players of [2,3,4,5])for(const mask of [0,1,2,3]){
- const expansions=['castles-bridges',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i))],seed='MB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
+for(const players of (process.env.BUILDINGS_INNS?[2,3,4,5,6]:[2,3,4,5]))for(const mask of [0,1,2,3]){
+ const expansions=['castles-bridges',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i)),...(process.env.BUILDINGS_INNS?['inns-cathedrals']:[])],seed='MB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
  let session=createOfficialSession({edition:'modern-2025',experimentalBuildings:true,expansions,players:names,seed});
  for(let turn=0;session.state.phase==='playing'&&turn<180;turn++){
   const s=session.state,id=s.players[s.currentPlayerIndex].id,choices=getValidPlacements(s);assert.ok(choices.length);
@@ -59,7 +59,7 @@ for(const players of [2,3,4,5])for(const mask of [0,1,2,3]){
   const now=session.state;
   if(pick.bridge)bridges++;if(b?.kind==='castle')castles++;if(b?.kind==='barn')barns++;
   assert.equal(now.buildings.bridgesLeft+now.buildings.bridges.length,12);assert.equal(now.buildings.castlesLeft+now.buildings.castles.length,6);assert.equal(now.buildings.barnsLeft+now.buildings.barns.length,6);
-  for(const player of now.players){const pieces=Object.values(now.board).flatMap(followersAt).filter(p=>p.playerId===player.id&&!p.piece).length,castled=now.buildings.castles.filter(c=>c.figure?.playerId===player.id).length;assert.equal(player.meeplesLeft+pieces+castled,7);}
+  for(const player of now.players){const pieces=Object.values(now.board).flatMap(followersAt).filter(p=>p.playerId===player.id&&!p.piece).length,castled=now.buildings.castles.filter(c=>c.figure?.playerId===player.id).length;assert.equal(player.meeplesLeft+pieces+castled,7);if(expansions.includes("inns-cathedrals"))assert.equal(player.bigLeft+Object.values(now.board).flatMap(followersAt).filter(p=>p.playerId===player.id&&p.piece==="big").length,1);}
   assert.ok(Object.values(getRemainingTiles(now)).every(n=>Number.isSafeInteger(n)&&n>=0));const view=publicOfficialState(session,id);assert.ok(view.buildings);
   if(now.phase==='playing')assert.equal(sampleOfficialLand(view,turn).deck.length,now.deck.length);
  }

@@ -40,9 +40,9 @@ function* objects(board, { features }, tiles, abbot, classic) {
         }
         if(type==="road"){const road=tile?.roads.find(r=>r.id===segmentId);if(road?.inn)hasInn=true;if(road?.bridge)hasBridge=true;}
       }
-      points += (type==="road"&&!classic&&hasBridge?bridgeRoadPoints({segments},board,tiles,complete,true):cells.size) + shields;
+      points += (type==="road"&&!classic&&hasBridge?bridgeRoadPoints({segments},board,tiles,complete,true,hasInn):cells.size) + shields;
       if(complete && type==="city")points*=hasCathedral?3:2;
-      if(complete && type==="road" && hasInn)points*=2;
+      if(complete && type==="road" && hasInn && (classic||!hasBridge))points*=2;
       if(!complete && classic && (hasInn||hasCathedral))points=0;
     }
     yield { type, segments, complete, points, shields, openEdges, cities };

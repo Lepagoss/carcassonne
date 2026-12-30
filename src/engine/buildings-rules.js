@@ -26,7 +26,7 @@ export function bridgePlacementOptions(s,p,defs=tileDefinitions(s)){return bridg
 // uncertain non-base cap shapes remain conservatively excluded from this profile.
 const classicCap=(t,id)=>{
  const x=(t.aliasOf??t.id).replace(/\.g$/,""),p=t.cities.find(c=>c.id===id);
- return p?.edges.length===1&&!p.shield&&!p.cathedral&&( ["D","E","H","I","J","K","L"].includes(x)||["CTA","CTC"].includes(x)||["CTD","CTL"].includes(x)&&id==="c2");
+ return p?.edges.length===1&&!p.shield&&!p.cathedral&&( ["D","E","H","I","J","K","L"].includes(x)||["CTA","CTC","CIJ"].includes(x)||["CTD","CTL"].includes(x)&&id==="c2");
 };
 function cityCandidates(s,placed,defs=tileDefinitions(s)){
  if(classic(s)?!s.players.some(p=>canBuild(s,'castle',p.id)):!canBuild(s,'castle'))return [];

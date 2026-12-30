@@ -46,8 +46,8 @@ const n=s.turnNumber;let discard=applyMove(s,{discardBridgeOnly:true});assert.eq
 assert.throws(()=>applyMove(discard,{discardBridgeOnly:true}));
 assert.equal(offlineProfile({edition:'classic-2.1',expansions:['bridges-castles-bazaars'],playerCount:2,experimentalBuildings:true}).trainingEligible,false);
 let games=0,bridges=0,castles=0,auctions=0,bids=0,castlePays=0,bonusInAuction=0;
-for(const players of [2,3,4,5])for(const mask of [0,1,2,3]){
- const expansions=['bridges-castles-bazaars',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i))],seed='CB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
+for(const players of (process.env.BUILDINGS_INNS?[2,3,4,5,6]:[2,3,4,5]))for(const mask of [0,1,2,3]){
+ const expansions=['bridges-castles-bazaars',...['abbot','traders-builders'].filter((_,i)=>mask&(1<<i)),...(process.env.BUILDINGS_INNS?['inns-cathedrals']:[])],seed='CB'+players+mask,random=seededRandom(seed),names=Array.from({length:players},(_,i)=>({name:'P'+i}));
  let session=createOfficialSession({edition:'classic-2.1',experimentalBuildings:true,expansions,players:names,seed});
  for(let step=0;session.state.phase==='playing'&&step<1000;step++){
   const z=session.state;
@@ -72,7 +72,7 @@ for(const players of [2,3,4,5])for(const mask of [0,1,2,3]){
   }
   const now=session.state;
   if(now.lastEvents.some(e=>e.type==='classic_castle_scored'))castlePays++;
-  for(const player of now.players){const pieces=Object.values(now.board).flatMap(followersAt).filter(p=>p.playerId===player.id&&!p.piece).length,castled=now.buildings.castles.filter(c=>c.figure?.playerId===player.id).length;assert.equal(player.meeplesLeft+pieces+castled,7);}
+  for(const player of now.players){const pieces=Object.values(now.board).flatMap(followersAt).filter(p=>p.playerId===player.id&&!p.piece).length,castled=now.buildings.castles.filter(c=>c.figure?.playerId===player.id&&!c.figure.piece).length;assert.equal(player.meeplesLeft+pieces+castled,7);if(expansions.includes("inns-cathedrals"))assert.equal(player.bigLeft+Object.values(now.board).flatMap(followersAt).filter(p=>p.playerId===player.id&&p.piece==="big").length+now.buildings.castles.filter(c=>c.figure?.playerId===player.id&&c.figure.piece==="big").length,1);}
   const initialSupply=players<=4?3:2;
   for(const player of now.players){assert.equal(player.bridgesLeft+now.buildings.bridges.filter(b=>b.playerId===player.id).length,initialSupply);assert.equal(player.castlesLeft+now.buildings.castles.filter(c=>c.ownerId===player.id).length,initialSupply);}
   assert.ok(Object.values(getRemainingTiles(now)).every(n=>Number.isSafeInteger(n)&&n>=0),seed+' inventory step '+step);

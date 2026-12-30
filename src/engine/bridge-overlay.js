@@ -44,15 +44,15 @@ export function bridgePlacementOptions(s,placement,defs,tileId=s.currentTileId){
  }
  return result;
 }
-export function bridgeRoadPoints(feature,board,defs,complete,modern){
+export function bridgeRoadPoints(feature,board,defs,complete,modern,inn=false){
  const regular=new Set(),bridges=new Set();
  for(const p of feature.segments){const cell=board[coordKey(p.x,p.y)],t=defs.get(cell.tileId),part=t.roads.find(r=>r.id===p.segmentId),k=coordKey(p.x,p.y);if(part?.bridge)bridges.add(k);else regular.add(k);}
- return modern?regular.size+bridges.size*(complete?3:1):new Set([...regular,...bridges]).size;
+ return modern?regular.size*(complete&&inn?2:1)+bridges.size*(complete?3:1):new Set([...regular,...bridges]).size;
 }
 
 // This sandbox exercises bridge placement against the base game, Abbot and
 // Traders only. It never grants access to the full expansion profile.
-export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&s.ruleset.start==='standard'&&s.ruleset.expansions.every(x=>['abbot','traders-builders','castles-bridges','bridges-castles-bazaars'].includes(x));
+export const bridgeActionsEnabled=s=>s.version===2&&(s.buildings?.experimentalBridgeOnly===true||s.buildings?.experimentalBuildings===true)&&s.ruleset.start==='standard'&&s.ruleset.expansions.every(x=>['abbot','inns-cathedrals','traders-builders','castles-bridges','bridges-castles-bazaars'].includes(x));
 export function prepareBridgeMove(s,move,defs){
  if(!bridgeActionsEnabled(s)||!move||!Object.hasOwn(move,'bridge')||move.tileId!==undefined&&move.tileId!==s.currentTileId)fail();
  const b=move.bridge;if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).some(k=>!['x','y','axis'].includes(k)))fail();
