@@ -115,3 +115,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - #9 + single River/Inns and Abbot: 88/88 full games/replays on corrected final manifest (32 prior base, 56 new profiles, total 72 candidates through #1), 1,312 shepherd placements, 1,030 grow/607 herd, 355 wolves, 141 goose points, 326 covered hills, 4 naked last hills, 243 recalls. All river tips terminated. Explicit MSHR physical inventory and six-player big follower/hill tiebreak tested. Decorative highwaymen F are not gardens; C2 E sole garden, no modern #9 garden. Training remains gated. Next Traders/Builders.
 
 - #9 + Traders & Builders: 72/72 seeded games/replays, all 72 early-module combinations in both editions; staged trigger, bonus continuation, goods/pig scoring and pig/shepherd distinction. 144 total #9 candidate identities through #2; no training/production. Next #3.
+
+
+- #9 + #3 Dragon/Fairy: 144/144 full seeded matches and exact session replays across both editions, all earlier-module subsets and legal seats including modern double River; 51,064 decisions, 2,683 shepherds, 292 dragon-removed shepherds, 34 fairy repels, 53 portal shepherds. All 160 prior #9 regression games green after shared scoring refactor. Three provisional River discards, no unresolved tips; 288 candidate identities through #3, none training-eligible. Next #4 Towers.

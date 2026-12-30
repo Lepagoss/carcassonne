@@ -1,3 +1,4 @@
+import {removeShepherd,farmerAllowedByShepherd} from "./sheep-rules.js";
 // Expansion 3 mechanics only. This reducer deliberately is not wired into the
 // live or offline profile factory until the physical tile manifests are verified.
 import {barnsIn} from "./civic-rules.js";
@@ -39,15 +40,18 @@ function consume(next,pos){
  // In 2025 the fairy preserves exactly its linked follower and its linked
  // specials, and hands the dragon to this player until their next turn.
  const protectedPiece=!classic(next)&&followersAt(cell).find(m=>!m.barnId&&assignedFairy(next,cell,m));
+ const protectedShepherd=!classic(next)&&next.sheep?.shepherds.find(h=>same(h,pos)&&h.id===next.fantasy.fairy?.shepherdId&&h.playerId===next.fantasy.fairy?.playerId);
  for(const m of followersAt(cell))if(m!==protectedPiece&&!m.barnId)removeDragonFollower(next,cell,m);
  for(const special of specialsAt(cell))if(!protectedPiece||special.playerId!==protectedPiece.playerId||special.segmentId!==protectedPiece.segmentId||(special.followerUid&&special.followerUid!==protectedPiece.uid))
    removeSpecial(next,cell,special);
+ for(const h of next.sheep?.shepherds.filter(h=>same(h,pos))??[])if(h.id!==protectedShepherd?.id)Object.assign(next,removeShepherd(next,h.id));
  cleanupSpecials(next);
- if(protectedPiece){
-   next.fantasy.heldBy=protectedPiece.playerId;
+ const protectedOwner=protectedPiece?.playerId??protectedShepherd?.playerId;
+ if(protectedOwner){
+   next.fantasy.heldBy=protectedOwner;
    next.fantasy.heldOnTurn=next.turnNumber;
    next.fantasy.dragon=null;
-   next.lastEvents.push({type:"dragon_repelled",playerId:protectedPiece.playerId,x:cell.x,y:cell.y});
+   next.lastEvents.push({type:"dragon_repelled",playerId:protectedOwner,x:cell.x,y:cell.y,...(protectedShepherd?{shepherdId:protectedShepherd.id}:{})});
    return true;
  }
  return false;
@@ -61,7 +65,7 @@ export function orientationOptions(state,pos=state.fantasy.dragon){
  const visible=options.filter(dir=>{
    let next=getNeighbor(pos.x,pos.y,dir);
    while(at(state,next)){
-     if(followersAt(at(state,next)).length)return true;
+     if(followersAt(at(state,next)).length||state.sheep?.shepherds.some(h=>same(h,next)))return true;
      next=getNeighbor(next.x,next.y,dir);
    }
    return false;
@@ -155,6 +159,11 @@ export function assignFairy(state,actorId,pos,{eligible=false}={}){
   if(!classic(next)||!eligible||actorId!==next.players[next.currentPlayerIndex].id||next.fantasy.pending||castle?.figure?.playerId!==actorId||Object.keys(pos).length!==1)throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
   next.fantasy.fairy={castleId:castle.id,playerId:actorId};return next;
  }
+ if(pos?.shepherdId!==undefined){
+  const h=next.sheep?.shepherds.find(h=>h.id===pos.shepherdId&&h.playerId===actorId&&same(h,pos));
+  if(classic(next)||!h||!eligible||actorId!==next.players[next.currentPlayerIndex].id||next.fantasy.pending||Object.keys(pos).some(k=>!["x","y","shepherdId"].includes(k)))throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
+  next.fantasy.fairy={x:h.x,y:h.y,playerId:actorId,shepherdId:h.id};return next;
+ }
  const cell=at(next,pos);
  const options=followersAt(cell).filter(m=>!m.barnId&&m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId)&&(!pos.uid||m.uid===pos.uid));
  if(!eligible||actorId!==next.players[next.currentPlayerIndex].id||options.length!==1||next.fantasy.pending)
@@ -207,7 +216,7 @@ export function remotePortalOptions(state){
    for(const [role,parts] of [["road",tile.roads],["city",tile.cities],["field",tile.fields]]){
      for(const part of parts){
        const root=index.bySegment.get(segmentKey(cell.x,cell.y,part.id)),feature=index.features.get(root);
-       if(!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
+       if(!feature||part.placeable===false||(role!=="field"&&feature.openEdges===0)||(role==="field"&&!farmerAllowedByShepherd(state,{x:cell.x,y:cell.y,segmentId:part.id}))||(state.civic&&role==="field"&&barnsIn(state,index,root).length))continue;
        if(state.civic&&!classic(state)){
          if(role==="city"&&player.mayorLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"mayor"});
          if(role==="field"&&player.scarecrowLeft>0)options.push({x:cell.x,y:cell.y,type:role,segmentId:part.id,piece:"scarecrow"});
@@ -241,7 +250,7 @@ export function remotePortalOptions(state){
 export function fairyFinalBonus(state,playerId){
  const f=state.fantasy.fairy;
  // Classic towers themselves never score a feature. Modern watchmen do.
- return f?.playerId===playerId&&!(classic(state)&&f.segmentId==="tower")&&assignedFairy(state,at(state,f))?3:0;
+ return f?.playerId===playerId&&!(classic(state)&&f.segmentId==="tower")&&(assignedFairy(state,at(state,f))||!classic(state)&&state.sheep?.shepherds.some(h=>h.id===f.shepherdId&&h.playerId===playerId&&same(h,f)))?3:0;
 }
 
 

@@ -1,3 +1,4 @@
+import {MODERN_SHEEP} from "../../data/tiles-sheep.js";
 import {MODERN_BUILDINGS} from "../../data/tiles-buildings.js";
 import {bridgeActionsEnabled,doubleLakeBridgeFootprint} from "./bridge-overlay.js";
 import {MODERN_SIEGE_TILES} from "../../data/tiles-siege.js";
@@ -14,7 +15,7 @@ import {tileDefinition,tileDefinitions} from "./tile-registry.js";
 import {shuffle,seededRandom} from "./deck.js";
 import {canPlaceFootprint,footprintCells,putFootprint} from "./multi-tile-placement.js";
 const dirs=["N","E","S","W"];
-export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,siege,buildings}){
+export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,siege,buildings,sheep}){
  const random=seed===undefined?Math.random:seededRandom("double-river:"+seed);
  // The ordinary lake is shuffled into the other cards, not fixed at the end.
  const middle=MODERN_RIVER.slice(1).map(t=>t.id);
@@ -25,6 +26,7 @@ export function createDoubleRiver(state,{seed,inns,traders,tower,civic,jousts,si
  if(civic)middle.push(...MODERN_CIVIC.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(siege)middle.push(...MODERN_SIEGE_TILES.filter(t=>t.deckGroup==="river").map(t=>t.id));
  if(buildings)middle.push(...MODERN_BUILDINGS.filter(t=>t.deckGroup==="river").map(t=>t.id));
+ if(sheep)middle.push(...MODERN_SHEEP.filter(t=>t.deckGroup==="river").map(t=>t.id));
  // Replace the source attached to the north fortress port with the double
  // physical source. The other source exit is a separate outward river tip.
  const tips=siege?[{x:3,y:2,direction:"S",axis:"S",lastBend:null},{x:4,y:-1,direction:"N",axis:"N",lastBend:null}]:[{x:0,y:0,direction:"S",axis:"S",lastBend:null},{x:1,y:0,direction:"N",axis:"N",lastBend:null}];

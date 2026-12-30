@@ -19,6 +19,7 @@ function candidates(state, move) {
   const board = card===DOUBLE_LAKE_A?putDoubleLake(state,move):{ ...state.board, [coordKey(x, y)]: { x, y, rotation, tileId: tile.id } };
   const index=buildFeatures(board,tileDefinitions(state)),{bySegment}=index;
   const taken = new Set();
+  const shepherdRoots=new Set(state.ruleset?.edition==="modern-2025"?(state.sheep?.shepherds??[]).map(h=>bySegment.get(segmentKey(h.x,h.y,h.segmentId))):[]);
   for (const cell of Object.values(state.board)) {
     for(const m of followersAt(cell))taken.add(bySegment.get(segmentKey(cell.x,cell.y,m.segmentId)));
   }
@@ -38,7 +39,7 @@ function candidates(state, move) {
     if(tile.garden) spots.push({type:"garden",segmentId:"garden",piece:"abbot"});
   }
   const free = tile.noMeepleOnPlacement||["volcano","hoard"].includes(tile.symbol)?[]:spots.filter(s => s.type === "monastery" || s.type==="garden" ||
-    !taken.has(bySegment.get(segmentKey(x, y, s.segmentId)))&&!(state.civic&&s.type==="field"&&barnsIn(state,index,bySegment.get(segmentKey(x,y,s.segmentId))).length));
+    !taken.has(bySegment.get(segmentKey(x, y, s.segmentId)))&&!(s.type==="field"&&shepherdRoots.has(bySegment.get(segmentKey(x,y,s.segmentId))))&&!(state.civic&&s.type==="field"&&barnsIn(state,index,bySegment.get(segmentKey(x,y,s.segmentId))).length));
   if(state.civic&&!tile.noMeepleOnPlacement&&!["volcano","hoard"].includes(tile.symbol)){
     const special=civicPlacementOptions({...state,board},{x,y}).map(({x,y,...rest})=>rest);
     spots.push(...special);free.push(...special);

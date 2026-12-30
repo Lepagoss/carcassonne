@@ -37,7 +37,7 @@ function release(next,shepherd){
 export function shepherdOptions(s,placed,id,defs=tileDefinitions(s)){
  if(!s.sheep||!player(s,id)?.shepherdLeft||at(s,placed)?.setup)return [];
  const cell=at(s,placed),tile=defs.get(cell?.tileId);
- if(!tile||tile.personal||tile.noMeepleOnPlacement)return [];
+ if(!tile||tile.personal||tile.noMeepleOnPlacement||["volcano","hoard"].includes(tile.symbol))return [];
  const index=buildFeatures(s.board,defs),occupied=new Set(s.sheep.shepherds.map(h=>root(index,h)));
  return tile.fields.filter(f=>f.placeable!==false&&!occupied.has(root(index,{...placed,segmentId:f.id}))).map(f=>({x:placed.x,y:placed.y,segmentId:f.id}));
 }
