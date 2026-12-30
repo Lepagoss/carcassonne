@@ -198,7 +198,12 @@ export function messengerDestinations(s,completedRoadSegments,defs=tileDefinitio
   const c=at(s,seg),road=defs.get(c?.tileId)?.roads.find(r=>r.id===seg.segmentId);
   if(!road)fail("CIVIC_ENDPOINT_METADATA_REQUIRED");
   if(!Array.isArray(road.ends))fail("CIVIC_ENDPOINT_METADATA_REQUIRED");
-  for(const end of road.ends){
+  // Remaining lake stubs end at the same landscape feature. Paired
+  // stubs continue through the ferry, so are not junction endpoints.
+  const tile=defs.get(c.tileId);
+  const ends=tile.ferryLake&&c.ferryPair&&!c.ferryPair.includes(road.id)?
+    tile.roads.filter(r=>r.id!==road.id&&!c.ferryPair.includes(r.id)).map(r=>({type:"road",segmentId:r.id})):road.ends;
+  for(const end of ends){
    const root=component(i,c,end.segmentId),f=i.features.get(root);
    if(f&&f.type===end.type&&f.openEdges>0)roots.add(root);
   }

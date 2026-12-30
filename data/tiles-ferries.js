@@ -5,7 +5,7 @@ const face=(id,source)=>{
  const t=BASE_TILES.find(b=>b.id===source);
  return {id,count:1,expansion:"ferries",ferryLake:true,edges:{...t.edges},
  cities:t.cities.map(c=>({...c,edges:[...c.edges]})),
- roads:t.roads.map(r=>({...r,edges:[...r.edges]})),
+ roads:t.roads.map(r=>({...r,edges:[...r.edges],ends:[]})),
  fields:t.fields.map(f=>({...f,ports:[...f.ports],touchesCities:[...f.touchesCities]}))};
 };
 const manifest=prefix=>["L","L","L","W","W","W","W","X"].map((source,i)=>face(prefix+"ABCDEFGH"[i],source));
