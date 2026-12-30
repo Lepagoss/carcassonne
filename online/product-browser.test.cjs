@@ -4,6 +4,8 @@ const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
+const {createHash}=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
 const base='http://127.0.0.1:18082';
 (async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'carc-product-browser-'));
@@ -19,6 +21,11 @@ const base='http://127.0.0.1:18082';
     const page=async(opts={})=>{const p=await (await browser.newContext(opts)).newPage();p.on('pageerror',e=>errors.push(e.message));return p;};
     const guest=await page({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     await guest.goto(base+'/');
+    await guest.locator('#entryGuest').waitFor();
+    assert.equal(await guest.locator('#gameShell').isVisible(),false);
+    await guest.locator('#entryGuest').click();await guest.locator('#entryName').fill('Гостевой игрок');
+    await guest.locator('#entryNameForm button[type=submit]').click();await guest.locator('#goCreate').waitFor();
+    await guest.reload();await guest.locator('#goCreate').waitFor();assert.equal(await guest.locator('#entryScreen').isVisible(),false);
     await guest.locator('[data-tab="settings"]').click();
     await guest.locator('#settingName').fill('Гостевой игрок');
     await guest.locator('#settingTimer').selectOption('120');
@@ -39,7 +46,7 @@ const base='http://127.0.0.1:18082';
     const admin=await page({viewport:{width:1280,height:900}}),player=await page({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     async function signIn(p,email){
       await p.goto(base+'/');
-      await p.locator('[data-tab="profile"]').click();
+      await p.locator('#entryEmail').click();
       await p.locator('#email').waitFor({timeout:8000});
       await p.locator('#email').fill(email);
       await p.locator('#loginForm button').click();
@@ -48,11 +55,39 @@ const base='http://127.0.0.1:18082';
       await p.goto(mail.link);
       await p.locator('#verify').waitFor({timeout:8000});
       await p.locator('#verify').click();
+      await p.waitForFunction(()=>!document.querySelector('#entryNameForm').hidden||(!document.querySelector('#gameShell').hidden&&!document.querySelector('#view-play').hidden));
+      if(await p.locator('#entryNameForm').isVisible()){
+        await p.locator('#entryName').fill(email.startsWith('admin')?'Дима':'Паша');
+        await p.locator('#entryNameForm button[type=submit]').click();
+      }
+      await p.locator('#goCreate').waitFor({timeout:8000});
+      assert.equal(await p.locator('#entryScreen').isVisible(),false);
+      await p.locator('[data-tab="profile"]').click();
       await p.locator('#accountPanel').waitFor({timeout:8000});
       assert.match(await p.locator('#accountStats').innerText(),/1000/);
     }
     await signIn(admin,'admin@example.invalid');await signIn(player,'player@example.invalid');
     assert.equal(await player.locator('#adminNav').isVisible(),false);
+    const stored=await player.context().storageState();
+    const session=stored.cookies.find(c=>c.name==='carc_test_session');assert.ok(session?.httpOnly&&session.expires>Date.now()/1000+28*86400,'session survives browser restart');
+    // A real browser must receive and retain the renewed HttpOnly cookie.
+    const expiryDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+    const digest=createHash('sha256').update(session.value).digest('hex'),old=Date.now()-3*86400_000;
+    expiryDb.prepare('UPDATE sessions SET expires=? WHERE token_hash=?').run(old+30*86400_000,digest);
+    expiryDb.prepare('UPDATE session_issued SET authenticated_at=? WHERE token_hash=?').run(old,digest);
+    expiryDb.close();
+    session.expires=Math.floor((old+30*86400_000)/1000);
+    const restored=await page({viewport:{width:390,height:844},storageState:{cookies:stored.cookies,origins:[]}});
+    await restored.goto(base+'/');await restored.locator('#goCreate').waitFor();
+    const renewed=(await restored.context().cookies()).find(c=>c.name==='carc_test_session');
+    assert.equal(renewed.value,session.value);assert.equal(renewed.httpOnly,true);
+    assert.ok(renewed.expires>session.expires+2*86400,'browser cookie lifetime extended');
+    assert.equal(await restored.locator('#entryScreen').isVisible(),false);assert.equal(await restored.locator('#identity').innerText(),'Паша');
+    await restored.locator('[data-tab="profile"]').click();await restored.locator('#accountPanel').waitFor();
+    await restored.locator('#logout').click();await restored.locator('#entryChoices').waitFor();assert.equal(await restored.locator('#gameShell').isVisible(),false);
+    await restored.reload();await restored.locator('#entryChoices').waitFor();
+    // Logging out the cloned cookie also invalidates player’s session: sign in again.
+    await signIn(player,'player@example.invalid');
     await admin.locator('#adminNav').click();
     await admin.locator('#adminKey').fill(key);
     await admin.locator('#adminForm button').click();

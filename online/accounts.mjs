@@ -9,7 +9,7 @@ import {adjustedResults} from './gameplay.mjs';
 import {INITIAL_RATING,levelFromXp} from './rating.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const random=n=>randomBytes(n).toString('hex');
-const DAY=86400_000, SESSION_MS=30*DAY, FRESH_MS=15*60_000;
+const DAY=86400_000, SESSION_MS=30*DAY, SESSION_ABSOLUTE_MS=180*DAY, SESSION_REFRESH_MS=DAY, FRESH_MS=15*60_000;
 const fmtEmail=input=>{
   if(typeof input!=='string')fail(400,'INVALID_EMAIL');
   const email=input.trim().toLowerCase();
@@ -27,7 +27,7 @@ export function createAccounts(dir,env=process.env){
   const telegramEnabled=!!(['telegram','both'].includes(mode)&&/^\d+$/.test(env.AUTH_TELEGRAM_CLIENT_ID||'')&&env.AUTH_TELEGRAM_CLIENT_SECRET&&env.AUTH_PUBLIC_ORIGIN);
   if(!emailEnabled&&!telegramEnabled) {
     if(mode!=='disabled')console.warn('Account activation incomplete; authentication remains disabled');
-    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,recordFinished:()=>{},count:()=>0};
+    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,renew:()=>null,recordFinished:()=>{},count:()=>0};
   }
   let origin;
   try{const u=new URL(env.AUTH_PUBLIC_ORIGIN);if(u.origin!==env.AUTH_PUBLIC_ORIGIN||(!dev&&u.protocol!=='https:')||(dev&&u.hostname!=='127.0.0.1'))throw Error();origin=u.origin;}catch{throw Error('Invalid configured auth origin');}
@@ -40,18 +40,24 @@ export function createAccounts(dir,env=process.env){
   const db=new DatabaseSync(path.join(dir,'accounts.sqlite'));
   if(!dev)fs.chmodSync(path.join(dir,'accounts.sqlite'),0o600);
   db.exec(`PRAGMA foreign_keys=ON;
-    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL));
+    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,profile_configured INTEGER NOT NULL DEFAULT 0,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL));
     CREATE TABLE IF NOT EXISTS login_tokens(token_hash TEXT PRIMARY KEY,email TEXT NOT NULL,expires INTEGER NOT NULL,link_user_id TEXT REFERENCES users(id),link_session_hash TEXT);
     CREATE TABLE IF NOT EXISTS oidc_states(state_hash TEXT PRIMARY KEY,cookie_hash TEXT NOT NULL,verifier TEXT NOT NULL,expires INTEGER NOT NULL,link_user_id TEXT REFERENCES users(id),link_session_hash TEXT);
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS session_issued(token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,authenticated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS login_email ON login_tokens(email);
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
     CREATE TABLE IF NOT EXISTS afk_warnings(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(room,user_id));
     CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));`);
+  if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='profile_configured')){
+    db.exec("BEGIN IMMEDIATE; ALTER TABLE users ADD COLUMN profile_configured INTEGER NOT NULL DEFAULT 0; UPDATE users SET profile_configured=1 WHERE name <> 'Игрок ' || upper(substr(id,1,5)); COMMIT;");
+  }
   for(const name of ['login_tokens','oidc_states']){
     const columns=db.prepare('PRAGMA table_info('+name+')').all();
     if(!columns.some(c=>c.name==='link_session_hash'))db.exec('ALTER TABLE '+name+' ADD COLUMN link_session_hash TEXT');
   }
+  // Existing sessions were originally issued with a fixed 30-day expiry.
+  db.prepare('INSERT OR IGNORE INTO session_issued SELECT token_hash,expires-? FROM sessions').run(SESSION_MS);
   const exec=(sql,...args)=>db.prepare(sql).run(...args);
   const get=(sql,...args)=>db.prepare(sql).get(...args);
   const clean=now=>{exec('DELETE FROM login_tokens WHERE expires<=?',now);exec('DELETE FROM sessions WHERE expires<=?',now);exec('DELETE FROM oidc_states WHERE expires<=?',now);};
@@ -59,7 +65,7 @@ export function createAccounts(dir,env=process.env){
   const isAdmin=u=>!!u&&(adminEmails.has(u.email)||adminTelegram.has(u.telegram_sub))&&adminKey.length>=32;
   function profile(u){
     const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp FROM match_results WHERE user_id=?',u.id);
-    return {id:u.id,name:u.name,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
+    return {id:u.id,name:u.name,profileConfigured:u.profile_configured===1,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -67,13 +73,24 @@ export function createAccounts(dir,env=process.env){
   }
   function sessionDigest(req){const token=req&&tokenFromReq(req);return token?hash(token):null;}
   function recentSession(req,u){
-    const digest=sessionDigest(req);const row=digest&&get('SELECT * FROM sessions WHERE token_hash=? AND user_id=? AND expires>?',digest,u.id,Date.now());
-    if(!row||Date.now()-(row.expires-SESSION_MS)>FRESH_MS)fail(403,'REAUTH_REQUIRED');
+    const digest=sessionDigest(req);const row=digest&&get('SELECT s.*,i.authenticated_at FROM sessions s JOIN session_issued i USING(token_hash) WHERE s.token_hash=? AND s.user_id=? AND s.expires>?',digest,u.id,Date.now());
+    if(!row||Date.now()-row.authenticated_at>FRESH_MS)fail(403,'REAUTH_REQUIRED');
     return digest;
   }
   function user(req){
     const token=req&&tokenFromReq(req);if(!token)return null;
     return get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',hash(token),Date.now())||null;
+  }
+  // Extend the idle deadline at most daily; do not extend the original authentication time.
+  function renew(req){
+    const token=tokenFromReq(req);if(!token)return null;
+    const digest=hash(token),now=Date.now();
+    const row=get('SELECT s.expires,i.authenticated_at FROM sessions s JOIN session_issued i USING(token_hash) WHERE s.token_hash=? AND s.expires>?',digest,now);
+    if(!row)return null;
+    const expires=Math.min(now+SESSION_MS,row.authenticated_at+SESSION_ABSOLUTE_MS);
+    if(expires-row.expires<SESSION_REFRESH_MS)return null;
+    if(!exec('UPDATE sessions SET expires=? WHERE token_hash=? AND expires=? AND expires>?',expires,digest,row.expires,now).changes)return null;
+    return cookie(token,Math.floor((expires-now)/1000));
   }
   function cookie(token,maxAge){
     return keyName+'='+token+'; Path=/; HttpOnly; SameSite=Lax'+(dev?'':'; Secure')+'; Max-Age='+maxAge;
@@ -134,7 +151,8 @@ export function createAccounts(dir,env=process.env){
   function issueSession(u,now,rotate=null){
     if(rotate)exec('DELETE FROM sessions WHERE token_hash=?',rotate);
     exec('DELETE FROM sessions WHERE user_id=? AND token_hash NOT IN (SELECT token_hash FROM sessions WHERE user_id=? ORDER BY expires DESC,token_hash LIMIT 7)',u.id,u.id);
-    const raw=random(32);exec('INSERT INTO sessions VALUES(?,?,?)',hash(raw),u.id,now+SESSION_MS);
+    const raw=random(32),digest=hash(raw);exec('INSERT INTO sessions VALUES(?,?,?)',digest,u.id,now+SESSION_MS);
+    exec('INSERT INTO session_issued VALUES(?,?)',digest,now);
     return {account:profile(u),cookie:cookie(raw,30*86400)};
   }
   function telegramCookie(raw,maxAge){return oidcCookie+'='+raw+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+maxAge;}
@@ -186,7 +204,7 @@ export function createAccounts(dir,env=process.env){
     });
     return cookie('',0);
   }
-  function rename(u,name){exec('UPDATE users SET name=? WHERE id=?',safeName(name),u.id);return profile(get('SELECT * FROM users WHERE id=?',u.id));}
+  function rename(u,name){exec('UPDATE users SET name=?,profile_configured=1 WHERE id=?',safeName(name),u.id);return profile(get('SELECT * FROM users WHERE id=?',u.id));}
   function requireAdmin(u,raw){
     if(!isAdmin(u)||typeof raw!=='string'||raw.length>512||!timingSafeEqual(Buffer.from(hash(raw),'hex'),Buffer.from(hash(adminKey),'hex')))fail(403,'ADMIN_REQUIRED');
   }
@@ -207,5 +225,5 @@ export function createAccounts(dir,env=process.env){
       }
     });
   }
-  return {enabled:true,emailEnabled,telegramEnabled,origin,user,profile,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
+  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
 }

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {getValidPlacements} from '../src/engine/index.js';
+import {DatabaseSync} from 'node:sqlite';
+import {createAccounts} from './accounts.mjs';
 const dir=await fs.mkdtemp(path.join(os.tmpdir(),'carc-auth-test-'));
 const outbox=path.join(dir,'outbox.json'),base='http://127.0.0.1:18083',adminKey=randomBytes(32).toString('hex');
 let child;
@@ -24,21 +26,56 @@ async function signup(email){
   const out=JSON.parse(await fs.readFile(outbox,'utf8'));assert.equal(out.email,email);
   const token=new URL(out.link).hash.slice('#verify='.length);assert.match(token,/^[a-f0-9]{64}$/);
   const v=await req('/api/auth/verify','POST',{token});assert.equal(v.status,200);
-  assert.match(v.headers.get('set-cookie'),/HttpOnly/);
+  assert.match(v.headers.get('set-cookie'),/HttpOnly/);assert.match(v.headers.get('set-cookie'),/Max-Age=2592000/);
   const cookie=v.headers.get('set-cookie').split(';')[0];
   assert.equal((await req('/api/auth/verify','POST',{token})).status,400);
   return {cookie,user:v.value.account};
 }
 try{
+  // Migrate old accounts without losing custom names or incorrectly completing onboarding.
+  const legacy=await fs.mkdtemp(path.join(os.tmpdir(),'carc-profile-migration-'));
+  try{
+    const db=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
+    db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL)); INSERT INTO users VALUES('abcde000000000000000000000000000','old@example.invalid',NULL,'Игрок ABCDE',1,1000),('12345000000000000000000000000000',NULL,'123','Старый ник',1,1000);");db.close();
+    const oldDb=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
+    const legacyIssued=Date.now()-3*86400_000,legacyToken='a'.repeat(64),legacyDigest=createHash('sha256').update(legacyToken).digest('hex');
+    oldDb.exec('CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL)');
+    oldDb.prepare('INSERT INTO sessions VALUES(?,?,?)').run(legacyDigest,'12345000000000000000000000000000',legacyIssued+30*86400_000);oldDb.close();
+    const env={AUTH_MODE:'test',NODE_ENV:'test',HOST:'127.0.0.1',AUTH_TEST_OUTBOX:path.join(legacy,'outbox.json'),AUTH_PUBLIC_ORIGIN:base};
+    const migratedAccounts=createAccounts(legacy,env);createAccounts(legacy,env);
+    const legacyReq={headers:{cookie:'carc_test_session='+legacyToken}};
+    assert.equal(migratedAccounts.user(legacyReq).name,'Старый ник');
+    assert.match(migratedAccounts.renew(legacyReq),/Max-Age=2592000/);
+    const migrated=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
+    assert.deepEqual(migrated.prepare('SELECT name,profile_configured FROM users ORDER BY id').all().map(row=>[row.name,row.profile_configured]),[['Старый ник',1],['Игрок ABCDE',0]]);assert.equal(migrated.prepare('SELECT authenticated_at FROM session_issued WHERE token_hash=?').get(legacyDigest).authenticated_at,legacyIssued);migrated.close();
+  }finally{await fs.rm(legacy,{recursive:true,force:true});}
   await start('disabled');
   assert.deepEqual((await req('/api/auth/me')).value,{enabled:false,emailEnabled:false,telegramEnabled:false,account:null});
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'})).status,503);
   await stop();await start();
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'},{origin:'https://evil.invalid'})).status,403);
   const admin=await signup('admin@example.invalid'), player=await signup('player@example.invalid');
-  assert.ok(admin.user.isAdmin);assert.equal(player.user.isAdmin,false);
+  // Simulate an existing session last renewed two days ago, without waiting days.
+  const day=86400_000, now=Date.now(), digest=createHash('sha256').update(admin.cookie.split('=')[1]).digest('hex');
+  const db=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+  db.prepare('UPDATE sessions SET expires=? WHERE token_hash=?').run(now+28*day,digest);
+  db.prepare('UPDATE session_issued SET authenticated_at=? WHERE token_hash=?').run(now-2*day,digest);
+  const oldExpiry=db.prepare('SELECT expires FROM sessions WHERE token_hash=?').get(digest).expires;
+  const cross=await req('/api/auth/me','GET',undefined,{cookie:admin.cookie,headers:{'Sec-Fetch-Site':'cross-site'}});
+  assert.equal(cross.headers.get('set-cookie'),null);
+  assert.equal(db.prepare('SELECT expires FROM sessions WHERE token_hash=?').get(digest).expires,oldExpiry);
+  const renewed=await req('/api/auth/me','GET',undefined,{cookie:admin.cookie});
+  assert.equal(renewed.value.account.id,admin.user.id);
+  assert.ok(renewed.headers.get('set-cookie')?.startsWith(admin.cookie+';'));
+  assert.match(renewed.headers.get('set-cookie'),/Max-Age=2592000/);
+  const updatedExpiry=db.prepare('SELECT expires FROM sessions WHERE token_hash=?').get(digest).expires;
+  assert.ok(updatedExpiry>=now+30*day);
+  assert.equal(db.prepare('SELECT authenticated_at FROM session_issued WHERE token_hash=?').get(digest).authenticated_at,now-2*day);
+  assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).headers.get('set-cookie'),null);
+  db.close();
+  assert.ok(admin.user.isAdmin);assert.equal(player.user.isAdmin,false);assert.equal(admin.user.profileConfigured,false);
   assert.ok(!('email' in admin.user));
-  assert.equal((await req('/api/auth/profile','POST',{name:'Дима'},{cookie:admin.cookie})).value.account.name,'Дима');
+  const named=(await req('/api/auth/profile','POST',{name:'Дима'},{cookie:admin.cookie})).value.account;assert.equal(named.name,'Дима');assert.equal(named.profileConfigured,true);
   assert.equal((await req('/api/admin/metrics','POST',{}, {cookie:player.cookie,headers:{'X-Admin-Key':adminKey}})).status,403);
   assert.equal((await req('/api/admin/metrics','POST',{}, {cookie:admin.cookie,headers:{'X-Admin-Key':'wrong'}})).status,403);
   assert.equal((await req('/api/admin/metrics','POST',{}, {cookie:admin.cookie,headers:{'X-Admin-Key':adminKey}})).value.accounts,2);
@@ -75,7 +112,7 @@ try{
   assert.equal((await req(readyEndpoint+'/chat','POST',{text:'👋'},{token:readyJoined.value.token,cookie:player.cookie})).status,200);
   // The same verified account can recover its seat on a second device without rotating the original credential.
   const secondDevice=await signup('admin@example.invalid');
-  assert.equal(secondDevice.user.id,admin.user.id);
+  assert.equal(secondDevice.user.id,admin.user.id);assert.equal(secondDevice.user.profileConfigured,true);assert.equal(secondDevice.user.name,'Дима');
   const resumed=await req('/api/account/rejoin','POST',{room:readyRoom.room,mode:'account'},{cookie:secondDevice.cookie});
   assert.equal(resumed.value.accountSeat,true);assert.equal(resumed.value.actor,'p1');assert.ok(!resumed.value.token);
   const view1=await req(readyEndpoint,'GET',undefined,{cookie:admin.cookie});
@@ -123,5 +160,12 @@ try{
   assert.equal((await req('/api/auth/logout-all','POST',{}, {cookie:second.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account,null);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:second.cookie})).value.account,null);
+  const expiring=await signup('expired@example.invalid');
+  const expiredDigest=createHash('sha256').update(expiring.cookie.split('=')[1]).digest('hex');
+  const expiryDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+  expiryDb.prepare('UPDATE sessions SET expires=? WHERE token_hash=?').run(Date.now()-1,expiredDigest);
+  expiryDb.close();
+  const expired=await req('/api/auth/me','GET',undefined,{cookie:expiring.cookie});
+  assert.equal(expired.value.account,null);assert.equal(expired.headers.get('set-cookie'),null);
   console.log('Accounts OK: disabled-by-default, CSRF, one-time email link, separate identities, admin authorization, account-bound room, private XP once, recovery/token rotation and logout');
 }finally{await stop();await fs.rm(dir,{recursive:true,force:true})}

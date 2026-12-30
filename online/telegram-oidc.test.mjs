@@ -42,7 +42,10 @@ try{
   await assert.rejects(a.finishTelegram({headers:{cookie:f.cookie.split(';')[0]}},params,limiter,ip));assert.equal(exchanges,1);
   const req={headers:{cookie:result.cookie.split(';')[0]}},user=a.user(req);
   const actualNow=Date.now;
-  try{Date.now=()=>actualNow()+16*60_000;
+  try{Date.now=()=>actualNow()+2*86400_000;
+    assert.match(a.renew(req),/Max-Age=2592000/);
+    await assert.rejects(a.begin('recover@example.invalid',limiter,ip,req),/REAUTH_REQUIRED/);
+    Date.now=()=>actualNow()+16*60_000;
     await assert.rejects(a.begin('recover@example.invalid',limiter,ip,req),/REAUTH_REQUIRED/);
   }finally{Date.now=actualNow;}
   await a.begin('recover@example.invalid',limiter,ip,req);
@@ -61,9 +64,21 @@ try{
   const cb2={headers:{cookie:secondReq.headers.cookie+'; '+f2.cookie.split(';')[0]}};
   await assert.rejects(a.finishTelegram(cb2,new URLSearchParams({state:new URL(f2.authorizationUrl).searchParams.get('state'),code:'synthetic-code'}),limiter,ip));
   assert.equal(a.count(),2);
-  assert.match(result.cookie,/HttpOnly; SameSite=Lax; Secure/);
+  assert.match(result.cookie,/HttpOnly; SameSite=Lax; Secure/);assert.match(result.cookie,/Max-Age=2592000/);
   assert.match(f.cookie,/HttpOnly; Secure; SameSite=Lax/);
   assert.equal(a.user({headers:{cookie:other.cookie.split(';')[0]}}).id,recovery.account.id);
+  // 29-day periodic activity extends the session, but cannot exceed 180 days.
+  const secondSession={headers:{cookie:second.cookie.split(';')[0]}};
+  const issued=actualNow(),day=86400_000;
+  try{
+    for(const delta of [29,58,87,116,145,174]){
+      Date.now=()=>issued+delta*day;
+      assert.equal(a.user(secondSession).id,second.account.id);
+      assert.ok(a.renew(secondSession));
+    }
+    Date.now=()=>issued+181*day;
+    assert.equal(a.user(secondSession),null);assert.equal(a.renew(secondSession),null);
+  }finally{Date.now=actualNow;}
   a.logoutAll(a.user({headers:{cookie:recovery.cookie.split(';')[0]}}));
   assert.equal(a.user({headers:{cookie:other.cookie.split(';')[0]}}),null);
   assert.equal(a.user({headers:{cookie:recovery.cookie.split(';')[0]}}),null);
