@@ -253,3 +253,34 @@ export function enumerateFlyingBuildingDraftProfiles(){return enumerateFlyingBui
 export function enumerateFlyingSheepProfiles(){return [...enumerateSheepProfiles(),...enumerateSheepRiverInnsProfiles(),...enumerateSheepTraderProfiles(),...enumerateSheepDragonProfiles(),...enumerateSheepTowerProfiles(),...enumerateSheepCivicProfiles()].map(p=>({...p,expansions:[...p.expansions,"flying-machines"],experimentalFlying:true}));}
 
 export function enumerateFlyingCircusProfiles(){return [...enumerateCircusProfiles(),...enumerateCircusTraderProfiles(),...enumerateCircusDragonProfiles(),...enumerateCircusTowerProfiles(),...enumerateCircusCivicProfiles()].map(p=>({...p,expansions:[...p.expansions,"flying-machines"],experimentalFlying:true}));}
+
+// Full Flying combination index reuses already gated large-expansion selectors.
+// The four partitions are neither permutations nor a claim of completed tests.
+const withFlying=p=>({...p,expansions:[...p.expansions,"flying-machines"],experimentalFlying:true});
+const withDraft=rows=>rows.filter(p=>p.edition==="classic-2.1").map(p=>({...p,classicBazaarMode:"draft"}));
+export function enumerateFlyingComplexProfiles(group){
+ const mixed={
+  BC:()=>[...enumerateBuildingsCountProfiles(),...withDraft(enumerateBuildingsCountProfiles())],
+  BJ:enumerateBuildingsJoustProfiles,BS:enumerateBuildingsSiegeProfiles,
+  SC:enumerateSheepCountProfiles,SJ:enumerateSheepJoustProfiles,SS:enumerateSheepSiegeProfiles,
+  SB:()=>[...enumerateSheepBuildingProfiles(),...enumerateSheepBuildingDraftProfiles()],
+  SBC:()=>[...enumerateSheepBuildingCountProfiles(),...withDraft(enumerateSheepBuildingCountProfiles())],
+  SBJ:enumerateSheepBuildingJoustProfiles,SBS:enumerateSheepBuildingSiegeProfiles,
+  CC:enumerateCircusCountProfiles,CJ:enumerateCircusJoustProfiles,CS:enumerateCircusSiegeProfiles,
+  CB:()=>[...enumerateCircusBuildingProfiles(),...withDraft(enumerateCircusBuildingProfiles())],
+  CBC:()=>[...enumerateCircusBuildingCountProfiles(),...withDraft(enumerateCircusBuildingCountProfiles())],
+  CBJ:enumerateCircusBuildingJoustProfiles,CBS:enumerateCircusBuildingSiegeProfiles,
+  CSH:enumerateCircusSheepProfiles,
+  CSC:enumerateCircusSheepCountProfiles,CSJ:enumerateCircusSheepJoustProfiles,CSS:enumerateCircusSheepSiegeProfiles,
+  CSB:()=>[...enumerateCircusSheepBuildingProfiles(),...enumerateCircusSheepBuildingDraftProfiles()],
+  CSBC:()=>[...enumerateCircusSheepBuildingCountProfiles(),...withDraft(enumerateCircusSheepBuildingCountProfiles())],
+  CSBJ:enumerateCircusSheepBuildingJoustProfiles,CSBS:enumerateCircusSheepBuildingSiegeProfiles
+ };
+ if(!Object.hasOwn(mixed,group))throw new RangeError("Unknown Flying combination group");
+ return mixed[group]().map(withFlying);
+}
+export const FLYING_COMPLEX_GROUPS=Object.freeze({
+ BC:12672,BJ:576,BS:864,SC:6336,SJ:576,SS:864,SB:1728,SBC:12672,SBJ:576,SBS:864,
+ CC:6336,CJ:576,CS:864,CB:1728,CBC:12672,CBJ:576,CBS:864,CSH:1152,
+ CSC:6336,CSJ:576,CSS:864,CSB:1728,CSBC:12672,CSBJ:576,CSBS:864
+});

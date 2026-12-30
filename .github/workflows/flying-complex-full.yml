@@ -1,0 +1,46 @@
+name: Flying Machines complex full matrix
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Select one exclusive exhaustive profile group
+        type: choice
+        required: true
+        options: [BC, BJ, BS, SC, SJ, SS, SB, SBC, SBJ, SBS, CC, CJ, CS, CB, CBC, CBJ, CBS, CSH, CSC, CSJ, CSS, CSB, CSBC, CSBJ, CSBS]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: plan
+        env:
+          GROUP: ${{ inputs.group }}
+        run: |
+          node --input-type=module - <<'JS' >> "$GITHUB_OUTPUT"
+          import {FLYING_COMPLEX_GROUPS as groups} from "./src/engine/official-profile.js";
+          const group=process.env.GROUP,n=groups[group];if(!Number.isInteger(n))throw new Error("Unknown group");
+          const chunk=n>6336?96:48;
+          const include=Array.from({length:Math.ceil(n/chunk)},(_,i)=>({group,start:i*chunk,limit:Math.min(chunk,n-i*chunk)}));
+          console.log("matrix="+JSON.stringify({include}));
+          JS
+  verify:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: FLY_COMPLEX=${{ matrix.group }} FLY_START=${{ matrix.start }} FLY_LIMIT=${{ matrix.limit }} node tests/flying-game.test.mjs

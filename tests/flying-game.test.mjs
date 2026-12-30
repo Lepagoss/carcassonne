@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,enumerateFlyingTowerProfiles,enumerateFlyingCivicProfiles,enumerateFlyingCountProfiles,enumerateFlyingJoustProfiles,enumerateFlyingSiegeProfiles,enumerateFlyingBuildingProfiles,enumerateFlyingBuildingDraftProfiles,enumerateFlyingSheepProfiles,enumerateFlyingCircusProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {enumerateFlyingProfiles,enumerateFlyingTraderProfiles,enumerateFlyingDragonProfiles,enumerateFlyingTowerProfiles,enumerateFlyingCivicProfiles,enumerateFlyingCountProfiles,enumerateFlyingJoustProfiles,enumerateFlyingSiegeProfiles,enumerateFlyingBuildingProfiles,enumerateFlyingBuildingDraftProfiles,enumerateFlyingSheepProfiles,enumerateFlyingCircusProfiles,enumerateFlyingComplexProfiles,FLYING_COMPLEX_GROUPS,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
 import {createOfficialBaseGame,applyMove,getOfficialFlightOptions,previewOfficialPlacement,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getOfficialCountOptions,getOfficialJoustNominationOptions,getOfficialJoustRiverOptions,getOfficialSiegeDefenseOptions,getOfficialSheepOptions,getOfficialCircusOptions} from "../src/engine/game.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
 import {getValidPlacements} from "../src/engine/placements.js";
@@ -14,8 +14,8 @@ import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {flightLandingOptions,blockedFlightLandings} from "../src/engine/flying-rules.js";
 assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["flying-machines"]}));
 assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["flying-machines","circus-artists"],experimentalFlying:true}));
-const profiles=process.env.FLY_CIRCUS?enumerateFlyingCircusProfiles():process.env.FLY_SHEEP?enumerateFlyingSheepProfiles():process.env.FLY_DRAFT?enumerateFlyingBuildingDraftProfiles():process.env.FLY_BUILD?enumerateFlyingBuildingProfiles():process.env.FLY_SIEGE?enumerateFlyingSiegeProfiles():process.env.FLY_JOUST?enumerateFlyingJoustProfiles():process.env.FLY_COUNT?enumerateFlyingCountProfiles():process.env.FLY_CIVIC?enumerateFlyingCivicProfiles():process.env.FLY_TOWER?enumerateFlyingTowerProfiles():process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
-assert.equal(profiles.length,process.env.FLY_CIRCUS?1152:process.env.FLY_SHEEP?1152:process.env.FLY_DRAFT?576:process.env.FLY_BUILD?1152:process.env.FLY_SIEGE?864:process.env.FLY_JOUST?576:process.env.FLY_COUNT?6336:process.env.FLY_CIVIC?576:process.env.FLY_TOWER?288:process.env.FLY_DRAGON?144:72);
+const profiles=process.env.FLY_COMPLEX?enumerateFlyingComplexProfiles(process.env.FLY_COMPLEX):process.env.FLY_CIRCUS?enumerateFlyingCircusProfiles():process.env.FLY_SHEEP?enumerateFlyingSheepProfiles():process.env.FLY_DRAFT?enumerateFlyingBuildingDraftProfiles():process.env.FLY_BUILD?enumerateFlyingBuildingProfiles():process.env.FLY_SIEGE?enumerateFlyingSiegeProfiles():process.env.FLY_JOUST?enumerateFlyingJoustProfiles():process.env.FLY_COUNT?enumerateFlyingCountProfiles():process.env.FLY_CIVIC?enumerateFlyingCivicProfiles():process.env.FLY_TOWER?enumerateFlyingTowerProfiles():process.env.FLY_DRAGON?enumerateFlyingDragonProfiles():process.env.FLY_TRADER?enumerateFlyingTraderProfiles():enumerateFlyingProfiles();
+assert.equal(profiles.length,process.env.FLY_COMPLEX?FLYING_COMPLEX_GROUPS[process.env.FLY_COMPLEX]:process.env.FLY_CIRCUS?1152:process.env.FLY_SHEEP?1152:process.env.FLY_DRAFT?576:process.env.FLY_BUILD?1152:process.env.FLY_SIEGE?864:process.env.FLY_JOUST?576:process.env.FLY_COUNT?6336:process.env.FLY_CIVIC?576:process.env.FLY_TOWER?288:process.env.FLY_DRAGON?144:72);
 const selected=profiles.slice(Number(process.env.FLY_START??0),Number(process.env.FLY_START??0)+Number(process.env.FLY_LIMIT??profiles.length));
 const keys=new Set();
 for(const p of (process.env.FLY_PROFILE_ONLY?profiles:selected)){const key=await profileDigest(p);assert.ok(!keys.has(key));keys.add(key);}
@@ -48,7 +48,9 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
   assert.ok(!Object.hasOwn(obs.flying,"seed"));assert.ok(!Object.hasOwn(obs.flying,"nextUid"));
   const so=getOfficialSheepOptions(s);
   if(so?.kind==="follower"){
-   const f={};if(so.flying?.length){f.fly=choose(so.flying);if(f.fly==="ringmaster")ringFlights++;rolls++;if(f.fly==="big")big++;assert.deepEqual(getOfficialFlightOptions(s),so.flying);}
+   const f={};if(so.flying?.length){if(optionalBuilding(so.buildings,f,rand,choose)){if(f.building.kind==="castle")builtCastles++;else builtBarns++;}f.fly=choose(so.flying);if(f.fly==="ringmaster")ringFlights++;rolls++;if(f.fly==="big")big++;assert.deepEqual(getOfficialFlightOptions(s),so.flying);}
+   else if(optionalBuilding(so.buildings,f,rand,choose)){if(f.building.kind==="castle")builtCastles++;else builtBarns++;}
+   else if(so.buildings?.redeemMaidens?.length&&rand()<.3){f.maiden={redeemCastleId:choose(so.buildings.redeemMaidens)};maidens++;}
    else if(so.circus?.pyramids?.length&&rand()<.85){f.scorePyramid=choose(so.circus.pyramids);pyramids++;}
    else if(so.circus?.portalAcrobats?.length&&rand()<.6){f.portalAcrobat=choose(so.circus.portalAcrobats);acrobats++;}
    else if(so.circus?.acrobats?.length&&rand()<.6){f.acrobat=choose(so.circus.acrobats);acrobats++;}
@@ -164,7 +166,7 @@ for(const profile of profiles.slice(Number(process.env.FLY_START??0),Number(proc
    }
   }
   if(move.bridge)bridges++;
-  if(s.joust&&!s.flying.pending){const nom=getOfficialJoustNominationOptions(s,{x:move.x,y:move.y,rotation:move.rotation,...(move.flip!==undefined?{flip:move.flip}:{})},actor);if(nom.length&&rand()<.8){const q=choose(nom);move={...move,joustNomination:{...q,emblem:choose(q.emblems)}};nominations++;}}
+  if(s.joust&&!s.flying.pending){const nom=getOfficialJoustNominationOptions(s,{x:move.x,y:move.y,rotation:move.rotation,...(move.flip!==undefined?{flip:move.flip}:{}),...(move.bridge?{bridge:move.bridge}:{})},actor);if(nom.length&&rand()<.8){const q=choose(nom);move={...move,joustNomination:{...q,emblem:choose(q.emblems)}};nominations++;}}
   if(s.siege&&!s.flying.pending){const def=getOfficialSiegeDefenseOptions(s,move);if(move.fly)assert.deepEqual(def,[]);if(def.length&&rand()<.8){move.siegeDefense=choose(def);siegeInvestments++;}}
   const next=submitOfficialMove(session,actor,move);
   if(move.fly&&!next.state.flying.pending)misses++;
