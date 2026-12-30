@@ -4,6 +4,8 @@ const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const {spawn}=require('node:child_process');
+const {createHash}=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
 const base='http://127.0.0.1:18082';
 (async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'carc-product-browser-'));
@@ -68,8 +70,18 @@ const base='http://127.0.0.1:18082';
     assert.equal(await player.locator('#adminNav').isVisible(),false);
     const stored=await player.context().storageState();
     const session=stored.cookies.find(c=>c.name==='carc_test_session');assert.ok(session?.httpOnly&&session.expires>Date.now()/1000+28*86400,'session survives browser restart');
+    // A real browser must receive and retain the renewed HttpOnly cookie.
+    const expiryDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+    const digest=createHash('sha256').update(session.value).digest('hex'),old=Date.now()-3*86400_000;
+    expiryDb.prepare('UPDATE sessions SET expires=? WHERE token_hash=?').run(old+30*86400_000,digest);
+    expiryDb.prepare('UPDATE session_issued SET authenticated_at=? WHERE token_hash=?').run(old,digest);
+    expiryDb.close();
+    session.expires=Math.floor((old+30*86400_000)/1000);
     const restored=await page({viewport:{width:390,height:844},storageState:{cookies:stored.cookies,origins:[]}});
     await restored.goto(base+'/');await restored.locator('#goCreate').waitFor();
+    const renewed=(await restored.context().cookies()).find(c=>c.name==='carc_test_session');
+    assert.equal(renewed.value,session.value);assert.equal(renewed.httpOnly,true);
+    assert.ok(renewed.expires>session.expires+2*86400,'browser cookie lifetime extended');
     assert.equal(await restored.locator('#entryScreen').isVisible(),false);assert.equal(await restored.locator('#identity').innerText(),'Паша');
     await restored.locator('[data-tab="profile"]').click();await restored.locator('#accountPanel').waitFor();
     await restored.locator('#logout').click();await restored.locator('#entryChoices').waitFor();assert.equal(await restored.locator('#gameShell').isVisible(),false);

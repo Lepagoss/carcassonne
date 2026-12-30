@@ -268,6 +268,14 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         if(origin.host!==req.headers.host || !['https:','http:'].includes(origin.protocol) || (trustedProxy&&origin.protocol!=='https:'))fail(403,'ORIGIN_DENIED');
       }
       if(req.method!=='GET'&&req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED');
+      // A routine same-origin visit or game request keeps the account alive. Never
+      // refresh from a third-party navigation or a logout / login response.
+      if(accounts.enabled&&(!p.startsWith('/api/auth/')||p==='/api/auth/me'||p==='/api/auth/profile')){
+        const site=req.headers['sec-fetch-site'];
+        if((!site||site==='same-origin')&&(req.headers.origin===accounts.origin||site==='same-origin')){
+          const refreshed=accounts.renew(req);if(refreshed)res.setHeader('Set-Cookie',refreshed);
+        }
+      }
     }
     if(p==='/api/auth/me'&&req.method==='GET'){
       const u=accounts.user(req);
