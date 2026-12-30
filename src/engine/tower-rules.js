@@ -1,3 +1,4 @@
+import {removeAcrobat} from "./circus-rules.js";
 // Expansion #4 mechanics primitives. Integration, physical manifests, actor
 // routing and public observation are not enabled until independently verified.
 import {coordKey} from "./geometry.js";
@@ -70,9 +71,9 @@ export function classicCaptureOptions(s,where,{newFloor=true}={}){
  const t=at(s,where);
  if(!classic(s)||!t?.towerFoundation||watch(t))return [];
  const height=t.towerHeight+(newFloor?1:0);
- return Object.values(s.board).filter(c=>withinTowerRange(t,c,height)).flatMap(c=>followersAt(c)
+ return [...Object.values(s.board).filter(c=>withinTowerRange(t,c,height)).flatMap(c=>followersAt(c)
  .filter(m=>["city","road","field","monastery","garden","tower"].includes(m.type))
- .map(m=>({...pos(c),playerId:m.playerId,type:m.type,segmentId:m.segmentId,...(m.piece?{piece:m.piece}:{}),...identityFields(m)})));
+ .map(m=>({...pos(c),playerId:m.playerId,type:m.type,segmentId:m.segmentId,...(m.piece?{piece:m.piece}:{}),...identityFields(m)}))),...(s.circus?.acrobats??[]).filter(a=>withinTowerRange(t,a,height)).map(a=>({...pos(a),playerId:a.playerId,type:"acrobat",segmentId:"acrobat",uid:a.uid}))];
 }
 const exact=(a,b)=>same(a,b)&&matchesFollowerReference(a,b)&&a.type===b.type&&a.piece===b.piece;
 function releasePrisoner(s,id){
@@ -103,10 +104,10 @@ export function applyClassicTowerFloor(s,where,capture=null){
  player(next,id).towerFloorsLeft--;t.towerHeight++;
  next.lastEvents.push({type:"tower_floor",...pos(t),height:t.towerHeight,playerId:id});
  if(capture){
-  const c=at(next,capture),m=followersAt(c).find(m=>matchesFollowerReference(m,capture)&&m.type===capture.type&&m.piece===capture.piece);
-  const own=m.playerId===id;removeBoardFollower(next,c,m,{returnToSupply:own});
+  const c=at(next,capture),m=capture.type==="acrobat"?next.circus?.acrobats.find(a=>a.uid===capture.uid&&same(a,capture)&&a.playerId===capture.playerId):followersAt(c).find(m=>matchesFollowerReference(m,capture)&&m.type===capture.type&&m.piece===capture.piece);
+  const own=m.playerId===id;if(capture.type==="acrobat")Object.assign(next,removeAcrobat(next,m.uid,{returnToSupply:own}));else removeBoardFollower(next,c,m,{returnToSupply:own});
   if(!own)next.tower.prisoners.push({id:next.tower.nextPrisonerId++,captorId:id,ownerId:m.playerId,piece:m.piece??"normal"});
-  next.lastEvents.push({type:"tower_capture",playerId:id,ownerId:m.playerId,...pos(c),segmentId:m.segmentId,own});
+  next.lastEvents.push({type:"tower_capture",playerId:id,ownerId:m.playerId,...pos(c),segmentId:capture.type==="acrobat"?"acrobat":m.segmentId,...(capture.type==="acrobat"?{acrobatUid:m.uid}:{}),own});
   if(!own)startExchange(next,id,m.playerId);
  }
  return next;
@@ -139,6 +140,7 @@ export function towerWatchOptions(s,placed){
    if(occupant)continue;
    if(p.meeplesLeft>0)opts.push({...pos(c)});
    if(p.bigLeft>0)opts.push({...pos(c),piece:"big"});
+   if(p.ringmasterLeft>0)opts.push({...pos(c),piece:"ringmaster"});
   }else if((Array.isArray(placed)?placed:[placed]).some(x=>withinTowerRange(c,x))&&(p.meeplesLeft>0||occupant?.playerId===id))opts.push(pos(c));
  }
  return opts;

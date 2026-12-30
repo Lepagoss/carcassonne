@@ -145,7 +145,7 @@ export function getScores(state) {
       const points=3*Object.entries(state.siege.posts).filter(([id])=>!(state.siege.pending?.kind==="remove"&&state.siege.pending.post===id)).flatMap(([,post])=>[...post.row,...post.farmers]).filter(id=>id===player.id).length;
       byPlayer[player.id].pending.defenders=points;byPlayer[player.id].total+=points;
     }
-    if(state.circus)for(const player of state.players){const n=Object.values(state.board).reduce((sum,c)=>sum+followersAt(c).filter(m=>m.playerId===player.id&&m.piece==="ringmaster").length*ringmasterBonus(state,c),0)+5*state.circus.acrobats.filter(a=>a.playerId===player.id).length;byPlayer[player.id].pending.circus=n;byPlayer[player.id].total+=n;}
+    if(state.circus)for(const player of state.players){const n=Object.values(state.board).reduce((sum,c)=>sum+followersAt(c).filter(m=>m.playerId===player.id&&m.piece==="ringmaster"&&["road","city","field","monastery"].includes(m.type)).length*ringmasterBonus(state,c),0)+5*state.circus.acrobats.filter(a=>a.playerId===player.id).length;byPlayer[player.id].pending.circus=n;byPlayer[player.id].total+=n;}
     if(state.joust)for(const player of state.players){const points=statueBonus(state,player.id);byPlayer[player.id].pending.statues=points;byPlayer[player.id].total+=points;}
     if(hasTraders(state))for(const player of state.players){
       const points=goodsBonus(state,player);

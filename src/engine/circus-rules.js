@@ -79,10 +79,10 @@ export function scorePyramid(s,id,target){
  if(next.fantasy?.fairy?.acrobatUid&&members.some(a=>a.uid===next.fantasy.fairy.acrobatUid)||classic(next)&&next.fantasy?.fairy?.acrobatPyramid&&same(next.fantasy.fairy,target))next.fantasy.fairy=classic(next)?{x:target.x,y:target.y}:null;
  return next;
 }
-export function removeAcrobat(s,uid){
+export function removeAcrobat(s,uid,{returnToSupply=true}={}){
  if(!s.circus)fail();const q=s.circus.acrobats.find(a=>a.uid===uid);if(!q)fail();
- const next=structuredClone(s);next.circus.acrobats=next.circus.acrobats.filter(a=>a.uid!==uid);player(next,q.playerId).meeplesLeft++;next.lastEvents.push({type:'acrobat_removed',uid,playerId:q.playerId,x:q.x,y:q.y});
- if(next.fantasy?.fairy?.acrobatUid===uid)next.fantasy.fairy=classic(next)?{x:q.x,y:q.y}:null;
+ const next=structuredClone(s);next.circus.acrobats=next.circus.acrobats.filter(a=>a.uid!==uid);if(returnToSupply)player(next,q.playerId).meeplesLeft++;next.lastEvents.push({type:'acrobat_removed',uid,playerId:q.playerId,x:q.x,y:q.y});
+ if(next.fantasy?.fairy?.acrobatUid===uid){const remaining=next.circus.acrobats.find(a=>same(a,q));next.fantasy.fairy=classic(next)?(remaining?{...next.fantasy.fairy,acrobatUid:remaining.uid,playerId:remaining.playerId}:{x:q.x,y:q.y}):null;}
  return next;
 }
 // Independent local bonus for each ringmaster, even when classical majority

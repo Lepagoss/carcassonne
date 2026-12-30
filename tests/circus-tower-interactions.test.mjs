@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createOfficialBaseGame} from '../src/engine/index.js';
+import {classicCaptureOptions,applyClassicTowerFloor,towerWatchOptions,placeTowerWatch} from '../src/engine/tower-rules.js';
+const fresh=edition=>createOfficialBaseGame({edition,expansions:edition==='classic-2.1'?['under-big-top','tower']:['circus-artists','towers-thieves'],experimentalCircus:true,experimentalTowerSupply:edition==='modern-2025',seed:1});
+let s=fresh('classic-2.1');s.board={'0,0':{x:0,y:0,tileId:'B',rotation:0,meeple:null,towerFoundation:true,towerHeight:1},'1,0':{x:1,y:0,tileId:'CCIRA',rotation:0,meeple:null}};
+s.circus.acrobats=[{uid:'a',playerId:'p1',x:1,y:0,placedTurn:0},{uid:'b',playerId:'p2',x:1,y:0,placedTurn:0},{uid:'c',playerId:'p2',x:1,y:0,placedTurn:0}];s.players[0].meeplesLeft--;s.players[1].meeplesLeft-=2;
+const o=classicCaptureOptions(s,{x:0,y:0});assert.equal(o.length,3);s=applyClassicTowerFloor(s,{x:0,y:0},o.find(q=>q.uid==='b'));assert.equal(s.circus.acrobats.length,2);assert.equal(s.players[1].meeplesLeft,5);assert.equal(s.tower.prisoners[0].piece,'normal');
+const watch=towerWatchOptions(s,{x:1,y:0}).find(q=>q.piece==='ringmaster');assert.ok(watch);s=placeTowerWatch(s,{x:1,y:0},watch);assert.equal(s.players[0].ringmasterLeft,0);assert.equal(s.board['0,0'].meeple.piece,'ringmaster');
+s=fresh('modern-2025');s.board={'0,0':{x:0,y:0,tileId:'B',rotation:0,meeple:null,towerFoundation:true,towerHeight:1}};assert.equal(towerWatchOptions(s,{x:0,y:0}).some(q=>q.piece==='ringmaster'),false);
+console.log('Classic any pyramid member capture preserves normal prisoner custody; ringmaster can watch classic tower only.');
