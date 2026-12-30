@@ -1,3 +1,5 @@
+import {initSheepState,shepherdOptions,farmerAllowedByShepherd,vineyardBonus,coverHill} from "./sheep-rules.js";
+import {beginSheepPlacement,sheepDecision,applySheepDecision,finishSheepFollower,finishSheepScoring} from "./sheep-stage.js";
 import {shouldStartBazaar,startBazaar,chooseBazaar,beginBazaarPlacements,completeBazaarPlacement,resumeBazaarBonus,beginDraftAward} from "./bazaar-stage.js";
 import {classicBuildingsEnabled,advanceClassicCastles,decideClassicCastle} from "./classic-buildings-stage.js";
 import {initBuildings,buildCastle,placeMaiden,redeemMaiden,buildModernBarn,scoreModernBarn,castleCoversFeature} from "./buildings-rules.js";
@@ -116,7 +118,7 @@ function drawNext(draft,{skipPersonal=false}={}) {
   draft.currentTileId = currentTileId;
   draft.lastEvents.push(...events);
   if (currentTileId === null) {if(draft.civic)return isClassic(draft)?finishOrOfferFinalAbbeys(draft):finishOrOfferFinalHalls(draft);if(hasTraders(draft))draft.bonusTurn=false;finishGameWithCount(draft);}
-  else payCivicFairy();
+  else {if(draft.sheep&&tileDefinition(draft,currentTileId)?.hill)Object.assign(draft,coverHill(draft,currentTileId));payCivicFairy();}
 }
 
 // Latest reported 2024 publisher clarification: remaining playable Abbeys
@@ -258,12 +260,13 @@ export function createGame(options = {}) {
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], experimentalDoubleRiver?:boolean, seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
-export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
+export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
+  if(experimentalSheep&&(!ruleset.expansions.includes(edition==="classic-2.1"?"hills-sheep":"sheep-shepherds")||ruleset.start!=="standard"||ruleset.expansions.some(x=>!["hills-sheep","sheep-shepherds","abbot"].includes(x))))throw new RangeError("Sheep experiment supports standard start with base and Abbot only");
   if(experimentalBuildings&&(!ruleset.expansions.includes(edition==="classic-2.1"?"bridges-castles-bazaars":"castles-bridges")||!(edition==="classic-2.1"?["standard","river-i","river-ii","river-i-ii","count-city"]:["standard","river-i"]).includes(ruleset.start)||ruleset.expansions.some(x=>!["river","castles-bridges","bridges-castles-bazaars","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders"].includes(x))))throw new RangeError("Buildings experiment supports standard/River start and modules through Abbey/Mayors");
   if(experimentalBridgeOnly&&(ruleset.start!=="standard"||ruleset.expansions.some(x=>!["abbot","inns-cathedrals","traders-builders"].includes(x))))throw new RangeError("Bridge-only sandbox supports base, Abbot, Inns and Traders only");
-  if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")&&!ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders",...(experimentalBuildings?["castles-bridges"]:[])].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders",...(experimentalBuildings?["castles-bridges","bridges-castles-bazaars"]:[])].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
-  return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,experimentalBridgeOnly,experimentalBuildings}, ruleset);
+  if((ruleset.expansions.includes("sieges-defenders")&&(!experimentalSiege||ruleset.expansions.includes("jousts-crests")&&!ruleset.expansions.includes("river")))||(ruleset.expansions.includes("jousts-crests")&&(!experimentalJousts||!ruleset.expansions.every(id=>["jousts-crests","abbot","inns-cathedrals","traders-builders","river","dragon-fairy","towers-thieves","messengers-mayors","sieges-defenders",...(experimentalBuildings?["castles-bridges"]:[])].includes(id))))||(["river-ii","river-i-ii"].includes(ruleset.start)&&!experimentalClassicRiverII)||(ruleset.start==="count-city"&&!experimentalClassicCountCity)|| (ruleset.expansions.includes("messengers-mayors")&&!experimentalModernCivic)||(ruleset.expansions.includes("abbey-mayor")&&!experimentalClassicAbbeyEnd)||(ruleset.expansions.includes("towers-thieves")&&!experimentalTowerSupply)||(ruleset.expansions.includes("dragon-fairy")&&ruleset.expansions.includes("river")&&!experimentalDoubleRiver)||(ruleset.expansions.includes("count-king-robber")&&!["king-robber","cultists","king-robber-cultists","river-only","count-city-only"].includes(classicSixMode))||ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders",...(experimentalBuildings?["castles-bridges","bridges-castles-bazaars"]:[]),...(experimentalSheep?["hills-sheep","sheep-shepherds"]:[])].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  return createBaseState({players, ...options,experimentalTowerSupply,experimentalClassicAbbeyEnd,experimentalModernCivic,experimentalBridgeOnly,experimentalBuildings,experimentalSheep}, ruleset);
 }
 
 /** @param {{players?:PlayerInput[],seed?:string|number,shuffleFn?:(items:string[])=>string[]}} options
@@ -282,6 +285,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
   if (ruleset) {
     state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start,...(ruleset.start==="count-city"?{classicCountFlags:ruleset.classicCountFlags}:{}),...(ruleset.classicSixMode?{classicSixMode:ruleset.classicSixMode}:{}),...(ruleset.classicBazaarMode?{classicBazaarMode:ruleset.classicBazaarMode}:{}), unplaceableTile:"discard" };
     state.discardedTiles = [];
+    if(options.experimentalSheep)Object.assign(state,initSheepState(state,{seed:options.seed}));
     if(options.experimentalBridgeOnly||options.experimentalBuildings){Object.assign(state,initBuildings(state));if(options.experimentalBridgeOnly)state.buildings.experimentalBridgeOnly=true;if(options.experimentalBuildings)state.buildings.experimentalBuildings=true;}
     if(ruleset.start==="count-city")state.board=classicCountBoard({flags:ruleset.classicCountFlags});
     if(["king-robber","king-robber-cultists"].includes(ruleset.classicSixMode)||ruleset.start==="count-city"&&ruleset.classicCountFlags)Object.assign(state,initCountState(state,{cityEnabled:ruleset.start==="count-city"&&ruleset.classicCountFlags}));
@@ -322,7 +326,7 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
 }
 
 /** @param {State} state @param {import("./types.js").Move} move */
-export function applyMove(state, move) { if(move&&Object.hasOwn(move,"discardBridgeOnly"))return discardClassicBridgeOnly(state,move,true);if(move&&Object.hasOwn(move,"bridge")&&!state.buildings?.experimentalBridgeOnly&&!state.buildings?.experimentalBuildings)throw new EngineError("INVALID_BUILDING_ACTION");if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,true);return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,true); }
+export function applyMove(state, move) { if(state.sheep)return stageSheepPlacement(state,move);if(move&&Object.hasOwn(move,"discardBridgeOnly"))return discardClassicBridgeOnly(state,move,true);if(move&&Object.hasOwn(move,"bridge")&&!state.buildings?.experimentalBridgeOnly&&!state.buildings?.experimentalBuildings)throw new EngineError("INVALID_BUILDING_ACTION");if(state.joust?.riverPending)throw new EngineError("JOUST_RIVER_INSERTION_REQUIRED");if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");if(state.joust?.prizeActive)return placeJoustPrizeMove(state,move,true);return state.civic&&!isClassic(state)?stageModernCivicPlacement(state,move):resolveMove(state,move,true); }
 
 // An abbot about to complete its feature must be scored normally in 3.1.
 export function canRecallAbbot(state,move){
@@ -342,6 +346,7 @@ export function canRecallAbbot(state,move){
 // Speculative move: no future draw, no final-scoring claim based on hidden cards.
 export function previewOfficialPlacement(state,move){
   if(state.version!==2)throw new RangeError("Official preview expects v2");
+  if(state.sheep)return stageSheepPlacement(state,move);
   if(move&&Object.hasOwn(move,"discardBridgeOnly"))return discardClassicBridgeOnly(state,move,false);
   if(move&&Object.hasOwn(move,"bridge")&&!state.buildings?.experimentalBridgeOnly&&!state.buildings?.experimentalBuildings)throw new EngineError("INVALID_BUILDING_ACTION");
   if(state.joust?.observationOnly)throw new EngineError("JOUST_BELIEF_REQUIRED");
@@ -997,4 +1002,45 @@ function discardClassicBridgeOnly(state,move,advance){
   const result=completeBazaarPlacement(next,{discarded:true,drawBonus:next.fantasy?drawClassicLand:undefined});if(result.resumeDraw)drawNext(result.state);return result.state;
  }
  drawNext(next);return next;
+}
+
+
+// #9 standard-start candidate: authoritative placement, follower and flock
+// phases. Other modules are explicitly gated at the factory until integrated.
+function stageSheepPlacement(state,move){
+ if(!state.sheep||state.sheep.stage||!move||Object.keys(move).some(k=>!["x","y","rotation","tileId"].includes(k)))throw new RangeError("SHEEP_PLACE_TILE_FIRST");
+ validatePlacement(state,move);const next=structuredClone(state),{x,y,rotation}=move,tileId=state.currentTileId,playerId=state.players[state.currentPlayerIndex].id;
+ next.board[coordKey(x,y)]={x,y,rotation,tileId,meeple:null};next.lastMove={x,y,rotation,tileId,playerId,meeple:null};next.lastEvents=[{type:"tile_placed",...next.lastMove}];next.currentTileId=null;
+ return beginSheepPlacement(state,next,{x,y},playerId);
+}
+function restoreSheepPlacement(state){
+ const stage=state.sheep.stage,placement={x:state.lastMove.x,y:state.lastMove.y,rotation:state.lastMove.rotation},s=structuredClone(state);
+ delete s.board[coordKey(placement.x,placement.y)];s.currentTileId=state.lastMove.tileId;delete s.sheep.stage;return {s,placement};
+}
+export function getOfficialSheepOptions(state){
+ const stage=state.sheep?.stage;if(!stage)return null;
+ if(stage.phase==="choice")return sheepDecision(state);
+ if(stage.phase!=="follower")return null;
+ const {s,placement}=restoreSheepPlacement(state);const id=stage.actorId;
+ return {kind:"follower",actorId:id,meeples:getValidMeepleSpots(s,placement).filter(m=>m.type!=="field"||farmerAllowedByShepherd(state,{...placement,segmentId:m.segmentId})),shepherds:shepherdOptions(state,placement,id),recallAbbot:canRecallAbbot(s,placement)};
+}
+function advanceSheepPhase(s){
+ if(s.sheep.stage.phase!=="score")return s;
+ const next=finishSheepScoring(s);scoreCompleted(next);return completeTurn(next,true);
+}
+export function applyOfficialSheepChoice(state,id,choice){return advanceSheepPhase(applySheepDecision(state,id,choice));}
+export function applyOfficialSheepFollower(state,id,action){
+ const opts=getOfficialSheepOptions(state);if(opts?.kind!=="follower"||opts.actorId!==id||!action||Object.keys(action).some(k=>!["meeple","shepherd","recallAbbot"].includes(k))||[action.meeple,action.shepherd,action.recallAbbot].filter(Boolean).length>1||action.recallAbbot!==undefined&&typeof action.recallAbbot!=="boolean")throw new RangeError("INVALID_SHEEP_FOLLOWER");
+ if(action.shepherd&&(!["object"].includes(typeof action.shepherd)||Array.isArray(action.shepherd)||Object.keys(action.shepherd).some(k=>!["x","y","segmentId"].includes(k))))throw new RangeError("INVALID_SHEEP_FOLLOWER");
+ const {s,placement}=restoreSheepPlacement(state),{x,y}=placement,m=validateMove(s,{...placement,meeple:action.meeple??null});
+ if(m&&!opts.meeples.some(q=>q.type===m.type&&q.segmentId===m.segmentId&&q.piece===m.piece)||action.recallAbbot&&!opts.recallAbbot)throw new RangeError("INVALID_SHEEP_FOLLOWER");
+ let next=structuredClone(state),p=next.players[next.currentPlayerIndex];
+ if(m){p[followerSupplyKey(m.piece)]--;next.board[coordKey(x,y)].meeple={...m,playerId:id};next.lastMove.meeple={...m,playerId:id};next.lastEvents.push({type:"meeple_placed",playerId:id,x,y,featureType:m.type,segmentId:m.segmentId,...(m.piece?{piece:m.piece}:{})});}
+ if(action.recallAbbot){
+ const c=Object.values(next.board).find(c=>followersAt(c).some(m=>m.piece==="abbot"&&m.playerId===id)),a=followersAt(c).find(m=>m.piece==="abbot"&&m.playerId===id);let points=0;
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(next.board[coordKey(c.x+dx,c.y+dy)])points++;
+ points+=vineyardBonus(next,c,a.type,{recall:true});removeFollower(c,a);p.abbotLeft=1;p.score+=points;next.lastMove.recallAbbot=true;next.lastEvents.push({type:"abbot_recalled",playerId:id,x:c.x,y:c.y,points,featureType:a.type});
+ }
+ next=finishSheepFollower(next,id,{shepherd:action.shepherd??null,farmer:m?.type==="field"?{x,y,segmentId:m.segmentId}:null,ordinaryFollower:!!m||!!action.recallAbbot});
+ return advanceSheepPhase(next);
 }

@@ -1,3 +1,4 @@
+import {hillTieWinners,vineyardBonus} from "./sheep-rules.js";
 import {classicCastleFarmBonus,finalizeClassicCastles} from "./buildings-rules.js";
 import {bridgeRoadPoints} from "./bridge-overlay.js";
 import {statueBonus} from "./joust-rules.js";
@@ -82,7 +83,9 @@ export function* inspectFeatures(state, completed, index = buildFeatures(state.b
     }
     if (completed !== undefined && !followers.length) continue;
     const max = Math.max(...counts.values());
-    const playerIds = state.civic?civicMajority(state,object,civicFollowers):state.players.map(p => p.id).filter(id => counts.get(id) === max);
+    const leaders = state.civic?civicMajority(state,object,civicFollowers):state.players.map(p => p.id).filter(id => counts.get(id) === max);
+    const playerIds=state.sheep?hillTieWinners(state,object,leaders):leaders;
+    if(state.sheep&&["monastery","garden"].includes(object.type))object.points+=vineyardBonus(state,object.segments[0],object.type,{complete:object.complete,final:state.phase==="finished"});
     yield { ...object, followers, playerIds };
   }
 }

@@ -1,5 +1,6 @@
+import {publicSheep} from "./sheep-rules.js";
 import {publicJoustObservation} from "./joust-protocol.js";
-import {getOfficialCountOptions,getOfficialJoustRiverOptions} from "./game.js";
+import {getOfficialSheepOptions,getOfficialCountOptions,getOfficialJoustRiverOptions} from "./game.js";
 import {currentShrineChallenges} from "./count-rules.js";
 // Public observation is deliberately separate from authoritative session/replay.
 // Future hidden mechanics must extend this contract explicitly, not spread state.
@@ -19,13 +20,14 @@ export function publicObservation(state,viewerId=null){
  const deferred=state.deferredDragonTiles??[];
  const publicUnseenLand=Object.fromEntries([...tileDefinitions(state).values()]
    .filter(t=>t.expansion!=="river"&&t.deckGroup!=="river"&&t.deckGroup!=="tower"&&t.deckGroup!=="setup"&&t.deckGroup!=="prize"&&t.deckGroup!=="overlay"&&!t.personal).map(t=>[t.id,remaining[t.id]-deferred.filter(id=>id===t.id).length]));
- const hiddenRemovalCount=state.hiddenRemoved?.length??0;
+ const hiddenRemovalCount=(state.hiddenRemoved?.length??0)+(state.sheep?.coveredHillCards.length??0);
  const heldTower=held&&tileDefinitions(state).get(held)?.deckGroup==="tower";
  const knownLandDeckLength=state.deck.length+(held&&!heldTower&&viewerId!==heldOwner?1:0);
  const view={...select(state,publicKeys),remaining,publicUnseenLand,knownLandDeckLength,hiddenRemovalCount,
    river:state.river?{tip:state.river.tip,lastBend:state.river.lastBend,...(state.siege?{siegeFirst:state.river.siegeFirst,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{}),remaining:state.river.deck.length,...(state.river.classicII?{classicII:true,tips:state.river.tips,forkPlaced:state.river.forkPlaced,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{}),...(state.river.double?{double:true,tips:state.river.tips,normalLakeDiscarded:state.river.normalLakeDiscarded,openEndsAtExhaustion:state.river.openEndsAtExhaustion}:{})}:undefined,
-   decisionActorId:state.buildings?.pending?.actorId??state.bazaar?.pending?.actorId??state.siege?.pending?.actorId??(state.joust?.pending?.order?.[state.joust.pending.cursor])??getOfficialCountOptions(state)?.actorId??state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
+   decisionActorId:getOfficialSheepOptions(state)?.actorId??state.buildings?.pending?.actorId??state.bazaar?.pending?.actorId??state.siege?.pending?.actorId??(state.joust?.pending?.order?.[state.joust.pending.cursor])??getOfficialCountOptions(state)?.actorId??state.civic?.pending?.actorId??state.tower?.pending?.actorId??state.pendingRansom?.actorId??state.fantasy?.pending?.actorId??state.pendingPigChoices?.[0]?.actorId??state.pendingFairy?.actorId??state.players[state.currentPlayerIndex].id};
  if(state.joust){view.joust=publicJoustObservation(state,viewerId);view.joust.boardInserted=state.joust.boardInserted;view.joust.riverDecision=getOfficialJoustRiverOptions(state,viewerId);view.joust.requiredBend=state.joust.requiredBend;if(active&&viewerId!==active.playerId)view.currentTileId=null;if(held&&viewerId===heldOwner)view.joust.heldLand=held;if(active)view.joust.prizeActive={playerId:active.playerId,final:active.final,...(viewerId===active.playerId?{tileId:state.currentTileId,heldLand:state.joust.heldLand}:{})};}
+ if(state.sheep){view.sheep=publicSheep(state);view.sheepDecision=getOfficialSheepOptions(state);}
  if(state.buildings)view.buildings=structuredClone(state.buildings);
  if(state.bazaar)view.bazaar=structuredClone(state.bazaar);
  if(state.siege)view.siege=structuredClone(state.siege);

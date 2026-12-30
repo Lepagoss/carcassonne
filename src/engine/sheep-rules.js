@@ -117,9 +117,9 @@ export function vineyardBonus(s,p,role,{complete=false,final=false,recall=false}
 }
 // Drawing a hill tile consumes one unrevealed normal land card, not a personal
 // Abbey or a separately held award. When no such card remains, the convention
-// for the last hill is unresolved; fail closed instead of making up a rule.
+// for the last hill allows placement without an underlying card (C2 clarification).
 export function coverHill(s,hillId,defs=tileDefinitions(s)){
- if(!s.sheep||!classic(s)||!defs.get(hillId)?.hill||!s.deck.length)fail();
- const next=structuredClone(s),hidden=next.deck.pop();next.sheep.coveredHillCards.push(hidden);
+ if(!s.sheep||!classic(s)||!defs.get(hillId)?.hill)fail();
+ const next=structuredClone(s);if(!next.deck.length){next.lastEvents.push({type:"hill_without_cover",tileId:hillId});return next;}const hidden=next.deck.pop();next.sheep.coveredHillCards.push(hidden);
  next.lastEvents.push({type:'hill_covered',tileId:hillId});return next;
 }

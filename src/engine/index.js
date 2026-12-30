@@ -26,3 +26,5 @@ export {getOfficialBuildingOptions} from './building-stage.js';
 export {applyOfficialClassicCastleDecision} from './game.js';
 
 export {applyOfficialBazaarDecision} from './game.js';
+
+export {getOfficialSheepOptions,applyOfficialSheepChoice,applyOfficialSheepFollower} from "./game.js";

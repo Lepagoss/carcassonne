@@ -1,6 +1,6 @@
 # #9 — Hills & Sheep / Sheep & Shepherds: isolated foundations
 
-Current status: full candidate physical manifest transcribed; independent geometry review and authoritative turn pipeline pending, no playable official profile, no training or production admission.
+Current status: full candidate manifest and restricted standard-start engine experiment with base/Abbot. Independent review, remaining interactions and training/production admission pending.
 
 ## Publisher sources
 
@@ -29,3 +29,10 @@ All 16 C2 lettered faces and 18 C3.1 catalogue groups, including the two visuall
 1. Independently validate the full 18/19 candidate manifest, especially city split, field separation, village roads, barn vertices and garden flags. Do not equate complete transcription with certified official rules.
 2. Connect separate stage to actual draw/placement/follower/score pipeline; hidden bag and hill cards must survive save/replay, and public unseen land sampler must cover hidden hill cards. Resolve last-hill / unplaceable-hill handling and newly placed shepherd on already enclosed modern field with publisher evidence; no guessed rule. Check grow/score with classic simultaneous enclosure, abbey wildcard and bridge, all River paths, tower/dragon/fairy/messenger/siege/joust/castle/farm interactions, final no sheep points. Ensure no training until verified.
 3. Full profile/sample matrix per edition (including optional classic submodule choices where supported); evaluate performance. Then #10 and mini-expansions.
+
+
+## Restricted standard-start game integration
+
+Explicit `experimentalSheep:true`, base and optional Abbot, legal 2–5 seats. The complete candidate manifest is registered only for these #9 modules; unsupported options fail closed. Tile-only authoritative placement → modern growth/herd choice or follower → optional classic flock choice → scoring. Standard follower restrictions after any modern wolf, individual supply, actual bag order and buried cards remain private, save/replay seed and decision history deterministic. Public observation publishes only visible flock tokens and unseen multiset; hypothetical land sample includes unknown covered hills without revealing their IDs. Preview stages a tile without drawing a token and is identical under reversed private bag. Ordinary score pipeline applies completed vineyard bonus and hill majority tiebreak; early modern Abbot recall counts nearby vineyards, classic recall does not. Last hill without a covering card accepted per [C2 clarification](https://carcassonne.explain.games/items/hills?edition=C2&release=standard). Unplaceable hill is currently discarded via base draw before cover (provisional, needs primary clarification); newly placed enclosed modern shepherd is evaluated on next owner's turn, pending direct publisher clarification.
+
+32/32 full seeded games and exact session replays across 16 distinct profile digests (two editions × Abbot on/off × 2–5 players × two seeds). 6,016 decisions, 2,730 tiles, 467 shepherd placements, 333 grow choices, 223 herd choices, 126 wolves, 52 goose points, 116 covered hills, one naked last hill, 74 recalls; 75 preview checks. Random games had no completed vineyard event, so targeted completed monastery with two vineyards (15 points) and real early recall (3 classic vs 6 modern for one vineyard) added. Final unherded sheep earn zero; no training eligibility. Next: single River and Inns/large meeple, then remaining modules.
