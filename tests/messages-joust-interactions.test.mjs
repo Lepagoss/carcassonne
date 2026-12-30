@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {createOfficialBaseGame,applyMove,applyOfficialMessageDecision} from "../src/engine/game.js";
+let s=createOfficialBaseGame({edition:"modern-2025",expansions:["jousts-crests","messages-mini"],experimentalJousts:true,experimentalMessages:true,seed:1}),[a,b]=s.players;
+s.board={"0,-1":{x:0,y:-1,tileId:"E",rotation:2,meeple:{type:"city",segmentId:"c1",playerId:a.id}},"-1,0":{x:-1,y:0,tileId:"E",rotation:1,meeple:null}};
+a.meeplesLeft--;a.score=2;s.messages.markers[a.id].main=2;s.messages.deck=[2,1,3,4,5,6,7,8];
+s.deck=[];s.currentTileId="MJCJ";s.joust.finalResolved=true;s.joust.awarded=[{playerId:a.id,tileId:"MJCJ"}];s.joust.prizeActive={playerId:a.id,final:true};
+s=applyMove(s,{x:0,y:0,rotation:0,meeple:null});
+assert.equal(s.players[0].score,10);assert.equal(s.messages.pending.actorId,a.id);assert.equal(s.messages.pending.points,8);
+s=applyOfficialMessageDecision(s,a.id,{kind:"allocate",marker:"main"});
+assert.equal(s.messages.pending.card,2);
+s=applyOfficialMessageDecision(s,a.id,{kind:"fallback"});
+assert.equal(s.phase,"finished");assert.equal(s.players[0].score,12);assert.deepEqual(s.messages.markers[a.id],{main:12,courier:0});assert.equal(s.messages.finalized,true);
+console.log("Messages + Joust: the actual final prize completes a city, resolves a marker and message, then finalizes exactly once.");

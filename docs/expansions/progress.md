@@ -217,3 +217,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #2 Messages + Civic full local matrix completed: 864/864 games and exact session replays, 258,801 decisions, 19,114 marker allocations, 3058 message cards, 3264 personal tiles, 2223 enclosures, 1689 transfers, 711 classical barns. No production or training; classic Tower payment still gated.
 
 - Mini #2 Messages + classic #6 Count, Cultists, King/Robber and River II: 6336/6336 distinct candidate identities, excluding unresolved classic Tower. 12/12 representative seeded full matches and exact session replays, 1402 decisions, 9 Count entries, 7 releases and one market release. Targeted actual road score and marker allocation precede Count entry without double counting. Full matrix available through bounded manual dispatch; no production or training.
+
+- Mini #2 Messages + modern Jousts: 1152 distinct candidate profiles and 18/18 representative complete seeded matches/exact replay. Actual final prize scores city, resolves marker/message and finalizes once. Full matrix configured; no production or training.
