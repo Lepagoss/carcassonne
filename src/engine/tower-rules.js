@@ -33,14 +33,14 @@ function removeBoardFollower(s,c,m,{returnToSupply=false}={}){
  if(returnToSupply)giveBack(s,m);
  cleanupSpecials(s);
 }
-export function initTowerState(s,{towerDeck=[]}={}){
+export function initTowerState(s,{towerDeck=[],experimentalSupply=false}={}){
  const next=structuredClone(s);
  if(classic(next)){
   const allotment={2:10,3:9,4:7,5:6,6:5}[next.players.length];if(!allotment)fail("INVALID_PLAYERS");
   for(const p of next.players)p.towerFloorsLeft=allotment;
   next.tower={unusedFloors:30-allotment*next.players.length,prisoners:[],nextPrisonerId:1,pending:null,lastRansomTurn:null};
  }else{
-  next.tower={floorsLeft:20,stolen:null,pending:null};
+  next.tower={floorsLeft:20,stolen:null,pending:null,experimentalSupply,emptyFoundationFallbacks:0};
   // Separate private stack; no public serialization until wired.
   next.towerDeck=[...towerDeck];
  }
@@ -50,9 +50,12 @@ export function initTowerState(s,{towerDeck=[]}={}){
 export function registerTowerFoundation(s,where){
  const next=structuredClone(s),c=at(next,where);
  if(!next.tower||!c||c.towerFoundation)fail("INVALID_TOWER_FOUNDATION");
- if(!classic(next)&&next.tower.floorsLeft<1)fail("TOWER_MANDATORY_FLOOR_UNAVAILABLE");
- c.towerFoundation=true;c.towerHeight=classic(next)?0:1;
- if(!classic(next))next.tower.floorsLeft--;
+ if(!classic(next)&&next.tower.floorsLeft<1&&!next.tower.experimentalSupply)fail("TOWER_MANDATORY_FLOOR_UNAVAILABLE");
+ c.towerFoundation=true;c.towerHeight=classic(next)||next.tower.floorsLeft===0?0:1;
+ if(!classic(next)){
+  if(c.towerHeight)next.tower.floorsLeft--;
+  else{next.tower.emptyFoundationFallbacks++;next.lastEvents.push({type:"tower_foundation_no_floor",...pos(c),provisional:true});}
+ }
  return next;
 }
 export function withinTowerRange(tower,other,height=tower.towerHeight){
@@ -136,7 +139,7 @@ export function towerWatchOptions(s,placed){
    if(occupant)continue;
    if(p.meeplesLeft>0)opts.push({...pos(c)});
    if(p.bigLeft>0)opts.push({...pos(c),piece:"big"});
-  }else if(withinTowerRange(c,placed)&&(p.meeplesLeft>0||occupant?.playerId===id))opts.push(pos(c));
+  }else if((Array.isArray(placed)?placed:[placed]).some(x=>withinTowerRange(c,x))&&(p.meeplesLeft>0||occupant?.playerId===id))opts.push(pos(c));
  }
  return opts;
 }

@@ -6,6 +6,7 @@ export function getRemainingTiles(state) {
   const counts = Object.fromEntries([...tileDefinitions(state).values()].map(t => [t.id, t.count]));
   if(state.river)counts.D--;
   for(const id of state.discardedTiles??[])counts[id]--;
+  if(state.tower?.stolen)counts[state.tower.stolen.tileId]--;
   for (const tile of Object.values(state.board)) counts[tileDefinitions(state).get(tile.tileId)?.aliasOf??tile.tileId]--;
   if (state.currentTileId) {counts[state.currentTileId]--;if(state.currentTileId===DOUBLE_LAKE_A)counts[DOUBLE_LAKE_B]--;}
   return counts;

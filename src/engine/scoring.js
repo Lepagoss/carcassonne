@@ -3,6 +3,7 @@ import { tileDefinitions } from "./tile-registry.js";
 import { buildFeatures } from "./dsu.js";
 import { hasTraders,classicPigBonus,goodsBonus } from "./traders.js";
 import { followersAt,removeFollower } from "./pieces.js";
+import {watchmenFinalBonus} from "./tower-rules.js";
 import { fairyScoreBonus,fairyFinalBonus } from "./dragon-rules.js";
 import { coordKey } from "./geometry.js";
 
@@ -102,7 +103,7 @@ export function scoreCompleted(draft) {
 export function getScores(state) {
   const isFinal = state.phase === "finished";
   const byPlayer = Object.fromEntries(state.players.map(({ id, score }) => [id, {
-    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}) },
+    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}), ...(hasTraders(state)?{goods:0}:{}),...(state.fantasy?{fairy:0}:{}),...(state.tower&&state.ruleset.edition==="modern-2025"?{towers:0}:{}) },
   }]));
   if (!isFinal) {
     const index=buildFeatures(state.board,tileDefinitions(state));
@@ -112,6 +113,9 @@ export function getScores(state) {
         byPlayer[id].pending[categories[feature.type]] += points;
         byPlayer[id].total += points;
       }
+    }
+    if(state.tower&&state.ruleset.edition==="modern-2025")for(const player of state.players){
+      const points=watchmenFinalBonus(state,player.id);byPlayer[player.id].pending.towers=points;byPlayer[player.id].total+=points;
     }
     if(state.fantasy)for(const player of state.players){
       const points=fairyFinalBonus(state,player.id);

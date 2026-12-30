@@ -1,6 +1,6 @@
 export {};
 /**
- * @typedef {"city" | "road" | "field" | "monastery" | "garden"} FeatureType
+ * @typedef {"city" | "road" | "field" | "monastery" | "garden" | "tower"} FeatureType
  *
  * @typedef {{
  *   playerId: string,
@@ -16,6 +16,8 @@ export {};
  *   rotation: 0 | 1 | 2 | 3,
  *   meeple: PlacedMeeple | null,
  *   cardKey?:string,
+ *   towerFoundation?:boolean,
+ *   towerHeight?:number,
  *   extraMeeples?: PlacedMeeple[],
  *   extraSpecials?: Array<{type:"builder"|"pig",segmentId:string,playerId:string}>,
  *   special?:{type:"builder"|"pig",segmentId:string,playerId:string},
@@ -30,6 +32,7 @@ export {};
  *   bigLeft?: number,
  *   builderLeft?: number,
  *   pigLeft?: number,
+ *   towerFloorsLeft?: number,
  *   goods?: Record<string,number>,
  *   meeplesLeft: number // старт: 7
  * }} PlayerState
@@ -42,6 +45,7 @@ export {};
  *   gardens?: number,
  *   goods?: number,
  *   fairy?: number,
+ *   towers?: number,
  *   fields: number,
  * }} FinalScoreBreakdown
  *
@@ -74,6 +78,9 @@ export {};
  *   discardedTiles?: string[],
  *   deferredDragonTiles?: string[],
  *   hiddenRemoved?: string[],
+ *   tower?: object,
+ *   towerDeck?: string[],
+ *   pendingRansom?: {actorId:string,options:number[]},
  *   pendingFairy?: {actorId:string,options:Array<{x:number,y:number,segmentId:string}>},
  *   fantasy?: {dragon:{x:number,y:number,heading?:string}|null,fairy:{x:number,y:number,playerId?:string,segmentId?:string}|null,heldBy:string|null,hoards:Array<{x:number,y:number}>,pending:object|null,lastFairyStartTurn?:number,fairyStartPaid?:boolean,resume?:string|null,fairyEligible?:boolean},
  *   bonusTurn?:boolean, pendingBonus?:boolean, pendingBuilder?:boolean,
@@ -103,4 +110,4 @@ export {};
  * }} GameState
  */
 /** @typedef {{type: FeatureType, segmentId: string,piece?: "abbot"|"big"}} Spot */
-/** @typedef {import("./placements.js").Placement & {tileId?:string, flip?:boolean, meeple?:Spot|null,recallAbbot?:boolean,special?:{type:"builder"|"pig",segmentId:string},takeExtraTurn?:boolean,princessRemoval?:{x:number,y:number,playerId:string,segmentId:string},portalMeeple?:{x:number,y:number,type:FeatureType,segmentId:string,piece?:"abbot"|"big"},fairyTarget?:{x:number,y:number,segmentId:string}}} Move */
+/** @typedef {import("./placements.js").Placement & {tileId?:string, flip?:boolean, meeple?:Spot|null,recallAbbot?:boolean,special?:{type:"builder"|"pig",segmentId:string},takeExtraTurn?:boolean,towerAction?:{kind:"floor"|"watch",x:number,y:number,piece?:"big",capture?:{x:number,y:number,playerId:string,segmentId:string,type:FeatureType,piece?:"big"|"abbot"}},princessRemoval?:{x:number,y:number,playerId:string,segmentId:string},portalMeeple?:{x:number,y:number,type:FeatureType,segmentId:string,piece?:"abbot"|"big"},fairyTarget?:{x:number,y:number,segmentId:string}}} Move */

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {enumerateOfflineProfiles,enumerateDoubleRiverCandidates,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {enumerateOfflineProfiles,enumerateDoubleRiverCandidates,enumerateModernTowerCandidates,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
 const profiles=enumerateOfflineProfiles();
 assert.equal(profiles.length,396);
 const hashes=new Set();
@@ -22,3 +22,14 @@ for(const cfg of provisional){
  const digest=await profileDigest(cfg);assert.ok(!hashes.has(digest));hashes.add(digest);
 }
 assert.equal(hashes.size,432);console.log("36 opt-in double River candidate digests; 432 including provisional profiles.");
+
+const towerCandidates=enumerateModernTowerCandidates();assert.equal(towerCandidates.length,144);
+assert.throws(()=>offlineProfile({edition:"modern-2025",expansions:["towers-thieves"],playerCount:2}));
+for(const cfg of towerCandidates){
+ const spec=offlineProfile(cfg);assert.equal(spec.trainingEligible,false);assert.match(spec.reason,/Provisional/);
+ const r=cfg.expansions.includes("river"),d=cfg.expansions.includes("dragon-fairy");
+ const expected=72+(r?(d?15:12):0)+(d?26:0)+(r?18:17)+(cfg.expansions.includes("inns-cathedrals")?(r?24:23):0)+(cfg.expansions.includes("traders-builders")?(r?24:23):0);
+ assert.equal(spec.tileManifest.reduce((n,t)=>n+t.count,0),expected);
+ const digest=await profileDigest(cfg);assert.ok(!hashes.has(digest));hashes.add(digest);
+}
+assert.equal(hashes.size,576);console.log("144 opt-in modern Tower candidates; 576 total profiles including distinct provisional combinations.");
