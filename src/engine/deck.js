@@ -24,8 +24,10 @@ export function seededRandom(seed) {
  * @param {{seed?: string|number, shuffleFn?: (items: string[]) => string[]}} [options]
  * @returns {string[]}
  */
-export function createDeck({ seed, shuffleFn } = {}) {
-  const deck = BASE_TILES.flatMap(tile =>
+export function createDeck(options = {}) { return createLandDeck(BASE_TILES,options); }
+
+export function createLandDeck(tiles,{ seed, shuffleFn } = {}) {
+  const deck = tiles.flatMap(tile =>
     Array(tile.count - (tile.isStart ? 1 : 0)).fill(tile.id)
   );
   if (shuffleFn) {

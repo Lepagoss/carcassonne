@@ -1,13 +1,14 @@
 // @ts-check
 import { BASE_TILES } from "../../data/tiles-base.js";
-import { createDeck, drawPlayableTile, drawOfficialPlayableTile } from "./deck.js";
+import { createDeck, createLandDeck, drawPlayableTile, drawOfficialPlayableTile } from "./deck.js";
 import { EngineError } from "./errors.js";
 import { coordKey } from "./geometry.js";
 import { validateMove } from "./meeples.js";
 import { scoreCompleted, finishGame } from "./scoring.js";
 import { normalizeRuleset } from "./ruleset-config.js";
-import { createClassicRiver, riverStep } from "./river.js";
+import { createRiver, riverStep } from "./river.js";
 import { getValidPlacements } from "./placements.js";
+import { BASE_WITH_GARDENS } from "./tile-registry.js";
 
 /** @typedef {import("./types.js").GameState} State */
 /** @typedef {{name:string, id?:string, color?:string}} PlayerInput */
@@ -42,7 +43,7 @@ function drawNext(draft) {
   }
   const { deck, currentTileId, events } = draft.version === 2 ? drawOfficialPlayableTile(draft) : drawPlayableTile(draft);
   if (draft.version === 2) {
-    for (const event of events) if (event.type === "tile_discarded") draft.discardedTiles.push(event.tileId);
+    for (const event of events) if (event.type === "tile_discarded") (draft.discardedTiles??=[]).push(event.tileId);
   }
   draft.deck = deck;
   draft.currentTileId = currentTileId;
@@ -59,13 +60,13 @@ export function createGame(options = {}) {
 }
 
 /**
- * Experimental official engine, offline (base and classic River I). Reject unsupported rules
+ * Experimental official engine, offline (base, both River I drafts, and Abbot). Reject unsupported rules
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
 export function createOfficialBaseGame({edition, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if (ruleset.expansions.some(id=>id!=="river") || (ruleset.expansions.includes("river")&&edition!=="classic-2.1")) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if (ruleset.expansions.some(id=>id!=="river"&&id!=="abbot")) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options}, ruleset);
 }
 
@@ -79,15 +80,16 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     version: ruleset ? 2 : 1, phase: "playing", turnNumber: 1, currentPlayerIndex: 0,
     players: createPlayers(players),
     board: { "0,0": { x: 0, y: 0, rotation: 0, tileId: start.id, meeple: null } },
-    deck: createDeck(options), currentTileId: null,
+    deck: ruleset?.expansions.includes("abbot")?createLandDeck(BASE_WITH_GARDENS,options):createDeck(options), currentTileId: null,
     finalBreakdown: null, winnerIds: [], lastMove: null, lastEvents: [],
   };
   if (ruleset) {
     state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start, unplaceableTile:"discard" };
     state.discardedTiles = [];
+    if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
     if (ruleset.start==="river-i") {
-      state.river=createClassicRiver(options);
-      state.board["0,0"].tileId="CR1";
+      state.river=createRiver(ruleset.edition,options);
+      state.board["0,0"].tileId=ruleset.edition==="classic-2.1"?"CR1":"MR1";
     }
   }
   drawNext(state);
@@ -97,6 +99,11 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
 /** @param {State} state @param {import("./types.js").Move} move */
 export function applyMove(state, move) {
   const meeple = validateMove(state, move);
+  const playerBefore=state.players[state.currentPlayerIndex];
+  const recall=move.recallAbbot===true;
+  const recalled=recall?Object.values(state.board).find(c=>c.meeple?.piece==="abbot"&&c.meeple.playerId===playerBefore.id):null;
+  if(move.recallAbbot!==undefined&&typeof move.recallAbbot!=="boolean")throw new EngineError("INVALID_ABBOT_RECALL");
+  if(recall&&(!state.ruleset?.expansions.includes("abbot")||meeple||!recalled||playerBefore.abbotLeft!==0))throw new EngineError("INVALID_ABBOT_RECALL");
   const tileId = state.currentTileId;
   if (!tileId) throw new EngineError("INVALID_TILE");
   const next = structuredClone(state);
@@ -108,10 +115,18 @@ export function applyMove(state, move) {
   next.board[coordKey(x, y)] = { ...placement, meeple: meeple && { ...meeple, playerId } };
   next.lastMove = { ...placement, playerId, meeple };
   next.lastEvents = [{ type: "tile_placed", playerId, ...placement }];
+  if (recall) {
+    let points=0;
+    for(let i=recalled.x-1;i<=recalled.x+1;i++)for(let j=recalled.y-1;j<=recalled.y+1;j++)if(next.board[coordKey(i,j)])points++;
+    next.board[coordKey(recalled.x,recalled.y)].meeple=null;
+    player.abbotLeft=1; player.score+=points;
+    next.lastMove.recallAbbot=true;
+    next.lastEvents.push({type:"abbot_recalled",playerId,x:recalled.x,y:recalled.y,points,featureType:recalled.meeple.type});
+  }
   if (meeple) {
-    player.meeplesLeft--;
+    if(meeple.piece==="abbot")player.abbotLeft--; else player.meeplesLeft--;
     next.lastEvents.push({ type: "meeple_placed", playerId, x, y,
-      featureType: meeple.type, segmentId: meeple.segmentId });
+      featureType: meeple.type, segmentId: meeple.segmentId, ...(meeple.piece?{piece:meeple.piece}:{}) });
   }
   scoreCompleted(next);
   next.turnNumber++;

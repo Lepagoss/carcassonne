@@ -1,9 +1,10 @@
 export {};
 /**
- * @typedef {"city" | "road" | "field" | "monastery"} FeatureType
+ * @typedef {"city" | "road" | "field" | "monastery" | "garden"} FeatureType
  *
  * @typedef {{
  *   playerId: string,
+ *   piece?: "abbot",
  *   type: FeatureType,
  *   segmentId: string,
  * }} PlacedMeeple
@@ -21,6 +22,7 @@ export {};
  *   name: string,
  *   color: string,
  *   score: number,
+ *   abbotLeft?: number,
  *   meeplesLeft: number // старт: 7
  * }} PlayerState
  *
@@ -29,6 +31,7 @@ export {};
  *   roads: number,
  *   cities: number,
  *   monasteries: number,
+ *   gardens?: number,
  *   fields: number,
  * }} FinalScoreBreakdown
  *
@@ -45,6 +48,7 @@ export {};
  *       segments: Array<{ x: number, y: number, segmentId: string }>,
  *       returnedMeeples: Array<{ x: number, y: number, playerId: string, featureType: FeatureType, segmentId: string }>,
  *     }
+ *   | { type: "abbot_recalled", playerId:string, x:number,y:number,points:number,featureType:FeatureType }
  *   | { type: "game_finished" }
  * )} GameEvent
  *
@@ -69,10 +73,11 @@ export {};
  *     x: number,
  *     y: number,
  *     rotation: 0 | 1 | 2 | 3,
- *     meeple: { type: FeatureType, segmentId: string } | null,
+ *     meeple: { type: FeatureType, segmentId: string,piece?: "abbot" } | null,
+ *     recallAbbot?: boolean,
  *   } | null,
  *   lastEvents: GameEvent[],
  * }} GameState
  */
-/** @typedef {{type: FeatureType, segmentId: string}} Spot */
-/** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null}} Move */
+/** @typedef {{type: FeatureType, segmentId: string,piece?: "abbot"}} Spot */
+/** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null,recallAbbot?:boolean}} Move */

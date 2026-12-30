@@ -22,3 +22,14 @@ export const CLASSIC_RIVER=[
  make(11,"WRWR",[field("f1","N0 W1"),field("f2","N1 E0"),field("f3","E1 S0"),field("f4","S1 W0")],{roads:[road(["E","W"])]}),
  make(12,"FFWF",[field("f1",ALL)]),
 ];
+
+// Third-edition Big Box tile table p.22, and base rules supplement p.8.
+// Most middle tiles retain classic topology. Source and lake differ.
+// Source road/field junction is a provisional interpretation of the small printed
+// diagram; keep this river profile experimental pending an independent geometry check.
+export const MODERN_RIVER=CLASSIC_RIVER.map((t,i)=>{
+ if(i===0)return {...make(1,"RRWF",[field("f1","N1 E0"),field("f2","N0 S1 W0 W1"),field("f3","E1 S0")],{roads:[road(["N","E"])]}),id:"MR1"};
+ if(i===3)return {...make(4,"WFWF",[field("f1","N0 S1 W0 W1"),field("f2","N1 E0 E1 S0")]),id:"MR4"};
+ if(i===11)return {...make(12,"WFFF",[field("f1",ALL)],{monastery:true}),id:"MR12"};
+ return {...structuredClone(t),id:"MR"+(i+1)};
+});

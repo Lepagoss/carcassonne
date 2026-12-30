@@ -21,7 +21,7 @@ export function getFeatureInfo(state, target) {
       counts: Object.fromEntries(state.players.map(p =>
         [p.id, followers.filter(m => m.playerId === p.id).length])),
     };
-    if (feature.type === "monastery") return { ...common, missing: feature.missing };
+    if (feature.type === "monastery" || feature.type==="garden") return { ...common, missing: feature.missing };
     if (feature.type === "field") {
       const cities = Array.from(feature.cities, id => {
         const city = index.features.get(id);
@@ -50,7 +50,7 @@ export function previewMove(state, move) {
     scores: getScores(next),
     scoreDelta: Object.fromEntries(next.players.map((p, i) =>
       [p.id, p.score - state.players[i].score])),
-    events: next.lastEvents.filter(e => e.type !== "tile_returned_to_deck"),
+    events: next.lastEvents.filter(e => e.type !== "tile_returned_to_deck" && e.type!=="tile_discarded"),
     winnerIds: next.winnerIds,
     finalBreakdown: next.finalBreakdown,
   };

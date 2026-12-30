@@ -1,9 +1,21 @@
 import { BASE_TILES } from "../../data/tiles-base.js";
-import { CLASSIC_RIVER } from "../../data/tiles-river.js";
-const base = new Map(BASE_TILES.map(tile=>[tile.id,tile]));
-const classicRiver = new Map([...base,...CLASSIC_RIVER.map(tile=>[tile.id,tile])]);
+import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
+// Eight garden-bearing physical copies in both official Big Box tile tables (p.22).
+const gardenTypes=new Set(["E","H","I","M","N","R","U","V"]);
+export const BASE_WITH_GARDENS=BASE_TILES.flatMap(tile=>gardenTypes.has(tile.id)
+  ? [{...tile,count:tile.count-1},{...tile,id:tile.id+".g",count:1,garden:true}]
+  : [tile]);
+const maps=new Map();
 export function tileDefinitions(state) {
-  return state?.version===2 && state.ruleset?.edition==="classic-2.1" &&
-    state.ruleset?.expansions.includes("river") ? classicRiver : base;
+  const isOfficial=state?.version===2, modules=isOfficial?state.ruleset?.expansions??[]:[];
+  const abbot=modules.includes("abbot"),river=modules.includes("river");
+  const edition=river?state.ruleset.edition:"base";
+  const key=edition+":"+abbot;
+  if(!maps.has(key)){
+    const land=abbot?BASE_WITH_GARDENS:BASE_TILES;
+    const riverTiles=river?(edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER):[];
+    maps.set(key,new Map([...land,...riverTiles].map(t=>[t.id,t])));
+  }
+  return maps.get(key);
 }
 export function tileDefinition(state,id){return tileDefinitions(state).get(id);}

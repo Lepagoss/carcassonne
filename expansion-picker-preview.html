@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TileArena — выбор дополнений (черновик)</title>
+<style>
+:root{color-scheme:dark;--bg:#141716;--panel:#202623;--ink:#f2eee4;--dim:#b3beb6;--accent:#edd18a;--line:#45524a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(920px,100%);margin:0 auto;padding:24px 18px 90px}
+h1{font-size:clamp(25px,5vw,36px);line-height:1.15;margin:6px 0 10px}h2{font-size:17px;margin:12px 0}p{margin:4px 0 16px;color:var(--dim)}
+.badge{color:var(--accent);font-weight:700;font-size:12px;letter-spacing:.07em;text-transform:uppercase}
+.panel{padding:18px;margin:12px 0;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.row{display:flex;flex-wrap:wrap;gap:8px}
+button,select{font:inherit;color:var(--ink);background:#303a34;border:1px solid #536459;border-radius:10px;padding:10px 12px}
+button{cursor:pointer}button[aria-pressed=true]{border-color:var(--accent);background:#443c27;color:var(--accent)}
+.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(236px,1fr));gap:10px}
+.card{display:flex;align-items:center;gap:12px;border:1px solid #536459;border-radius:12px;padding:10px;cursor:pointer;background:#28312c}
+.card:has(input:checked){border-color:var(--accent);background:#393727}.card input{width:20px;height:20px;accent-color:var(--accent)}
+.label{flex:1}.label strong{font-size:15px}.label small{display:block;color:var(--dim);font-size:12px}.status{font-size:11px;color:#c3b38b;text-transform:uppercase}
+.footer{position:sticky;bottom:0;background:#141716f0;border-top:1px solid var(--line);padding:14px;border-radius:12px;display:grid;gap:8px}
+.footer strong{font-size:17px}.primary{color:#151712;background:var(--accent);font-weight:700}.error{color:#efb0a7}pre{white-space:pre-wrap;word-break:break-word;font:12px/1.45 monospace;color:#c2d2c5}
+</style></head>
+<body><main><div class="badge">TileArena / прототип • не создаёт комнату</div><h1>Настрой правила партии</h1><p>Сначала выбери редакцию, затем любые доступные дополнения. Все экспериментальные правила сейчас выключены для настоящих игр.</p>
+<section class="panel"><h2>1. Редакция</h2><div class="row"><button id="classic" aria-pressed="true">Классика 2015–2021</button><button id="modern" aria-pressed="false">Обновление 2025</button></div><p id="editionHint" style="margin-top:10px"></p></section>
+<section class="panel"><h2>2. Набор</h2><div class="row"><button id="base">База</button><button id="mini">Река и аббат</button><button id="starter">Стартовый набор</button><button id="all">Все модули (план)</button></div></section>
+<section class="panel"><h2>3. Дополнения</h2><div id="catalog" class="catalog"></div></section>
+<section class="panel"><h2>4. Настройки комнаты</h2><div class="row"><label>Игроков: <select id="seats"></select></label><label id="startLabel" hidden>Старт: <select id="start"><option value="standard">Обычный / Река I</option><option value="river-ii">Река II</option><option value="river-i-ii">Река I + II</option><option value="count-city">Город графа</option></select></label></div><p>Таймер, приватность и показ остатков тайлов остаются отдельными настройками.</p></section>
+<div class="footer"><strong id="summary"></strong><span id="error" class="error" role="alert"></span><button id="draft" class="primary">Показать черновик настроек</button><pre id="result" hidden></pre></div>
+</main><script type="module" src="./src/ui/expansion-picker-preview.js"></script></body></html>

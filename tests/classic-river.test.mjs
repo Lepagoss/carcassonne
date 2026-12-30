@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { createOfficialBaseGame, createGame, applyMove, getValidPlacements, getValidMeepleSpots, getRemainingTiles } from "../src/engine/index.js";
-import { CLASSIC_RIVER } from "../data/tiles-river.js";
+import { CLASSIC_RIVER, MODERN_RIVER } from "../data/tiles-river.js";
 import { buildFeatures,segmentKey } from "../src/engine/dsu.js";
 import { tileDefinitions } from "../src/engine/tile-registry.js";
 import { riverStep } from "../src/engine/river.js";
 const cfg={edition:"classic-2.1",expansions:["river"]};
 const dirs=["N","E","S","W"];
-assert.equal(CLASSIC_RIVER.length,12);
-for(const tile of CLASSIC_RIVER){
+assert.equal(CLASSIC_RIVER.length,12); assert.equal(MODERN_RIVER.length,12);
+for(const tile of [...CLASSIC_RIVER,...MODERN_RIVER]){
  const ports=tile.fields.flatMap(f=>f.ports);
  assert.equal(ports.length,new Set(ports).size);
  for(const dir of dirs){
@@ -30,17 +30,18 @@ const index=buildFeatures(board,tileDefinitions(a));
 assert.equal(index.bySegment.get(segmentKey(0,0,"f1")),index.bySegment.get(segmentKey(1,0,"f1")));
 assert.notEqual(index.bySegment.get(segmentKey(0,0,"f1")),index.bySegment.get(segmentKey(1,0,"f2")));
 let games=0,discards=0;
-for(let n=2;n<=5;n++)for(let seed=0;seed<24;seed++){
- let state=createOfficialBaseGame({...cfg,seed,players:Array.from({length:n},(_,i)=>({name:"P"+i}))});
+for(const edition of ["classic-2.1","modern-2025"])for(let n=2;n<=5;n++)for(let seed=0;seed<24;seed++){
+ const prefix=edition==="classic-2.1"?"CR":"MR";
+ let state=createOfficialBaseGame({...cfg,edition,seed,players:Array.from({length:n},(_,i)=>({name:"P"+i}))});
  let moves=0;
  while(state.phase==="playing"){
   const choices=getValidPlacements(state);
   assert.ok(choices.length);
   assert.ok(Object.values(getRemainingTiles(state)).every(x=>x>=0));
   const place=choices[(seed*13+moves*17)%choices.length];
-  if(moves<11){assert.match(state.currentTileId,/^CR/);assert.equal(new Set(choices.map(c=>c.x+","+c.y)).size,1);}
-  else assert.doesNotMatch(state.currentTileId,/^CR/);
-  if(moves===10)assert.equal(state.currentTileId,"CR12");
+  if(moves<11){assert.ok(state.currentTileId.startsWith(prefix));assert.equal(new Set(choices.map(c=>c.x+","+c.y)).size,1);}
+  else assert.ok(!state.currentTileId.startsWith(prefix));
+  if(moves===10)assert.equal(state.currentTileId,prefix+"12");
   const spots=getValidMeepleSpots(state,place);
   assert.ok(spots.every(s=>s.type!=="river"));
   const meeple=spots.length && (seed+moves)%3!==0?spots[(seed+moves)%spots.length]:null;
@@ -53,5 +54,5 @@ for(let n=2;n<=5;n++)for(let seed=0;seed<24;seed++){
  assert.equal(state.river.tip,null);assert.ok(state.winnerIds.length);
  games++;discards+=state.discardedTiles.length;
 }
-function numberRiverTiles(state){return Object.values(state.board).filter(t=>t.tileId.startsWith("CR")).length;}
-console.log("Classic River:",games,"complete games,",discards,"discarded regular tiles.");
+function numberRiverTiles(state){return Object.values(state.board).filter(t=>/^[CM]R/.test(t.tileId)).length;}
+console.log("Both River drafts:",games,"complete games,",discards,"discarded regular tiles.");
