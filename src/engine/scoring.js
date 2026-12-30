@@ -1,16 +1,16 @@
 // @ts-check
-import { BASE_TILES } from "../../data/tiles-base.js";
+import { tileDefinitions } from "./tile-registry.js";
 import { buildFeatures } from "./dsu.js";
 import { coordKey } from "./geometry.js";
 
 /** @typedef {import("./types.js").GameState} State */
-const tiles = new Map(BASE_TILES.map(t => [t.id, t]));
+
 const categories = /** @type {const} */ ({
   city: "cities", field: "fields", road: "roads", monastery: "monasteries",
 });
 
 /** @param {State["board"]} board */
-function* objects(board, { features } = buildFeatures(board)) {
+function* objects(board, { features }, tiles) {
   for (const { type, segments, openEdges, cities } of features.values()) {
     const complete = type !== "field" && openEdges === 0;
     let points = 0;
@@ -46,8 +46,8 @@ function* objects(board, { features } = buildFeatures(board)) {
 }
 
 /** @param {State} state @param {boolean} [completed] */
-export function* inspectFeatures(state, completed, index = buildFeatures(state.board)) {
-  for (const object of objects(state.board, index)) {
+export function* inspectFeatures(state, completed, index = buildFeatures(state.board,tileDefinitions(state))) {
+  for (const object of objects(state.board, index,tileDefinitions(state))) {
     if (completed !== undefined && object.complete !== completed) continue;
     const counts = new Map();
     const followers = [];

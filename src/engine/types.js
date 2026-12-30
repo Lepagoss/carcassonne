@@ -52,6 +52,7 @@ export {};
  *   version: 1 | 2,
  *   ruleset?: {edition:string,expansions:string[],start:string,unplaceableTile:string},
  *   discardedTiles?: string[],
+ *   river?: {tip:{x:number,y:number,direction:"N"|"E"|"S"|"W"}|null,lastBend:"left"|"right"|null,deck:string[]},
  *   phase: "playing" | "finished",
  *   turnNumber: number,
  *   players: PlayerState[],

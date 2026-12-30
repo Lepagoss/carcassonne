@@ -1,5 +1,6 @@
 // @ts-check
 import { buildFeatures } from "./dsu.js";
+import { tileDefinitions } from "./tile-registry.js";
 import { EngineError } from "./errors.js";
 import { applyMove } from "./game.js";
 import { getScores, inspectFeatures } from "./scoring.js";
@@ -9,7 +10,7 @@ import { getScores, inspectFeatures } from "./scoring.js";
 
 /** @param {State} state @param {Target} target */
 export function getFeatureInfo(state, target) {
-  const index = buildFeatures(state.board);
+  const index = buildFeatures(state.board,tileDefinitions(state));
   for (const feature of inspectFeatures(state, undefined, index)) {
     const { type, segments, complete, points, followers, playerIds } = feature;
     if (!segments.some(s => s.x === target?.x && s.y === target.y &&

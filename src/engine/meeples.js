@@ -1,5 +1,5 @@
 // @ts-check
-import { BASE_TILES } from "../../data/tiles-base.js";
+import { tileDefinitions, tileDefinition } from "./tile-registry.js";
 import { buildFeatures, segmentKey } from "./dsu.js";
 import { coordKey } from "./geometry.js";
 import { EngineError } from "./errors.js";
@@ -8,10 +8,10 @@ import { validatePlacement } from "./placements.js";
 /** @param {import("./types.js").GameState} state @param {import("./types.js").Move} move */
 function candidates(state, move) {
   const { x, y, rotation } = move;
-  const tile = BASE_TILES.find(t => t.id === state.currentTileId);
+  const tile = tileDefinition(state,state.currentTileId);
   if (!tile) throw new EngineError("INVALID_TILE");
   const board = { ...state.board, [coordKey(x, y)]: { x, y, rotation, tileId: tile.id } };
-  const { bySegment } = buildFeatures(board);
+  const { bySegment } = buildFeatures(board,tileDefinitions(state));
   const taken = new Set();
   for (const cell of Object.values(state.board)) {
     if (cell.meeple) taken.add(bySegment.get(segmentKey(cell.x, cell.y, cell.meeple.segmentId)));

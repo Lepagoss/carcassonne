@@ -6,6 +6,8 @@ import { coordKey } from "./geometry.js";
 import { validateMove } from "./meeples.js";
 import { scoreCompleted, finishGame } from "./scoring.js";
 import { normalizeRuleset } from "./ruleset-config.js";
+import { createClassicRiver, riverStep } from "./river.js";
+import { getValidPlacements } from "./placements.js";
 
 /** @typedef {import("./types.js").GameState} State */
 /** @typedef {{name:string, id?:string, color?:string}} PlayerInput */
@@ -32,6 +34,12 @@ function createPlayers(inputs) {
 
 /** @param {State} draft */
 function drawNext(draft) {
+  if (draft.river?.tip) {
+    const next = draft.river.deck.pop();
+    if (!next || !getValidPlacements(draft,next).length) throw new EngineError("RIVER_BLOCKED");
+    draft.currentTileId=next;
+    return;
+  }
   const { deck, currentTileId, events } = draft.version === 2 ? drawOfficialPlayableTile(draft) : drawPlayableTile(draft);
   if (draft.version === 2) {
     for (const event of events) if (event.type === "tile_discarded") draft.discardedTiles.push(event.tileId);
@@ -51,13 +59,13 @@ export function createGame(options = {}) {
 }
 
 /**
- * Experimental official base game only, offline. Reject unsupported rules
+ * Experimental official engine, offline (base and classic River I). Reject unsupported rules
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
 export function createOfficialBaseGame({edition, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if (ruleset.expansions.length) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if (ruleset.expansions.some(id=>id!=="river") || (ruleset.expansions.includes("river")&&edition!=="classic-2.1")) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options}, ruleset);
 }
 
@@ -75,8 +83,12 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
     finalBreakdown: null, winnerIds: [], lastMove: null, lastEvents: [],
   };
   if (ruleset) {
-    state.ruleset = { edition:ruleset.edition, expansions:[], start:"standard", unplaceableTile:"discard" };
+    state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start, unplaceableTile:"discard" };
     state.discardedTiles = [];
+    if (ruleset.start==="river-i") {
+      state.river=createClassicRiver(options);
+      state.board["0,0"].tileId="CR1";
+    }
   }
   drawNext(state);
   return state;
@@ -88,6 +100,7 @@ export function applyMove(state, move) {
   const tileId = state.currentTileId;
   if (!tileId) throw new EngineError("INVALID_TILE");
   const next = structuredClone(state);
+  if(state.river?.tip)Object.assign(next.river,riverStep(state,tileId,move));
   const player = next.players[next.currentPlayerIndex];
   const playerId = player.id;
   const { x, y, rotation } = move;

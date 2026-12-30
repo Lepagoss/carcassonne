@@ -4,7 +4,7 @@ import { BASE_TILES } from "../../data/tiles-base.js";
 import { getValidPlacements } from "./placements.js";
 
 /** @param {string|number} seed */
-function seededRandom(seed) {
+export function seededRandom(seed) {
   let state = 2166136261;
   const text = String(seed);
   for (let i = 0; i < text.length; i++) {
@@ -41,7 +41,7 @@ export function createDeck({ seed, shuffleFn } = {}) {
 }
 
 /** @param {string[]} deck @param {() => number} random */
-function shuffle(deck, random) {
+export function shuffle(deck, random) {
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
