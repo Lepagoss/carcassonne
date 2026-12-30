@@ -1,3 +1,4 @@
+import {recordMessageAward} from "./message-ledger.js";
 import {removeAcrobat} from "./circus-rules.js";
 import {removeShepherd,farmerAllowedByShepherd} from "./sheep-rules.js";
 // Expansion 3 mechanics only. This reducer deliberately is not wired into the
@@ -183,9 +184,9 @@ export function classicFairyStartBonus(state){
  if(!classic(next)||next.fantasy.lastFairyStartTurn===next.turnNumber)return next;
  next.fantasy.lastFairyStartTurn=next.turnNumber;
  if(!next.bonusTurn)next.fantasy.fairyStartPaid=false;
- if(!next.fantasy.fairyStartPaid&&f?.acrobatPyramid){const id=next.players[next.currentPlayerIndex].id,n=next.circus?.acrobats.filter(a=>same(a,f)&&a.playerId===id).length??0;if(n){playerById(next,id).score+=n;next.fantasy.fairyStartPaid=true;}return next;}
+ if(!next.fantasy.fairyStartPaid&&f?.acrobatPyramid){const id=next.players[next.currentPlayerIndex].id,n=next.circus?.acrobats.filter(a=>same(a,f)&&a.playerId===id).length??0;if(n){playerById(next,id).score+=n;recordMessageAward(next,id,n);next.fantasy.fairyStartPaid=true;}return next;}
  if(!next.fantasy.fairyStartPaid&&f?.playerId===next.players[next.currentPlayerIndex].id&&(assignedFairy(next,at(next,f))||f.castleId&&next.buildings?.castles.some(c=>c.id===f.castleId&&c.figure?.playerId===f.playerId))){
-   playerById(next,f.playerId).score++;next.fantasy.fairyStartPaid=true;
+   playerById(next,f.playerId).score++;recordMessageAward(next,f.playerId,1);next.fantasy.fairyStartPaid=true;
  }
 
  return next;
@@ -193,7 +194,7 @@ export function classicFairyStartBonus(state){
 // Applied by the scoring pipeline before the scored follower is removed.
 export function fairyScoreBonus(next,cell,m=followersAt(cell)[0]){
  if(!assignedFairy(next,cell,m))return 0;
- playerById(next,m.playerId).score+=3;
+ playerById(next,m.playerId).score+=3;recordMessageAward(next,m.playerId,3);
  next.fantasy.fairy=classic(next)?{x:cell.x,y:cell.y}:null;
  return 3;
 }

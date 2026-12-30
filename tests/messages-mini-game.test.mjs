@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
-import {enumerateMessageProfiles,enumerateMessageFlyingProfiles,enumerateMessageTraderProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
-import {createOfficialBaseGame,getOfficialMessageOptions,canRecallAbbot,applyMove,getOfficialFlightOptions} from "../src/engine/game.js";
+import {enumerateMessageProfiles,enumerateMessageFlyingProfiles,enumerateMessageTraderProfiles,enumerateMessageDragonProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {createOfficialBaseGame,getOfficialMessageOptions,canRecallAbbot,applyMove,getOfficialFlightOptions,getClassicFantasyOptions} from "../src/engine/game.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
 import {getValidPlacements} from "../src/engine/placements.js";
 import {getValidMeepleSpots} from "../src/engine/meeples.js";
+import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {getValidSpecialSpots} from "../src/engine/traders.js";
 import {followersAt,specialsAt} from "../src/engine/pieces.js";
 import {seededRandom} from "../src/engine/deck.js";
 import {previewMove} from "../src/engine/preview.js";
 assert.throws(()=>createOfficialBaseGame({edition:"classic-2.1",expansions:["messages-mini"]}));
 assert.throws(()=>createOfficialBaseGame({edition:"modern-2025",expansions:["messages-mini","tower"],experimentalMessages:true}));
-const profiles=process.env.MSG_TRADERS?enumerateMessageTraderProfiles():process.env.MSG_FLY?enumerateMessageFlyingProfiles():enumerateMessageProfiles();assert.equal(profiles.length,process.env.MSG_TRADERS?144:72);
+const profiles=process.env.MSG_DRAGON?enumerateMessageDragonProfiles():process.env.MSG_TRADERS?enumerateMessageTraderProfiles():process.env.MSG_FLY?enumerateMessageFlyingProfiles():enumerateMessageProfiles();assert.equal(profiles.length,process.env.MSG_DRAGON?288:process.env.MSG_TRADERS?144:72);
 const selected=profiles.slice(Number(process.env.MSG_START??0),Number(process.env.MSG_START??0)+Number(process.env.MSG_LIMIT??profiles.length));
 const keys=new Set();for(const p of selected){const k=await profileDigest(p);assert.ok(!keys.has(k));keys.add(k);assert.equal(offlineProfile(p).trainingEligible,false);}
-let games=0,steps=0,allocations=0,draws=0,extraTurns=0,returned=0,chains=0,previews=0,minority=0,flights=0,landings=0,pigChoices=0,specials=0,builderTurns=0;const cardCounts={};
+let games=0,steps=0,allocations=0,draws=0,extraTurns=0,returned=0,chains=0,previews=0,minority=0,flights=0,landings=0,pigChoices=0,specials=0,builderTurns=0,dragonSteps=0,fairies=0,portals=0;const cardCounts={};
 for(const profile of selected){
  const seed="messages:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
  let session=createOfficialSession({...profile,seed,players:Array.from({length:profile.playerCount},(_,i)=>({id:"p"+i,name:"P"+i}))});
@@ -26,6 +27,7 @@ for(const profile of selected){
    assert.equal(player.meeplesLeft+on.filter(m=>!m.piece).length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="normal"?1:0),7);if(player.bigLeft!==undefined)assert.equal(player.bigLeft+on.filter(m=>m.piece==="big").length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="big"?1:0),1);if(player.abbotLeft!==undefined)assert.equal(player.abbotLeft+on.filter(m=>m.piece==="abbot").length,1);
   }
   if(s.ruleset.expansions.includes("traders-builders"))for(const p of s.players){const pieces=Object.values(s.board).flatMap(specialsAt).filter(m=>m.playerId===p.id);assert.equal(p.pigLeft+pieces.filter(m=>m.type==="pig").length,1);assert.equal(p.builderLeft+pieces.filter(m=>m.type==="builder").length+(s.pendingBuilder&&s.players[s.currentPlayerIndex].id===p.id?1:0),1);}
+  if(s.fantasy?.pending||s.pendingFairy){const q=s.pendingFairy;let action;if(q){action={chooseFairy:rand()<.8?choose(q.options):null};if(action.chooseFairy)fairies++;}else{const d=dragonDecision(s);action=d.kind==="return-hoard"?{dragonHoard:choose(d.options)}:{dragonDirection:choose(d.options)};dragonSteps++;}session=submitOfficialMove(session,obs.decisionActorId,action);continue;}
   if(s.pendingPigChoices?.length){assert.equal(getOfficialMessageOptions(s),null);session=submitOfficialMove(session,obs.decisionActorId,{returnFarmer:rand()<.5});pigChoices++;continue;}
   if(s.bonusTurn&&!s.messages.pending&&!s.flying?.pending)builderTurns++;
   if(s.flying?.pending){const q=s.flying.pending;assert.equal(getOfficialMessageOptions(s),null);
@@ -57,6 +59,7 @@ for(const profile of selected){
   const spots=getValidMeepleSpots(s,pick);
   let move={...pick,meeple:spots.length&&rand()<.85?choose(spots):null};if(!move.meeple&&canRecallAbbot(s,pick)&&rand()<.6)move.recallAbbot=true;
   if(s.flying){const opts=getOfficialFlightOptions(s,pick);if(opts.length&&rand()<.8){move={...pick,fly:choose(opts)};flights++;session=submitOfficialMove(session,p.id,move);continue;}}
+  if(s.fantasy){const opts=getClassicFantasyOptions(s,pick);if(opts.portal?.length&&rand()<.6){move={...pick,portalMeeple:choose(opts.portal)};portals++;}else if(opts.princess?.length&&rand()<.5)move={...pick,princessRemoval:choose(opts.princess)};else if(opts.fairy?.length&&rand()<.25)move={...pick,fairyTarget:choose(opts.fairy)};}
   if(s.ruleset.expansions.includes("traders-builders")&&rand()<.8){const opts=getValidSpecialSpots(s,move);if(opts.length){move.special=choose(opts);specials++;}}
   if(steps%17===0){const alt=structuredClone(s);alt.messages.deck.reverse();assert.deepEqual(previewMove(s,move),previewMove(alt,move));assert.deepEqual(previewMove(s,move),previewMove(obs,move));previews++;}
   session=submitOfficialMove(session,p.id,move);
@@ -65,4 +68,4 @@ for(const profile of selected){
  for(const p of final.players){assert.deepEqual(final.messages.markers[p.id],{main:p.score,courier:0});}
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,final);games++;console.log("passed",profile.edition,profile.playerCount,profile.expansions.join("+"));
 }
-console.log(JSON.stringify({games,steps,allocations,draws,extraTurns,returned,chains,previews,minority,cardCounts,flights,landings,pigChoices,specials,builderTurns}));
+console.log(JSON.stringify({games,steps,allocations,draws,extraTurns,returned,chains,previews,minority,cardCounts,flights,landings,pigChoices,specials,builderTurns,dragonSteps,fairies,portals}));

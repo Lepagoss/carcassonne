@@ -107,7 +107,12 @@ export function resolveMessageAction(s,id,choice){
  let points=option.kind==="fallback"?2:option.points??0;
  if(option.target){
   const cell=next.board[coordKey(option.target.x,option.target.y)],piece=followersAt(cell).find(q=>matchesFollowerReference(q,{...option.target,playerId:id}));
-  if(!piece)fail();removeFollower(cell,piece);returnFollowerToSupply(player(next,id),piece.piece);cleanupSpecials(next);
+  if(!piece)fail();if(next.fantasy?.fairy?.x===cell.x&&next.fantasy?.fairy?.y===cell.y&&matchesFollowerReference(piece,next.fantasy.fairy)){
+    // Card 8 is not ordinary completed-feature scoring; the fairy does not
+    // grant a second completed-feature bonus on this special return.
+    next.fantasy.fairy=classic(next)?{x:cell.x,y:cell.y}:null;
+  }
+  removeFollower(cell,piece);returnFollowerToSupply(player(next,id),piece.piece);cleanupSpecials(next);
  }
  if(option.kind==="extra-turn"){m.queuedExtra=(m.queuedExtra??0)+1;m.turnExtra=true;}
  player(next,id).score+=points;
