@@ -245,3 +245,5 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 - Mini #3 Ferries + Tower: 864/864 complete matches and exact replays, 156,206 decisions, actual capture and modern watchman message-ledger ordering. Classic Tower + Messages remains gated; no production or training. Distributed learning plan recorded in docs/expansions/distributed-training.md, not activated.
 
 - Mini #3 Ferries + Civic: 2,016 candidate identities, 21/21 endpoint games/exact replay and targeted modern messenger lake endpoint/mandatory ferry-stage case. Full local matrix in progress (756 complete); no production or training.
+
+- Mini #3 Ferries + Classic Count: 19,008 distinct normalized candidates, 60/60 representative complete seeded matches and exact session replay. Targeted actual Robber record and Count entry after ferry placement, full manual test pending. No production or training.

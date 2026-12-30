@@ -267,7 +267,7 @@ export function createGame(options = {}) {
  */
 export function createOfficialBaseGame({edition, experimentalDoubleRiver=false, experimentalTowerSupply=false, experimentalClassicAbbeyEnd=false, experimentalModernCivic=false, classicSixMode=null,classicBazaarMode="auction", classicStart="standard",experimentalClassicRiverII=false,experimentalClassicCountCity=false,classicCountFlags=true,experimentalJousts=false,experimentalSiege=false,experimentalBridgeOnly=false,experimentalBuildings=false,experimentalSheep=false,experimentalCircus=false,experimentalFlying=false,experimentalMessages=false,experimentalFerries=false, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions,classicSixMode,classicStart,classicCountFlags,classicBazaarMode});
-  if(experimentalFerries!==ruleset.expansions.includes("ferries")||(experimentalFerries&&ruleset.expansions.some(x=>!["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors"].includes(x))))throw new RangeError("Ferries experiment supports through Civic and early minis only");
+  if(experimentalFerries!==ruleset.expansions.includes("ferries")||(experimentalFerries&&ruleset.expansions.some(x=>!["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(x))))throw new RangeError("Ferries experiment supports through classic Count and early minis only");
   if(ruleset.expansions.includes("messages-mini")&&(!experimentalMessages||ruleset.expansions.some(x=>!["messages-mini","abbot","river","inns-cathedrals","ferries","flying-machines","traders-builders","princess-dragon","dragon-fairy","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber","jousts-crests","sieges-defenders","castles-bridges","bridges-castles-bazaars","hills-sheep","sheep-shepherds","under-big-top","circus-artists"].includes(x))))throw new RangeError("Messages mini experiment incomplete");
   if(experimentalMessages&&ruleset.expansions.includes("bridges-castles-bazaars")&&ruleset.classicBazaarMode!=="draft")throw new RangeError("Messages + Bazaar auction marker payment unspecified");
   if(experimentalMessages&&!ruleset.expansions.includes("messages-mini"))throw new RangeError("Messages mini required");
@@ -500,10 +500,11 @@ function resolveMove(state, move, advance) {
     next.lastMove.footprint=[{x,y,tileId:placement.tileId,rotation},{x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation}];
     next.lastEvents.push({type:"tile_placed",playerId,x:lake.x,y:lake.y,tileId:lake.tileId,rotation:lake.rotation,cardKey:"double-lake"});
   }
-  if(["king-robber","king-robber-cultists"].includes(next.ruleset?.classicSixMode)){if(classicBuildingsEnabled(next))next.count.deferredRecords=kingRobberCandidates(state,next);else {const records=updateKingRobber(state,next,playerId);next.count=records.count;next.lastEvents=records.lastEvents;}}
+  if(next.ferries&&next.count)next.ferries.countBeforeBoard=structuredClone(state.board);
+  if(!next.ferries&&["king-robber","king-robber-cultists"].includes(next.ruleset?.classicSixMode)){if(classicBuildingsEnabled(next))next.count.deferredRecords=kingRobberCandidates(state,next);else {const records=updateKingRobber(state,next,playerId);next.count=records.count;next.lastEvents=records.lastEvents;}}
   if(Object.hasOwn(move,'joustNomination')&&move.joustNomination!==null&&!next.joust)throw new EngineError('INVALID_JOUST_DECISION');
   if(next.joust&&move.joustNomination!=null){const nominated=nominateJoust(state,next,{x,y},playerId,move.joustNomination);next.joust=nominated.joust;next.lastEvents=nominated.lastEvents;}
-  if(next.count?.cityEnabled){next.count.turnScores=Object.fromEntries(state.players.map(p=>[p.id,p.score]));next.count.deferredPlan=beginCountScoringPlan(state,next,playerId).count.pending;}
+  if(next.count?.cityEnabled){next.count.turnScores=Object.fromEntries(state.players.map(p=>[p.id,p.score]));if(!next.ferries)next.count.deferredPlan=beginCountScoringPlan(state,next,playerId).count.pending;}
   const stagedTrigger=next.civic?.stagedBuilderTriggered??next.sheep?.resumeStage?.builderTriggered;
   if(next.civic)delete next.civic.stagedBuilderTriggered;
   const placedForBuilder=[next.board[coordKey(x,y)],...(double?[Object.values(next.board).find(c=>(tileDefinition(next,c.tileId)?.aliasOf??c.tileId)===DOUBLE_LAKE_B)]:[]),...(state.joust?.insertionCells??[]).map(p=>next.board[coordKey(p.x,p.y)])];
@@ -783,6 +784,15 @@ function finishPlacement(next,advance){
     }
     if(offerFerryRepositions(next)){next.currentTileId=null;return next;}
     next.ferries.lastResolvedTurn=next.turnNumber;
+  }
+  if(next.ferries?.countBeforeBoard){
+    const before={board:next.ferries.countBeforeBoard},actorId=next.lastMove.playerId;
+    delete next.ferries.countBeforeBoard;
+    if(["king-robber","king-robber-cultists"].includes(next.ruleset?.classicSixMode)){
+      if(classicBuildingsEnabled(next))next.count.deferredRecords=kingRobberCandidates(before,next);
+      else{const records=updateKingRobber(before,next,actorId);next.count=records.count;next.lastEvents=records.lastEvents;}
+    }
+    if(next.count?.cityEnabled)next.count.deferredPlan=beginCountScoringPlan(before,next,actorId).count.pending;
   }
   if(next.sheep?.stage){
     // In 2025 the civic Step 2 enclosure activation precedes deferred herd scoring.

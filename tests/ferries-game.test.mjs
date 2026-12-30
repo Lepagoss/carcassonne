@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import {enumerateFerryProfiles,enumerateFerryTraderProfiles,enumerateFerryMiniProfiles,enumerateFerryDragonProfiles,enumerateFerryTowerProfiles,enumerateFerryCivicProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
+import {enumerateFerryProfiles,enumerateFerryTraderProfiles,enumerateFerryMiniProfiles,enumerateFerryDragonProfiles,enumerateFerryTowerProfiles,enumerateFerryCivicProfiles,enumerateFerryCountProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
-import {getOfficialFerryOptions,getOfficialFlightOptions,getOfficialMessageOptions,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,canRecallAbbot} from "../src/engine/game.js";
+import {getOfficialFerryOptions,getOfficialFlightOptions,getOfficialMessageOptions,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getOfficialCountOptions,canRecallAbbot} from "../src/engine/game.js";
 import {getValidPlacements} from "../src/engine/placements.js";
 import {getValidMeepleSpots} from "../src/engine/meeples.js";
 import {tileDefinitions} from "../src/engine/tile-registry.js";
@@ -10,8 +10,8 @@ import {followersAt,specialsAt} from "../src/engine/pieces.js";
 import {seededRandom} from "../src/engine/deck.js";
 import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {sampleOfficialLand} from "../src/engine/official-observation.js";
-const profiles=process.env.FERRY_CIVIC?enumerateFerryCivicProfiles():process.env.FERRY_TOWER?enumerateFerryTowerProfiles():process.env.FERRY_DRAGON?enumerateFerryDragonProfiles():process.env.FERRY_MINIS?enumerateFerryMiniProfiles():process.env.FERRY_TRADERS?enumerateFerryTraderProfiles():enumerateFerryProfiles();assert.equal(profiles.length,process.env.FERRY_CIVIC?2016:process.env.FERRY_TOWER?864:process.env.FERRY_DRAGON?576:process.env.FERRY_MINIS?432:72);
-const selected=profiles.slice(+(process.env.FERRY_START??0),+(process.env.FERRY_START??0)+ +(process.env.FERRY_LIMIT??72));let games=0,steps=0,positions=0,repositions=0,declines=0,withoutFollower=0,specials=0,bonusTurns=0,pigChoices=0,flights=0,landings=0,allocations=0,messages=0,dragonSteps=0,fairies=0,portals=0,towerGrowths=0,watchmen=0,floorActions=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0;const keys=new Set();
+const profiles=process.env.FERRY_COUNT?enumerateFerryCountProfiles():process.env.FERRY_CIVIC?enumerateFerryCivicProfiles():process.env.FERRY_TOWER?enumerateFerryTowerProfiles():process.env.FERRY_DRAGON?enumerateFerryDragonProfiles():process.env.FERRY_MINIS?enumerateFerryMiniProfiles():process.env.FERRY_TRADERS?enumerateFerryTraderProfiles():enumerateFerryProfiles();assert.equal(profiles.length,process.env.FERRY_COUNT?19008:process.env.FERRY_CIVIC?2016:process.env.FERRY_TOWER?864:process.env.FERRY_DRAGON?576:process.env.FERRY_MINIS?432:72);
+const selected=profiles.slice(+(process.env.FERRY_START??0),+(process.env.FERRY_START??0)+ +(process.env.FERRY_LIMIT??72));let games=0,steps=0,positions=0,repositions=0,declines=0,withoutFollower=0,specials=0,bonusTurns=0,pigChoices=0,flights=0,landings=0,allocations=0,messages=0,dragonSteps=0,fairies=0,portals=0,towerGrowths=0,watchmen=0,floorActions=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0;const keys=new Set();
 for(const profile of selected){
  const k=await profileDigest(profile);assert.ok(!keys.has(k));keys.add(k);assert.equal(offlineProfile(profile).trainingEligible,false);
  const seed="ferries:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
@@ -22,7 +22,7 @@ for(const profile of selected){
   assert.equal(s.ferries.supply+board.filter(c=>c.ferryPair).length,8);
   assert.equal(board.filter(c=>defs.get(c.tileId).ferryLake&&!c.ferryPair).length,s.ferries.pending?.kind==="place"||s.tower?.resume==="after-tower-placement"&&defs.get(s.lastMove?.tileId)?.ferryLake||s.civic?.stagedMove&&defs.get(s.civic.stagedMove.tileId)?.ferryLake?1:0);
   assert.equal(sampleOfficialLand(obs,"independent").deck.length,obs.knownLandDeckLength);
-  for(const player of s.players){const on=board.flatMap(followersAt).filter(m=>m.playerId===player.id);
+  for(const player of s.players){const on=[...board.flatMap(followersAt),...Object.values(s.count?.districts??{}).flat(),...(s.count?.pending?.released??[])].filter(m=>m.playerId===player.id);
     assert.equal(player.meeplesLeft+on.filter(m=>!m.piece).length+(s.tower?.prisoners??[]).filter(q=>q.ownerId===player.id&&q.piece==="normal").length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="normal"?1:0),7);
     if(player.bigLeft!==undefined)assert.equal(player.bigLeft+on.filter(m=>m.piece==="big").length+(s.tower?.prisoners??[]).filter(q=>q.ownerId===player.id&&q.piece==="big").length+(s.flying?.pending?.actorId===player.id&&s.flying.pending.piece==="big"?1:0),1);
     if(player.abbotLeft!==undefined)assert.equal(player.abbotLeft+on.filter(m=>m.piece==="abbot").length+(s.tower?.prisoners??[]).filter(q=>q.ownerId===player.id&&q.piece==="abbot").length,1);
@@ -47,6 +47,15 @@ for(const profile of selected){
    session=submitOfficialMove(session,obs.decisionActorId,{messageAction:action});
    if(q.kind==="allocate")allocations++;else messages++;
    continue;
+  }
+  if(getOfficialCountOptions(s)){
+   const c=getOfficialCountOptions(s);let action;
+   if(c.kind==="entry"){const o=rand()<.9?choose(c.options):null;action={countAction:{kind:"entry",choice:o?{...o,moveCountTo:choose(c.districts)}:null}};if(o)countEntries++;}
+   else if(c.kind==="feature-order")action={countAction:{kind:"feature-order",key:choose(c.options).key}};
+   else if(c.kind==="release"){const choices=c.figures.filter(()=>rand()<.8).map(f=>({uid:f.uid,target:choose(c.targets)}));action={countAction:{kind:"release",choices}};countReleases+=choices.length;}
+   else if(c.kind==="market-release"){action={countAction:{kind:"market-release",choice:{uid:choose(c.figures).uid,target:choose(c.targets)}}};marketReleases++;}
+   else throw new Error("Unknown Count decision");
+   session=submitOfficialMove(session,obs.decisionActorId,action);continue;
   }
   if(s.civic?.pending){const q=s.civic.pending;let action;
    if(q.kind==="personal"){action={usePersonal:q.mustPlace||rand()<.25};if(action.usePersonal)personal++;}
@@ -104,4 +113,4 @@ for(const profile of selected){
  assert.equal(session.state.phase,"finished");assert.equal(session.state.ferries.pending,null);
  assert.deepEqual(replayOfficialSession(saveOfficialSession(session)).state,session.state);games++;
 }
-console.log(JSON.stringify({games,steps,positions,repositions,declines,withoutFollower,specials,bonusTurns,pigChoices,flights,landings,allocations,messages,dragonSteps,fairies,portals,towerGrowths,watchmen,floorActions,ransoms,captures,personal,civicEnclosures,civicTransfers,classicBarns}));
+console.log(JSON.stringify({games,steps,positions,repositions,declines,withoutFollower,specials,bonusTurns,pigChoices,flights,landings,allocations,messages,dragonSteps,fairies,portals,towerGrowths,watchmen,floorActions,ransoms,captures,personal,civicEnclosures,civicTransfers,classicBarns,countEntries,countReleases,marketReleases}));
