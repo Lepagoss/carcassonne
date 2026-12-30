@@ -2,9 +2,10 @@
 import { tileDefinitions } from "./tile-registry.js";
 import { buildFeatures } from "./dsu.js";
 import { hasTraders,classicPigBonus,goodsBonus } from "./traders.js";
-import { followersAt,removeFollower } from "./pieces.js";
+import { followersAt,removeFollower,identityFields,matchesFollowerReference,returnFollowerToSupply } from "./pieces.js";
 import {watchmenFinalBonus} from "./tower-rules.js";
 import { fairyScoreBonus,fairyFinalBonus } from "./dragon-rules.js";
+import {civicMajority,barnFinalBonus} from "./civic-rules.js";
 import { coordKey } from "./geometry.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -64,18 +65,19 @@ export function* inspectFeatures(state, completed, index = buildFeatures(state.b
   for (const object of objects(state.board, index,tileDefinitions(state),state.ruleset?.expansions.includes("abbot"),state.ruleset?.edition==="classic-2.1")) {
     if (completed !== undefined && object.complete !== completed) continue;
     const counts = new Map();
-    const followers = [];
+    const followers = [], civicFollowers=[];
     for (const segment of object.segments) {
       const { x, y, segmentId } = segment;
       for(const m of followersAt(state.board[coordKey(x,y)])){
         if(m.segmentId!==segmentId||m.type!==object.type)continue;
         counts.set(m.playerId,(counts.get(m.playerId)??0)+(m.piece==="big"?2:1));
-        followers.push({...segment,playerId:m.playerId,featureType:m.type,...(m.piece?{piece:m.piece}:{})});
+        civicFollowers.push(m);
+        followers.push({...segment,playerId:m.playerId,featureType:m.type,...(m.piece?{piece:m.piece}:{}),...identityFields(m)});
       }
     }
     if (completed !== undefined && !followers.length) continue;
     const max = Math.max(...counts.values());
-    const playerIds = state.players.map(p => p.id).filter(id => counts.get(id) === max);
+    const playerIds = state.civic?civicMajority(state,object,civicFollowers):state.players.map(p => p.id).filter(id => counts.get(id) === max);
     yield { ...object, followers, playerIds };
   }
 }
@@ -86,12 +88,10 @@ export function scoreCompleted(draft) {
   for (const { type, segments, points, followers, playerIds } of inspectFeatures(draft, true)) {
     for (const p of draft.players) {
       if (playerIds.includes(p.id)) p.score += points;
-      p.meeplesLeft += followers.filter(m => m.playerId === p.id && m.piece!=="abbot" && m.piece!=="big").length;
-      if(followers.some(m=>m.playerId===p.id&&m.piece==="abbot"))p.abbotLeft=1;
-      if(followers.some(m=>m.playerId===p.id&&m.piece==="big"))p.bigLeft=1;
+      for(const follower of followers)if(follower.playerId===p.id)returnFollowerToSupply(p,follower.piece);
     }
     for(const f of followers){
-      const cell=draft.board[coordKey(f.x,f.y)],m=followersAt(cell).find(x=>x.playerId===f.playerId&&x.segmentId===f.segmentId);
+      const cell=draft.board[coordKey(f.x,f.y)],m=followersAt(cell).find(x=>matchesFollowerReference(x,f));
       if(draft.fantasy)fairyScoreBonus(draft,cell,m);
       removeFollower(cell,m);
     }
@@ -114,6 +114,9 @@ export function getScores(state) {
         byPlayer[id].pending[categories[feature.type]] += points;
         byPlayer[id].total += points;
       }
+    }
+    if(state.civic&&state.ruleset.edition==="classic-2.1")for(const player of state.players){
+      const points=barnFinalBonus(state,player.id);byPlayer[player.id].pending.fields+=points;byPlayer[player.id].total+=points;
     }
     if(state.tower&&state.ruleset.edition==="modern-2025")for(const player of state.players){
       const points=watchmenFinalBonus(state,player.id);byPlayer[player.id].pending.towers=points;byPlayer[player.id].total+=points;

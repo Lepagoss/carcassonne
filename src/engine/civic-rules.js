@@ -5,7 +5,7 @@ export {ABBEY_TILE,TOWN_HALL_TILE};
 import {coordKey,getNeighbor,rotatePort} from "./geometry.js";
 import {buildFeatures,segmentKey} from "./dsu.js";
 import {tileDefinition,tileDefinitions} from "./tile-registry.js";
-import {followersAt,addFollower,removeFollower} from "./pieces.js";
+import {followersAt,addFollower,removeFollower,matchesFollowerReference} from "./pieces.js";
 import {classicPigBonus,cleanupSpecials} from "./traders.js";
 import {fairyScoreBonus} from "./dragon-rules.js";
 import {EngineError} from "./errors.js";
@@ -44,8 +44,7 @@ export function personalTileOptions(s,id=actor(s)){
 }
 function removePiece(s,cell,m,{giveBack=true}={}){
  const fairy=s.fantasy?.fairy;
- if(same(fairy,cell)&&fairy.playerId===m.playerId&&fairy.segmentId===m.segmentId&&
-   (fairy.uid?fairy.uid===m.uid:!fairy.piece||fairy.piece===m.piece))s.fantasy.fairy=classic(s)?pos(cell):null;
+ if(same(fairy,cell)&&matchesFollowerReference(m,fairy))s.fantasy.fairy=classic(s)?pos(cell):null;
  removeFollower(cell,m);
  if(giveBack)player(s,m.playerId)[supplyKey(m.piece)]++;
  cleanupSpecials(s);

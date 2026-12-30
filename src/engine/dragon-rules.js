@@ -5,7 +5,7 @@ import { buildFeatures,segmentKey } from "./dsu.js";
 import { tileDefinition,tileDefinitions } from "./tile-registry.js";
 import { seededRandom,shuffle } from "./deck.js";
 import { cleanupSpecials } from "./traders.js";
-import { followersAt,specialsAt,removeFollower,removeSpecialPiece } from "./pieces.js";
+import { followersAt,specialsAt,removeFollower,removeSpecialPiece,identityFields,matchesFollowerReference,returnFollowerToSupply } from "./pieces.js";
 import { EngineError } from "./errors.js";
 const dirs=["N","E","S","W"], same=(a,b)=>!!a&&!!b&&a.x===b.x&&a.y===b.y;
 const classic=state=>state.ruleset.edition==="classic-2.1";
@@ -18,12 +18,12 @@ export function initDragonState(state){
 }
 function assignedFairy(next,cell,m){
  const f=next.fantasy.fairy;
- return same(f,cell)&&!!f.playerId&&(m?[m]:followersAt(cell)).some(x=>x.playerId===f.playerId&&x.segmentId===f.segmentId);
+ return same(f,cell)&&!!f.playerId&&(m?[m]:followersAt(cell)).some(x=>matchesFollowerReference(x,f));
 }
 export function removeDragonFollower(next,cell,m=followersAt(cell)[0],eventType="dragon_removed"){
  if(!m)return;
  const player=playerById(next,m.playerId);
- if(m.piece==="big")player.bigLeft=1;else if(m.piece==="abbot")player.abbotLeft=1;else player.meeplesLeft++;
+ returnFollowerToSupply(player,m.piece);
  if(assignedFairy(next,cell,m))next.fantasy.fairy=classic(next)?{x:cell.x,y:cell.y}:null;
  removeFollower(cell,m);
  next.lastEvents.push({type:eventType,playerId:m.playerId,x:cell.x,y:cell.y,segmentId:m.segmentId,piece:m.piece??"normal"});
@@ -146,10 +146,10 @@ export function assignFairy(state,actorId,pos,{eligible=false}={}){
  // Eligibility comes from authoritative action/score phase (classic skip;
  // modern completed road/city with no points). Never infer it from client input.
  const next=structuredClone(state),cell=at(next,pos);
- const options=followersAt(cell).filter(m=>m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId));
+ const options=followersAt(cell).filter(m=>m.playerId===actorId&&(!pos.segmentId||m.segmentId===pos.segmentId)&&(!pos.uid||m.uid===pos.uid));
  if(!eligible||actorId!==next.players[next.currentPlayerIndex].id||options.length!==1||next.fantasy.pending)
    throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
- next.fantasy.fairy={x:pos.x,y:pos.y,playerId:actorId,segmentId:options[0].segmentId};
+ next.fantasy.fairy={x:pos.x,y:pos.y,playerId:actorId,segmentId:options[0].segmentId,...identityFields(options[0])};
  return next;
 }
 export function classicFairyStartBonus(state){
@@ -175,12 +175,12 @@ export function princessTargets(state,newCell,citySegmentId){
  const index=buildFeatures(state.board,tileDefinitions(state));
  const root=index.bySegment.get(segmentKey(newCell.x,newCell.y,citySegmentId));
  if(!root||index.features.get(root)?.type!=="city")return [];
- return Object.values(state.board).filter(cell=>!same(cell,newCell)).flatMap(cell=>followersAt(cell).filter(m=>m.type==="city"&&index.bySegment.get(segmentKey(cell.x,cell.y,m.segmentId))===root).map(m=>({x:cell.x,y:cell.y,playerId:m.playerId,segmentId:m.segmentId})));
+ return Object.values(state.board).filter(cell=>!same(cell,newCell)).flatMap(cell=>followersAt(cell).filter(m=>m.type==="city"&&index.bySegment.get(segmentKey(cell.x,cell.y,m.segmentId))===root).map(m=>({x:cell.x,y:cell.y,playerId:m.playerId,segmentId:m.segmentId,...identityFields(m)})));
 }
 export function removePrincessTarget(state,newCell,citySegmentId,target){
- if(!princessTargets(state,newCell,citySegmentId).some(p=>same(p,target)&&p.playerId===target.playerId&&p.segmentId===target.segmentId))throw new EngineError("PRINCESS_INVALID_TARGET");
+ if(!princessTargets(state,newCell,citySegmentId).some(p=>same(p,target)&&matchesFollowerReference(p,target)))throw new EngineError("PRINCESS_INVALID_TARGET");
  const next=structuredClone(state);
- const cell=at(next,target),m=followersAt(cell).find(m=>m.playerId===target.playerId&&m.segmentId===target.segmentId);
+ const cell=at(next,target),m=followersAt(cell).find(m=>matchesFollowerReference(m,target));
  removeDragonFollower(next,cell,m,"princess_removed");cleanupSpecials(next);
  return next;
 }

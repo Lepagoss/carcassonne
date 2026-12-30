@@ -435,7 +435,7 @@ export function getClassicFantasyOptions(state,move){
   const tile=tileDefinition(state,state.currentTileId),next=structuredClone(state);
   if(tile.id===DOUBLE_LAKE_A)next.board=putDoubleLake({...state,board:next.board},move);
   else next.board[coordKey(move.x,move.y)]={x:move.x,y:move.y,rotation:move.rotation,tileId:tile.id,meeple:null};
-  const fairy=!isClassic(state)?[]:Object.values(state.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===state.players[state.currentPlayerIndex].id).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
+  const fairy=!isClassic(state)?[]:Object.values(state.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===state.players[state.currentPlayerIndex].id).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId,...(m.uid?{uid:m.uid}:{})})));
   return {fairy,princess:tile.symbol==="princess"?princessTargets(next,move,tile.princessSegmentId):[],portal:tile.symbol==="portal"?remotePortalOptions(next).filter(o=>o.x!==move.x||o.y!==move.y):[]};
 }
 function completeTurn(next,advance){
@@ -464,7 +464,7 @@ export function applyPigChoice(state,actorId,returnFarmer){
 function afterScoring(next,advance){
   if(next.fantasy&&!isClassic(next)&&next.fantasy.fairyEligible){
     const actorId=next.players[next.currentPlayerIndex].id;
-    const options=Object.values(next.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===actorId).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId})));
+    const options=Object.values(next.board).flatMap(cell=>followersAt(cell).filter(m=>m.playerId===actorId).map(m=>({x:cell.x,y:cell.y,segmentId:m.segmentId,...(m.uid?{uid:m.uid}:{})})));
     next.fantasy.fairyEligible=false;
     if(options.length){next.pendingFairy={actorId,options};return next;}
   }
@@ -476,7 +476,7 @@ function afterScoring(next,advance){
 }
 export function applyModernFairyChoice(state,actorId,target){
   const pending=state.pendingFairy;
-  if(!pending||pending.actorId!==actorId||(target!==null&&!pending.options.some(p=>p.x===target?.x&&p.y===target?.y&&p.segmentId===target?.segmentId)))throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
+  if(!pending||pending.actorId!==actorId||(target!==null&&!pending.options.some(p=>p.x===target?.x&&p.y===target?.y&&p.segmentId===target?.segmentId&&p.uid===target?.uid)))throw new EngineError("FAIRY_INVALID_ASSIGNMENT");
   let next=structuredClone(state);delete next.pendingFairy;
   if(target)next=assignFairy(next,actorId,target,{eligible:true});
   return completeTurn(next,true);

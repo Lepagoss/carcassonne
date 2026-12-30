@@ -70,3 +70,32 @@ assert.throws(()=>finishCivicTransfer(x,"p2",null),{code:"INVALID_CIVIC_TRANSFER
 x=finishCivicTransfer(x,"p1",ms.find(o=>o.type==="road"));assert.equal(followersAt(x.board["0,0"]).length,2);assert.equal(x.players[0].messengerLeft,0);
 const existing=followersAt(x.board["0,0"])[0];removeFollower(x.board["0,0"],existing);assert.equal(followersAt(x.board["0,0"])[0].uid,"msg");
 console.log("Civic primitives: personal tile holes/crisis, mayor strengths and conversion, barn scoring, wagon transfers, scarecrow choices and explicit messenger endpoints passed.");
+// The modern fairy protects one exact figure after mayor conversion leaves
+// two allied ordinary pieces on the same segment, not both.
+import {initDragonState,assignFairy,removeDragonFollower} from "../src/engine/dragon-rules.js";
+let z=initDragonState(d),cell=z.board["0,-1"],[first,second]=followersAt(cell);
+assert.throws(()=>assignFairy(z,"p1",{x:0,y:-1,segmentId:"c1"},{eligible:true}),{code:"FAIRY_INVALID_ASSIGNMENT"});
+z=assignFairy(z,"p1",{x:0,y:-1,segmentId:"c1",uid:first.uid},{eligible:true});
+removeDragonFollower(z,z.board["0,-1"],followersAt(z.board["0,-1"]).find(m=>m.uid===second.uid));
+assert.equal(z.fantasy.fairy.uid,first.uid);
+assert.equal(z.players[0].meeplesLeft,6);
+assert.equal(followersAt(z.board["0,-1"])[0].uid,first.uid);
+let z2=initDragonState(fixture("modern-2025"));z2.board={"0,0":c(0,0,"B",0,m("p1","field","f1","scarecrow","sc1"))};z2.players[0].scarecrowLeft=0;
+removeDragonFollower(z2,z2.board["0,0"]);assert.equal(z2.players[0].scarecrowLeft,1);assert.equal(z2.players[0].meeplesLeft,7);
+console.log("Distinct fairy identity and civic special-supply return passed.");
+import {inspectFeatures,scoreCompleted,getScores} from "../src/engine/scoring.js";
+let cm=fixture("classic-2.1");
+cm.board={"0,0":c(0,0,"E",0,m("p1","city","c1","mayor","cm")),"0,-1":c(0,-1,"E",2)};cm.players[0].mayorLeft=0;
+assert.deepEqual([...inspectFeatures(cm,true)].find(f=>f.type==="city").playerIds,[]);
+scoreCompleted(cm);assert.equal(cm.players[0].score,0);assert.equal(cm.players[0].mayorLeft,1);
+let mm=fixture("modern-2025");mm.board={"0,0":c(0,0,"E",0,m("p1","city","c1","mayor","mm")),"0,-1":c(0,-1,"E",2)};mm.players[0].mayorLeft=0;
+scoreCompleted(mm);assert.equal(mm.players[0].score,4);assert.equal(mm.players[0].mayorLeft,1);
+assert.equal(getScores(b).byPlayer.p1.pending.fields,4);
+console.log("Shared scoring applies civic majorities and final barn bonus to civic fixture states.");
+import {initTowerState,registerTowerFoundation,classicCaptureOptions,applyClassicTowerFloor,ransomPrisoner} from "../src/engine/tower-rules.js";
+let tc=initTowerState(fixture("classic-2.1"));tc.board={"0,0":c(0,0),"1,0":c(1,0,"E",0,m("p2","city","c1","mayor","mp"))};tc.players[1].mayorLeft=0;
+tc=registerTowerFoundation(tc,{x:0,y:0});
+const cap=classicCaptureOptions(tc,{x:0,y:0})[0];assert.equal(cap.uid,"mp");
+tc=applyClassicTowerFloor(tc,{x:0,y:0},cap);assert.equal(tc.players[1].mayorLeft,0);assert.equal(tc.tower.prisoners[0].piece,"mayor");
+tc.currentPlayerIndex=1;tc.players[1].score=3;tc=ransomPrisoner(tc,tc.tower.prisoners[0].id);assert.equal(tc.players[1].mayorLeft,1);assert.equal(tc.players[1].meeplesLeft,7);
+console.log("Classical Tower captured mayor and ransom returned the correct special supply.");

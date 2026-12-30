@@ -31,3 +31,10 @@ export function removeSpecialPiece(cell,piece){
  if(i<0)throw new RangeError("Special not on tile");
  list.splice(i,1);setSpecials(cell,list);
 }
+
+// An explicit UID disambiguates two figures on the same spot. Older saves
+// omit it; their unique original figures keep the old reference format.
+export const identityFields=m=>m.uid?{uid:m.uid}:{};
+export function matchesFollowerReference(m,ref){return !!m&&!!ref&&m.playerId===ref.playerId&&m.segmentId===ref.segmentId&&(m.uid||ref.uid?m.uid===ref.uid:true)&&(ref.piece===undefined||m.piece===ref.piece);}
+export function followerSupplyKey(piece){return !piece||piece==="normal"?"meeplesLeft":piece+"Left";}
+export function returnFollowerToSupply(player,piece){const key=followerSupplyKey(piece);if(key==="meeplesLeft")player[key]++;else player[key]=1;}
