@@ -52,7 +52,7 @@ export function checkedMove(input) {
 }
 
 export function checkedPlayers(input,palette) {
-  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['players','timerSeconds','showTileCounts','title','requireReady','chatEnabled','timePenaltyEnabled'].includes(k))||
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['players','timerSeconds','showTileCounts','title','requireReady','chatEnabled','timePenaltyEnabled','afkForfeitEnabled','afkGraceSeconds'].includes(k))||
     !Array.isArray(input.players)||input.players.length<2||input.players.length>5)fail(400,'INVALID_PLAYERS');
   return input.players.map((v,i)=>{
     if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!['name','color'].includes(k))||

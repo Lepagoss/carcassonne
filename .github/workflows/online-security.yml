@@ -28,6 +28,7 @@ jobs:
       - run: node online/telegram-oidc.test.mjs
       - run: node online/transport.test.mjs
       - run: node online/gameplay.test.mjs
+      - run: node online/afk.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -41,3 +42,4 @@ jobs:
       - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node online/browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node online/product-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node online/gameplay-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/carc-pw/node_modules" node online/afk-browser.test.cjs

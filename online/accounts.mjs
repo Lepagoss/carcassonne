@@ -46,6 +46,7 @@ export function createAccounts(dir,env=process.env){
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS login_email ON login_tokens(email);
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS afk_warnings(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(room,user_id));
     CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));`);
   for(const name of ['login_tokens','oidc_states']){
     const columns=db.prepare('PRAGMA table_info('+name+')').all();
@@ -58,7 +59,7 @@ export function createAccounts(dir,env=process.env){
   const isAdmin=u=>!!u&&(adminEmails.has(u.email)||adminTelegram.has(u.telegram_sub))&&adminKey.length>=32;
   function profile(u){
     const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp FROM match_results WHERE user_id=?',u.id);
-    return {id:u.id,name:u.name,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub};
+    return {id:u.id,name:u.name,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -193,11 +194,12 @@ export function createAccounts(dir,env=process.env){
     if(room.session.state.phase!=='finished'||!Array.isArray(room.accountIds))return;
     const ids=room.accountIds;
     const results=adjustedResults(room);
-    const eligible=ids.length===room.session.state.players.length&&ids.every(Boolean)&&new Set(ids).size===ids.length&&Array.isArray(room.accountClaimRev)&&room.accountClaimRev.every(v=>v===0);
+    const eligible=!room.forfeit&&ids.length===room.session.state.players.length&&ids.every(Boolean)&&new Set(ids).size===ids.length&&Array.isArray(room.accountClaimRev)&&room.accountClaimRev.every(v=>v===0);
     transaction(()=>{
       for(let i=0;i<ids.length;i++){
         const userId=ids[i],p=room.session.state.players[i];
         if(!userId||!p||!get('SELECT id FROM users WHERE id=?',userId))continue;
+        if(room.forfeit?.offenderId===p.id)exec('INSERT OR IGNORE INTO afk_warnings VALUES(?,?,?)',room.id,userId,room.updated);
         if(get('SELECT room FROM match_results WHERE room=? AND user_id=?',room.id,userId))continue;
         const day=Math.floor(room.updated/DAY)*DAY, earned=get('SELECT COALESCE(SUM(xp),0) AS total FROM match_results WHERE user_id=? AND finished>=? AND finished<?',userId,day,day+DAY).total;
         const xp=eligible?Math.max(0,Math.min(10,50-earned)):0;

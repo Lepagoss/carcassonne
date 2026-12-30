@@ -7,7 +7,7 @@ import { createSession, submitCommand, getPublicState, getPlayerStats } from '..
 import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts, checkedRoomTitle } from './security.mjs';
 import { createAccounts } from './accounts.mjs';
 import {RoomWaiters,boardPatch} from './transport.mjs';
-import {waitingPlayers,gameOptions,setReady,latePenalty,adjustedResults,RoomChat} from './gameplay.mjs';
+import {waitingPlayers,gameOptions,setReady,latePenalty,adjustedResults,RoomChat,forfeitDeadline,finishAfk,forfeitRanking} from './gameplay.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
@@ -19,7 +19,7 @@ const code = n => randomBytes(n).toString('hex');
 const hash = s => createHash('sha256').update(s).digest('hex');
 const palette = ['#2563eb','#dc2626','#16a34a','#d97706','#9333ea'];
 const rooms = new Map(), archives=new Map(), limit = new RateLimiter();
-const waiters=new RoomWaiters(),chat=new RoomChat();
+const waiters=new RoomWaiters(),chat=new RoomChat(),afkTimers=new Map(),startupGrace=new Map();
 const sizes=new Map();
 const trustedProxy=process.env.TRUST_GAME_PROXY==='1';
 const createEnabled=process.env.ALLOW_ROOM_CREATION!=='false';
@@ -47,6 +47,7 @@ function summary(r){return {id:r.id,players:r.session.state.players.map(p=>p.nam
 function indexRoom(r,notify=true){
   if(archiveEnabled&&r.session.state.phase==='finished'){rooms.delete(r.id);archives.set(r.id,summary(r));}
   else {archives.delete(r.id);rooms.set(r.id,r);}
+  scheduleAfk(r,!notify);
   if(notify)waiters.notify(r.id,{defer:true});
 }
 function getRoom(id){
@@ -60,6 +61,31 @@ function getRoom(id){
   }catch{return null;}
 }
 function persistRoom(r){store(r);indexRoom(r);}
+function actualAfkDeadline(r){
+  const deadline=forfeitDeadline(r);if(deadline===null)return null;
+  const grace=startupGrace.get(r.id);
+  return grace?.revision===r.session.revision?Math.max(deadline,grace.until):deadline;
+}
+function clearAfk(id){const timer=afkTimers.get(id);if(timer)clearTimeout(timer);afkTimers.delete(id);}
+function settleAfk(r,now=Date.now()){
+  const next=finishAfk(r,now,actualAfkDeadline(r));
+  if(next!==r){persistRoom(next);recordFinished(next);}
+  return next;
+}
+function scheduleAfk(r,loaded=false,retry=0){
+  clearAfk(r.id);
+  const original=forfeitDeadline(r);
+  if(original===null){startupGrace.delete(r.id);return;}
+  if(loaded&&original<Date.now())startupGrace.set(r.id,{revision:r.session.revision,until:Date.now()+r.afkGraceSeconds*1000});
+  if(startupGrace.has(r.id)&&startupGrace.get(r.id).revision!==r.session.revision)startupGrace.delete(r.id);
+  const deadline=actualAfkDeadline(r);
+  const timer=setTimeout(()=>{
+    afkTimers.delete(r.id);
+    const latest=getRoom(r.id);if(!latest||Date.now()-latest.updated>=ttl)return;
+    try{const result=settleAfk(latest);if(result===latest)scheduleAfk(latest);}
+    catch{console.error('AFK result not persisted; retrying');scheduleAfk(latest,false,5000);}
+  },Math.max(retry,deadline-Date.now(),1));timer.unref();afkTimers.set(r.id,timer);
+}
 function recordFinished(r){
   try{accounts.recordFinished(r);}catch{console.error("Account result recording deferred until next reconciliation");}
 }
@@ -116,7 +142,7 @@ function clean() {
   const now=Date.now();
   limit.clean(now);chat.clean();
   // Expired games stop consuming memory. Files are retained for recovery, not erased.
-  for(const [k,v] of rooms) if(now-v.updated>ttl){rooms.delete(k);waiters.notify(k);}
+  for(const [k,v] of rooms) if(now-v.updated>ttl){rooms.delete(k);clearAfk(k);startupGrace.delete(k);waiters.notify(k);}
   for(const [k,v] of archives)if(now-v.updated>ttl)archives.delete(k);
 }
 setInterval(clean,60000).unref();
@@ -145,7 +171,7 @@ function snapshot(r, actor, from=0, delta=false,chatCursor=null) {
     events:[...events.filter(e=>e.type!=='tile_returned_to_deck'),...(r.turnPenalties?.[revision]?[{type:'time_penalty',playerId,points:r.turnPenalties[revision]}]:[])]}));
   const patch=deltaEnabled&&delta?boardPatch(r.session,from):null;
   const publicState=getPublicState(r.session,{includeBoard:!patch});
-  return {...publicState,...(patch||{}),...adjustedResults(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
+  return {...publicState,...(patch||{}),...adjustedResults(r),requireReady:r.requireReady===true,readySeats:r.readySeats||null,lobbyRevision:r.lobbyRevision||0,accountSeatBound:!!r.accountIds?.[Number(actor.slice(1))-1],afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120,afkDeadlineAt:actualAfkDeadline(r),technicalResult:r.forfeit||null,technicalRanking:forfeitRanking(r),chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,
     ...(r.chatEnabled===true&&chatCursor!==null?{chat:chat.snapshot(r.id,chatCursor)}:{}),actor,updated:r.updated,timerSeconds,serverTime:Date.now(),
     waitingForPlayers,historyFrom:start,historyDelta,showTileCounts:r.showTileCounts===true,roomTitle:r.lobbyTitle||"Дружеская партия",publicLobby:r.publicLobby===true,waitingExpired:r.publicLobby===true&&waitingForPlayers.length>0&&Date.now()-r.updated>=30*60_000,
     ...(r.session.state.phase==='finished'?{matchStats:Object.fromEntries(r.session.state.players.map(p=>[p.id,getPlayerStats(r.session,p.id)]))}:{}),
@@ -307,13 +333,13 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     if(p==='/api/public/rooms'&&req.method==='GET'){
       requireAccount(req);const now=Date.now(),result=[];
       for(const r of rooms.values())if(r.publicLobby===true&&r.seats.includes(null)&&r.session.revision===0&&r.updated+30*60_000>now)
-        result.push({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true});
+        result.push({id:r.id,title:r.lobbyTitle,players:r.seats.filter(Boolean).length,capacity:r.seats.length,timerSeconds:r.timerSeconds||0,showTileCounts:r.showTileCounts===true,requireReady:r.requireReady===true,chatEnabled:r.chatEnabled===true,timePenaltyEnabled:r.timePenaltyEnabled===true,afkForfeitEnabled:r.afkForfeitEnabled===true,afkGraceSeconds:r.afkGraceSeconds||120});
       return json(res,200,{rooms:result.slice(0,100)});
     }
     if(p==='/api/public/create'&&req.method==='POST'){
       requireAuthOrigin(req);const user=requireAccount(req);
       if(!createEnabled)fail(503,'CREATION_PAUSED');limit.charge('public-create:'+user.id,3);limit.charge('create-global',20);
-      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts','requireReady','chatEnabled','timePenaltyEnabled']);
+      const input=exactBody(await body(req),['capacity','title','timerSeconds','showTileCounts','requireReady','chatEnabled','timePenaltyEnabled','afkForfeitEnabled','afkGraceSeconds']);
       if(![2,3,4,5].includes(input.capacity)||typeof input.title!=='string'||!input.title.trim()||input.title.length>45||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(input.title))fail(400,'INVALID_ROOM_OPTION');
       requireRoomCapacity();
       const players=checkedPlayers({players:Array.from({length:input.capacity},(_,i)=>({name:i===0?user.name:'Свободное место '+(i+1)}))},palette);
@@ -383,7 +409,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         const chatCursor=url.searchParams.get('chat');
         if(chatCursor!==null&&chatCursor!=='0'&&!/^[a-f0-9]{16}\.\d{1,12}$/.test(chatCursor))fail(400,'INVALID_CHAT_CURSOR');
         const chatUnchanged=room=>!room.chatEnabled||chatCursor===null||chat.cursor(room.id)===chatCursor;
-        const unchanged=since!==null&&from===r.session.revision&&!waitingPlayers(r).length&&chatUnchanged(r);
+        const unchanged=since!==null&&from===r.session.revision&&r.session.state.phase!=='finished'&&!waitingPlayers(r).length&&chatUnchanged(r);
         const noChange=()=>{res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end();};
         if(unchanged){
           if(longPollEnabled&&wantsWait&&r.session.state.phase==='playing'&&waiters.add(r.id,actor,ip,res,()=>{
@@ -391,7 +417,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
               const latest=getRoom(r.id);
               if(!latest||Date.now()-latest.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
               const checkedActor=auth(req,latest);
-              if(latest.session.revision===from&&!waitingPlayers(latest).length&&chatUnchanged(latest))return noChange();
+              if(latest.session.revision===from&&latest.session.state.phase!=='finished'&&!waitingPlayers(latest).length&&chatUnchanged(latest))return noChange();
               return json(res,200,snapshot(latest,checkedActor,from,wantsDelta,chatCursor));
             }catch(e){if(!res.headersSent)json(res,e.status||500,{error:e.status?e.message:'SERVER_ERROR'});else res.end();}
           },{perSeat:r.accountIds?.[Number(actor.slice(1))-1]?2:1}))return;
@@ -441,7 +467,9 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         if(Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         if(waitingPlayers(r).length)fail(409,'WAITING_FOR_PLAYERS');
         const acceptedAt=Date.now();
-        const next=submitCommand(r.session,auth(req,r),input);
+        const checkedActor=auth(req,r);
+        if(settleAfk(r,acceptedAt)!==r)fail(409,'AFK_FORFEIT');
+        const next=submitCommand(r.session,checkedActor,input);
         if(next!==r.session) {
           const penalty=latePenalty(r,acceptedAt);
           const updated={...r,session:next,updated:acceptedAt,...(r.timePenaltyEnabled?{turnPenalties:[...(r.turnPenalties||[]),penalty]}:{})};

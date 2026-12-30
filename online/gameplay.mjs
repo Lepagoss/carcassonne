@@ -1,13 +1,16 @@
 import {randomBytes} from 'node:crypto';
 import {fail} from './security.mjs';
+import {finishGame} from '../src/engine/scoring.js';
 
 export function waitingPlayers(room){
   return room.seats.flatMap((seat,i)=>seat===null||(room.requireReady===true&&room.readySeats?.[i]!==true)?['p'+(i+1)]:[]);
 }
 export function gameOptions(input,timerSeconds,capacity){
-  for(const key of ['requireReady','chatEnabled','timePenaltyEnabled'])if(input[key]!==undefined&&typeof input[key]!=='boolean')fail(400,'INVALID_ROOM_OPTION');
-  if(input.timePenaltyEnabled===true&&!timerSeconds)fail(400,'PENALTY_REQUIRES_TIMER');
-  return {requireReady:input.requireReady===true,chatEnabled:input.chatEnabled===true,timePenaltyEnabled:input.timePenaltyEnabled===true,
+  for(const key of ['requireReady','chatEnabled','timePenaltyEnabled','afkForfeitEnabled'])if(input[key]!==undefined&&typeof input[key]!=='boolean')fail(400,'INVALID_ROOM_OPTION');
+  if((input.timePenaltyEnabled===true||input.afkForfeitEnabled===true)&&!timerSeconds)fail(400,'PENALTY_REQUIRES_TIMER');
+  if(input.timePenaltyEnabled===true&&input.afkForfeitEnabled===true)fail(400,'CHOOSE_ONE_SANCTION');
+  if(input.afkGraceSeconds!==undefined&&![60,120,180,300].includes(input.afkGraceSeconds))fail(400,'INVALID_ROOM_OPTION');
+  return {requireReady:input.requireReady===true,chatEnabled:input.chatEnabled===true,timePenaltyEnabled:input.timePenaltyEnabled===true,afkForfeitEnabled:input.afkForfeitEnabled===true,afkGraceSeconds:input.afkGraceSeconds??120,
     ...(input.requireReady===true?{readySeats:Array(capacity).fill(false)}:{})};
 }
 export function setReady(room,index,ready,now){
@@ -39,8 +42,28 @@ export function penaltyTotals(room){
 export function adjustedResults(room){
   const timePenalties=penaltyTotals(room),effectiveScores=Object.fromEntries(room.session.state.players.map(p=>[p.id,p.score-timePenalties[p.id]]));
   const highest=Math.max(...Object.values(effectiveScores));
-  const winnerIds=room.session.state.phase==='finished'?room.session.state.players.filter(p=>effectiveScores[p.id]===highest).map(p=>p.id):[];
+  const winnerIds=room.session.state.phase==='finished'?room.session.state.players.filter(p=>room.forfeit?p.id!==room.forfeit.offenderId:effectiveScores[p.id]===highest).map(p=>p.id):[];
   return {timePenalties,effectiveScores,winnerIds};
+}
+export function forfeitDeadline(room){
+  if(room.afkForfeitEnabled!==true||![30,60,90,120,180].includes(room.timerSeconds)||![60,120,180,300].includes(room.afkGraceSeconds)||
+    !Number.isFinite(room.createdAt)||room.session.state.phase!=='playing'||waitingPlayers(room).length)return null;
+  return room.updated+(room.timerSeconds+room.afkGraceSeconds)*1000;
+}
+export function finishAfk(room,now,deadline=forfeitDeadline(room)){
+  if(deadline===null||now<deadline||room.session.state.phase!=='playing')return room;
+  const state=structuredClone(room.session.state),offenderId=state.players[state.currentPlayerIndex].id;
+  // Close the actual board as it stands. Do not invent a tile, change turn order, or increment move revision.
+  state.lastEvents=[];finishGame(state);
+  state.winnerIds=state.players.filter(p=>p.id!==offenderId).map(p=>p.id);
+  state.lastEvents.push({type:'afk_forfeit',playerId:offenderId});
+  return {...room,session:{...room.session,state},updated:now,forfeit:{reason:'AFK',offenderId,at:now}};
+}
+// For a future verified ranked match: all remaining players tie for first,
+// the offender comes last. Scores 1/0 are ranking inputs, not board points.
+export function forfeitRanking(room){
+  if(!room.forfeit)return null;
+  return Object.fromEntries(room.session.state.players.map(p=>[p.id,p.id===room.forfeit.offenderId?0:1]));
 }
 // Ephemeral, per-room text chat. No account IDs, contact data, voice, or HTML.
 export class RoomChat {
