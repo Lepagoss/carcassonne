@@ -25,3 +25,6 @@ jobs:
 
       - name: Run session tests
         run: node tests/session.test.mjs
+
+      - name: Run GitHub Pages route tests
+        run: node tests/pages-routing.test.mjs
