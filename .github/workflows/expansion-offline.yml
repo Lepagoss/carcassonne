@@ -106,6 +106,8 @@ jobs:
       - run: node tests/sheep-joust-interactions.test.mjs
       - run: node tests/sheep-siege-interactions.test.mjs
       - run: node tests/sheep-buildings-interactions.test.mjs
+      - run: node tests/circus-rules.test.mjs
+      - run: node tests/circus-manifest.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs

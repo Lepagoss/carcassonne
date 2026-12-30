@@ -136,3 +136,6 @@ Publisher index, retrieved 2026-12-30; this is an inventory of listed families, 
 
 
 - #9 + #8 Buildings: 16 complete sampled matches/replays in completed standard shards, 181 bridges, 62 castles, 25 barns, 24 auctions; 2 additional draft games and targeted hill/bridge custody. 1,152 standard and 576 draft profiles, full CI configured. Corrected Joust additional-land chart for #9; complex #6–7 samples and CI next. No training or production.
+
+
+- #10 Circus/Artists: isolated rule primitives and full candidate physical inventory (40 cards, 32 faces, 128 rotations) pass. Official modern 8 acrobat/11 ordinary circus/1 River distribution confirmed visually; the catalogue mistakenly labels two L circus faces as acrobats. Token custody, hidden values, audience, 3-figure pyramid, ringmaster neighborhood, edition-specific extra supply and final scoring order tested in isolation. No engine admission, no training or production. Continue #9 complex CI before integrating full #10 turn path.
