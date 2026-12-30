@@ -7,7 +7,7 @@ import {coordKey} from './geometry.js';
 import {followersAt,matchesFollowerReference} from './pieces.js';
 const fail=()=>{throw new RangeError('INVALID_JOUST_DECISION');};
 const same=(a,b)=>a?.playerId===b?.playerId&&a?.x===b?.x&&a?.y===b?.y&&a?.segmentId===b?.segmentId&&a?.uid===b?.uid;
-const eligible=m=>['road','city','field'].includes(m.type)&&(!m.piece||m.piece==='big'||m.piece==='scarecrow'&&m.lying&&m.type==='field');
+const eligible=m=>!m.barnId&&['road','city','field'].includes(m.type)&&(!m.piece||m.piece==='big'||m.piece==='scarecrow'&&m.lying&&m.type==='field');
 const discard=(j,id,value)=>{if(value!==undefined)j.discardedEmblems.push({playerId:id,emblem:value});};
 const returnEmblem=(j,id,value)=>{j.emblemsByPlayer[id].push(value);j.emblemsByPlayer[id].sort((a,b)=>a-b);};
 const playerExists=(s,id)=>s.players.some(p=>p.id===id);

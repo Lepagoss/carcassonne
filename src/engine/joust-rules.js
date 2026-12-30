@@ -86,7 +86,7 @@ export function nominationOptions(before,after,placed,playerId,defs=tileDefiniti
  const out=[];
  for(const cell of Object.values(before.board))for(const m of followersAt(cell)){
   const role=m.type,eligiblePiece=!m.piece||m.piece==="big"||(m.piece==="scarecrow"&&m.lying&&role==="field");
-  if(m.playerId!==playerId||!roleOrder.includes(role)||!eligiblePiece)continue;
+  if(m.playerId!==playerId||m.barnId||!roleOrder.includes(role)||!eligiblePiece)continue;
   if(role==="field"&&fieldRing(before,cell.x,cell.y,1,defs).occupied===8)continue;
   if(nominated.some(n=>n.playerId===playerId&&n.x===cell.x&&n.y===cell.y&&n.segmentId===m.segmentId&&n.uid===m.uid))continue;
   const f=nextIndex.features.get(nextIndex.bySegment.get(segmentKey(cell.x,cell.y,m.segmentId)));

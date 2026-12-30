@@ -92,6 +92,8 @@ jobs:
       - run: node tests/buildings-draft-profile.test.mjs
       - run: node tests/buildings-count-interactions.test.mjs
       - run: node tests/buildings-count-profile.test.mjs
+      - run: node tests/buildings-joust-siege-interactions.test.mjs
+      - run: node tests/buildings-joust-siege-profile.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BT_EDITION=classic-2.1 BT_LIMIT=2 node tests/buildings-tower-game.test.mjs
@@ -399,3 +401,79 @@ jobs:
       - run: |
           if [ "${{ matrix.mode }}" = draft ]; then export BCOUNT_DRAFT=1; fi
           BCOUNT_START=${{ matrix.start }} BCOUNT_LIMIT=96 node tests/buildings-count-game.test.mjs
+
+  buildings-joust-siege-matrix:
+    if: github.ref_name == 'expansions/buildings-joust-siege-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {kind: joust, start: 0}
+          - {kind: joust, start: 24}
+          - {kind: joust, start: 48}
+          - {kind: joust, start: 72}
+          - {kind: joust, start: 96}
+          - {kind: joust, start: 120}
+          - {kind: joust, start: 144}
+          - {kind: joust, start: 168}
+          - {kind: joust, start: 192}
+          - {kind: joust, start: 216}
+          - {kind: joust, start: 240}
+          - {kind: joust, start: 264}
+          - {kind: joust, start: 288}
+          - {kind: joust, start: 312}
+          - {kind: joust, start: 336}
+          - {kind: joust, start: 360}
+          - {kind: joust, start: 384}
+          - {kind: joust, start: 408}
+          - {kind: joust, start: 432}
+          - {kind: joust, start: 456}
+          - {kind: joust, start: 480}
+          - {kind: joust, start: 504}
+          - {kind: joust, start: 528}
+          - {kind: joust, start: 552}
+          - {kind: siege, start: 0}
+          - {kind: siege, start: 24}
+          - {kind: siege, start: 48}
+          - {kind: siege, start: 72}
+          - {kind: siege, start: 96}
+          - {kind: siege, start: 120}
+          - {kind: siege, start: 144}
+          - {kind: siege, start: 168}
+          - {kind: siege, start: 192}
+          - {kind: siege, start: 216}
+          - {kind: siege, start: 240}
+          - {kind: siege, start: 264}
+          - {kind: siege, start: 288}
+          - {kind: siege, start: 312}
+          - {kind: siege, start: 336}
+          - {kind: siege, start: 360}
+          - {kind: siege, start: 384}
+          - {kind: siege, start: 408}
+          - {kind: siege, start: 432}
+          - {kind: siege, start: 456}
+          - {kind: siege, start: 480}
+          - {kind: siege, start: 504}
+          - {kind: siege, start: 528}
+          - {kind: siege, start: 552}
+          - {kind: siege, start: 576}
+          - {kind: siege, start: 600}
+          - {kind: siege, start: 624}
+          - {kind: siege, start: 648}
+          - {kind: siege, start: 672}
+          - {kind: siege, start: 696}
+          - {kind: siege, start: 720}
+          - {kind: siege, start: 744}
+          - {kind: siege, start: 768}
+          - {kind: siege, start: 792}
+          - {kind: siege, start: 816}
+          - {kind: siege, start: 840}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: BJS_KIND=${{ matrix.kind }} BJS_START=${{ matrix.start }} BJS_LIMIT=24 node tests/buildings-joust-siege-game.test.mjs

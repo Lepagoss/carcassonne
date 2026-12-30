@@ -11,11 +11,11 @@ const fail=()=>{throw new RangeError('INVALID_BUILDING_ACTION');};
 const same=(a,b)=>a?.x===b?.x&&a?.y===b?.y;
 const samePiece=(a,b)=>same(a,b)&&a.segmentId===b.segmentId&&(a.uid??null)===(b.uid??null);
 const ref=(p,keys)=>!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).every(k=>keys.includes(k));
-export const modernBuildingsEnabled=s=>s.version===2&&s.buildings?.experimentalBuildings===true&&s.ruleset.edition==='modern-2025'&&['standard','river-i'].includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','castles-bridges','abbot','inns-cathedrals','traders-builders','dragon-fairy','towers-thieves','messengers-mayors'].includes(x));
+export const modernBuildingsEnabled=s=>s.version===2&&s.buildings?.experimentalBuildings===true&&s.ruleset.edition==='modern-2025'&&['standard','river-i'].includes(s.ruleset.start)&&s.ruleset.expansions.every(x=>['river','castles-bridges','abbot','inns-cathedrals','traders-builders','dragon-fairy','towers-thieves','messengers-mayors','jousts-crests','sieges-defenders'].includes(x));
 // Bridge alternatives already appear on getValidPlacements. This entry point
 // returns the other Step 1 choices, and pre-existing maidens for Step 3.
 export function getOfficialBuildingOptions(state,move){
- if(!modernBuildingsEnabled(state)||!move||state.phase!=='playing')return {castles:[],barns:[],redeemMaidens:[]};
+ if(!modernBuildingsEnabled(state)||!move||state.phase!=='playing'||state.joust?.prizeActive)return {castles:[],barns:[],redeemMaidens:[]};
  validatePlacement(state,move);
  const playerId=state.players[state.currentPlayerIndex].id,redeemMaidens=state.buildings.castles.filter(c=>c.figure?.playerId===playerId&&c.createdTurn!==state.turnNumber).map(c=>c.id);
  if(move.bridge)return {castles:[],barns:[],redeemMaidens};
