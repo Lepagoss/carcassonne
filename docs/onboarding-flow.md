@@ -13,3 +13,9 @@ A 30-day idle expiry and persistent, host-only `HttpOnly; Secure; SameSite=Lax` 
 
 ## Testing
 API tests cover migration, first-time profile, repeat login, durable sessions, logout; existing browser acceptance covers mobile welcome, nickname, reload and restoring cookie-backed sessions, invite preview, account room rejoin, public lobby and game flow. Real Telegram callback is already connected on the VPS; the new UI is tested with the configured test email provider and the separate mocked Telegram OIDC tests.
+
+## Downgrade runbook (pre-renewal server only)
+1. Use an exact passed-CI revision and retain the prior image, deployment configuration and private state backup. Do not start a second server against the live volume. Stage the new version against synthetic data before cutover.
+2. Check for active games; postpone maintenance if a match is in progress. Stop only the application, not the proxy or other host services. Back up the room and account volume while the application is stopped; confirm sufficient space and backup readability. Keep the backup private and outside the repository.
+3. Before starting a pre-renewal server, use the new release's Node 24 utility against the stopped application's database: `node online/ops/clamp-legacy-sessions.mjs --check /path/to/accounts.sqlite`, then `--apply`. A successful second check must report zero extended sessions. It only shortens expiries beyond the original 30-day deadline; never extends a session. Do not proceed if checks fail. Some users will need to sign in again.
+4. Switch only the game image, preserving the existing volume and configuration. Verify health, login availability, unauthorized request rejection and room recovery. Do not restore an outdated backup over newly recorded moves or account data; a whole-volume recovery is a separate, explicitly authorized operation.
