@@ -35,6 +35,8 @@
 
 - #6 River II, classic and combined River I+II: authoritative fork, two tips and legal edge/bend checks, no-meeple volcanic lake and same-player normal turn, optional Inn and pigsty (including Barn). Strict 600 setup trials expose 109 blocked cases; explicit provisional fallback completed 600 starts with 25 unfinished rivers, 16 full games/replays and targeted scoring tests pass. Full 2,304-case matrix configured; do not train. Count city and modern #6 still disabled.
 
+- #6 Count-city draft: 12-cell abstract footprint with explicit setup-only graph links; closed core, external city fragments and entrance roads/field sectors. Isolated clockwise completed-feature release queue with exact UID/target custody, explicit simultaneous-feature order, final market circulation. Both fixture sets pass; actual session integration and independent physical audit remain pending.
+
 ## Next, in strict order
 1. Modern River 3.1, preview redaction, manifest and profile tests implemented; independently audit geometry before promoting profiles.
 2. Inns & Cathedrals (#1) implemented and tested offline; no training enablement yet. Audit all new segment topology against source diagrams, including junctions, fields, multiple inns, cathedrals and closed road stubs.

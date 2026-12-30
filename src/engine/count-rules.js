@@ -17,7 +17,7 @@ function completed(s,defs){
    !(f.type==="road"&&f.segments.every(p=>defs.get(s.board[coordKey(p.x,p.y)].tileId)?.roads.find(r=>r.id===p.segmentId)?.placeable===false)));
 }
 const footprint=f=>new Set(f.segments.map(p=>coordKey(p.x,p.y))).size;
-const specialCity=(s,f,defs)=>f.type==="city"&&f.segments.some(p=>defs.get(s.board[coordKey(p.x,p.y)].tileId)?.countCityCore);
+const specialCity=(s,f,defs)=>f.type==="city"&&f.segments.some(p=>defs.get(s.board[coordKey(p.x,p.y)].tileId)?.cities.find(c=>c.id===p.segmentId)?.countCityCore);
 export function initCountState(s,{cityEnabled=false}={}){
  const next=structuredClone(s);
  next.count={cityEnabled,location:"castle",districts:Object.fromEntries(districts.map(d=>[d,[]])),nextUid:1,king:null,robber:null,pending:null};return next;

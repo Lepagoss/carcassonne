@@ -84,6 +84,16 @@ export function buildFeatures(board, definitions = tileDefinitions()) {
     for (const part of tile.fields) add("field", part);
   }
 
+  // Large physical setup pieces can cross an internal seam in more than one
+  // feature. Explicit links are permitted only within one declared setup group;
+  // ordinary placements still use the standard edge/port contract.
+  for(const cell of Object.values(board))for(const link of cell.setupLinks??[]){
+    const other=board[coordKey(link.x,link.y)],a=segmentKey(cell.x,cell.y,link.fromSegmentId),b=segmentKey(link.x,link.y,link.segmentId);
+    const def=definitions.get(cell.tileId),otherDef=other&&definitions.get(other.tileId);
+    if(!cell.setup||!other?.setup||!cell.setupGroupId||cell.setupGroupId!==other.setupGroupId||!def?.setupGroup||def.setupGroup!==otherDef?.setupGroup||!nodes.has(a)||!nodes.has(b)||nodes.get(a).type!==nodes.get(b).type)throw new RangeError("Invalid setup segment link");
+    union(a,b);
+  }
+
   /** @type {Map<string, Feature>} */
   const features = new Map();
   /** @type {Map<string, string>} */
