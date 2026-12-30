@@ -98,6 +98,7 @@ jobs:
       - run: node tests/sheep-manifest.test.mjs
       - run: node tests/sheep-game-interactions.test.mjs
       - run: node tests/sheep-river-inns.test.mjs
+      - run: node tests/sheep-traders.test.mjs
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
@@ -498,3 +499,19 @@ jobs:
         with:
           node-version: '24'
       - run: SH_COMBINED=1 SH_START=${{ matrix.start }} SH_LIMIT=7 node tests/sheep-game.test.mjs
+
+
+  sheep-traders-matrix:
+    if: github.ref_name == 'expansions/sheep-traders-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 8, 16, 24, 32, 40, 48, 56, 64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: SH_TRADER=1 SH_START=${{ matrix.start }} SH_LIMIT=8 node tests/sheep-game.test.mjs
