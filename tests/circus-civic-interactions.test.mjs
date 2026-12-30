@@ -6,3 +6,7 @@ let s=fresh('classic-2.1');s.board={'0,0':c(0,0,'CCIRA',0,{playerId:'p2',type:'f
 s=fresh('modern-2025');s.board={'0,0':c(0,0,'MCIRA')};s.civic.pending=null;s.currentTileId='B';s.deck=['B','B'];s=applyMove(s,{x:1,y:0,rotation:0});assert.equal(s.civic.pending.kind,'follower');assert.ok(getOfficialCircusOptions(s).acrobats.length);s=applyOfficialCivicFollower(s,'p1',{acrobat:getOfficialCircusOptions(s).acrobats[0]});assert.equal(s.circus.acrobats.length,1);
 s=fresh('modern-2025');assert.equal(s.civic.pending.kind,'personal');s=applyOfficialPersonalChoice(s,'p1',true);s=applyMove(s,getValidPlacements(s)[0]);assert.deepEqual(getOfficialCircusOptions(s),{acrobats:[],pyramids:[],portalAcrobats:[]});s=applyOfficialCivicFollower(s,'p1',{});assert.equal(s.players[0].townHallLeft,0);
 console.log('Classical barn triggers ringmaster bonus; modern civic stages preserve adjacent acrobat placement and conservative hall restriction.');
+const {getValidSpecialSpots}=await import('../src/engine/index.js');
+let tr=createOfficialBaseGame({edition:'classic-2.1',expansions:['under-big-top','abbey-mayor','traders-builders'],experimentalCircus:true,experimentalClassicAbbeyEnd:true,seed:1});
+tr.board={'0,0':c(0,0,'B',0,{playerId:'p1',type:'field',segmentId:'f1'}),'1,0':c(1,0),'0,1':c(0,1)};tr.players[0].meeplesLeft--;tr.currentTileId='B';tr.civic.pending=null;
+const placement={x:1,y:1,rotation:0};assert.ok(getValidSpecialSpots(tr,placement).some(q=>q.type==='pig'));assert.deepEqual(getValidSpecialSpots(tr,{...placement,barn:{x:1,y:1}}),[]);
