@@ -1,6 +1,7 @@
 // @ts-check
 import { tileDefinitions } from "./tile-registry.js";
 import { buildFeatures } from "./dsu.js";
+import { hasTraders,classicPigBonus,goodsBonus } from "./traders.js";
 import { coordKey } from "./geometry.js";
 
 /** @typedef {import("./types.js").GameState} State */
@@ -94,14 +95,21 @@ export function scoreCompleted(draft) {
 export function getScores(state) {
   const isFinal = state.phase === "finished";
   const byPlayer = Object.fromEntries(state.players.map(({ id, score }) => [id, {
-    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}) },
+    confirmed: score, total: score, pending: { roads: 0, cities: 0, monasteries: 0, fields: 0, ...(state.ruleset?.expansions.includes("abbot")?{gardens:0}:{}), ...(hasTraders(state)?{goods:0}:{}) },
   }]));
   if (!isFinal) {
-    for (const { type, points, playerIds } of inspectFeatures(state, false)) {
-      for (const id of playerIds) {
-        byPlayer[id].pending[categories[type]] += points;
+    const index=buildFeatures(state.board,tileDefinitions(state));
+    for (const feature of inspectFeatures(state, false,index)) {
+      for (const id of feature.playerIds) {
+        const points=feature.points+classicPigBonus(state,feature,id,index);
+        byPlayer[id].pending[categories[feature.type]] += points;
         byPlayer[id].total += points;
       }
+    }
+    if(hasTraders(state))for(const player of state.players){
+      const points=goodsBonus(state,player);
+      byPlayer[player.id].pending.goods=points;
+      byPlayer[player.id].total+=points;
     }
   }
   return { isFinal, byPlayer };

@@ -25,6 +25,7 @@ jobs:
       - run: node tests/official-session.test.mjs
       - run: node tests/inns.test.mjs
       - run: node tests/official-profile.test.mjs
+      - run: node tests/traders.test.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

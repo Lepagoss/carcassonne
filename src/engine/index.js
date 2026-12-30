@@ -8,3 +8,6 @@ export { getFeatureInfo, getFieldInfo, previewMove } from "./preview.js";
 export { getRemainingTiles, getPlayerFeatures, getPlayerStats } from "./analytics.js";
 export { createSession, openGame, submitCommand, getGameHistory, getPublicState,
   saveGame, replayGame, CommandError } from "./session.js";
+
+export { getValidSpecialSpots } from "./traders.js";
+export { applyPigChoice } from "./game.js";

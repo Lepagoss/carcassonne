@@ -1,8 +1,8 @@
 // Offline experiment identity. No admission into the live lobby or model training.
 import { normalizeRuleset } from "./ruleset-config.js";
 import { tileDefinitions } from "./tile-registry.js";
-const modules=["river","abbot","inns-cathedrals"];
-export const OFFLINE_ENGINE_VERSION="official-offline-v2.1";
+const modules=["river","abbot","inns-cathedrals","traders-builders"];
+export const OFFLINE_ENGINE_VERSION="official-offline-v2.2";
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?
   Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 export function offlineProfile(selection){
@@ -21,7 +21,7 @@ export async function profileDigest(selection){
 }
 export function enumerateOfflineProfiles(){
  const out=[];
- for(const edition of ["classic-2.1","modern-2025"])for(let mask=0;mask<8;mask++){
+ for(const edition of ["classic-2.1","modern-2025"])for(let mask=0;mask<16;mask++){
   const expansions=modules.filter((_,i)=>mask&(1<<i));
   for(let playerCount=2;playerCount<=(expansions.includes("inns-cathedrals")?6:5);playerCount++)
    out.push({edition,expansions,playerCount});

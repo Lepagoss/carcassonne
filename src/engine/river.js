@@ -1,14 +1,16 @@
+import { MODERN_TRADERS } from "../../data/tiles-traders.js";
 import { MODERN_INNS } from "../../data/tiles-inns.js";
 import { CLASSIC_RIVER, MODERN_RIVER } from "../../data/tiles-river.js";
 import { getNeighbor, getRotatedEdges, oppositeDir } from "./geometry.js";
 import { tileDefinition } from "./tile-registry.js";
 import { shuffle, seededRandom } from "./deck.js";
 const dirs=["N","E","S","W"];
-export function createRiver(edition,{seed,inns=false}={}){
+export function createRiver(edition,{seed,inns=false,traders=false}={}){
  const tiles=edition==="classic-2.1"?CLASSIC_RIVER:MODERN_RIVER;
  const random=seed===undefined?Math.random:seededRandom("river:"+seed);
  const middle=tiles.slice(1,-1).map(t=>t.id);
  if(edition==="modern-2025"&&inns)middle.push(...MODERN_INNS.filter(t=>t.expansion==="river").map(t=>t.id));
+ if(edition==="modern-2025"&&traders)middle.push(...MODERN_TRADERS.filter(t=>t.expansion==="river").map(t=>t.id));
  return {tip:{x:0,y:0,direction:"S"},lastBend:null,deck:[tiles.at(-1).id,...shuffle(middle,random)]};
 }
 export function riverStep(state,tileId,{x,y,rotation}){

@@ -9,6 +9,7 @@ import { normalizeRuleset } from "./ruleset-config.js";
 import { createRiver, riverStep } from "./river.js";
 import { getValidPlacements } from "./placements.js";
 import { tileDefinitions } from "./tile-registry.js";
+import { hasTraders,isClassic,initTraders,validateSpecial,detectBuilderTrigger,placeSpecial,cleanupSpecials,scoreGoodsAndPigs,resolvePigChoice } from "./traders.js";
 
 /** @typedef {import("./types.js").GameState} State */
 /** @typedef {{name:string, id?:string, color?:string}} PlayerInput */
@@ -48,7 +49,7 @@ function drawNext(draft) {
   draft.deck = deck;
   draft.currentTileId = currentTileId;
   draft.lastEvents.push(...events);
-  if (currentTileId === null) finishGame(draft);
+  if (currentTileId === null) {if(hasTraders(draft))draft.bonusTurn=false;finishGame(draft);}
 }
 
 /**
@@ -60,13 +61,13 @@ export function createGame(options = {}) {
 }
 
 /**
- * Experimental official engine, offline (base, both River I drafts, Abbot and Inns/Cathedrals). Reject unsupported rules
+ * Experimental official engine, offline (base, both River I drafts, Abbot, Inns/Cathedrals and Traders/Builders). Reject unsupported rules
  * rather than silently pretending to implement an expansion.
  * @param {{edition:string, players?:PlayerInput[], expansions?:string[], seed?:string|number, shuffleFn?:(items:string[])=>string[]}} options
  */
 export function createOfficialBaseGame({edition, players = [{ name: "Игрок 1" }, { name: "Игрок 2" }], expansions = [], ...options}) {
   const ruleset = normalizeRuleset({edition, playerCount:players.length, expansions});
-  if (ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
+  if (ruleset.expansions.some(id=>!["river","abbot","inns-cathedrals","traders-builders"].includes(id))) throw new RangeError("Expansion rules not implemented in the official base engine");
   return createBaseState({players, ...options}, ruleset);
 }
 
@@ -86,11 +87,12 @@ function createBaseState({ players = [{ name: "Игрок 1" }, { name: "Игр�
   if (ruleset) {
     state.ruleset = { edition:ruleset.edition, expansions:[...ruleset.expansions], start:ruleset.start, unplaceableTile:"discard" };
     state.discardedTiles = [];
+    if(hasTraders(state))initTraders(state);
     state.deck=createLandDeck([...tileDefinitions(state).values()].filter(t=>t.expansion!=="river"),options);
     if(ruleset.expansions.includes("inns-cathedrals"))for(const p of state.players)p.bigLeft=1;
     if(ruleset.expansions.includes("abbot"))for(const p of state.players)p.abbotLeft=1;
     if (ruleset.start==="river-i") {
-      state.river=createRiver(ruleset.edition,{...options,inns:ruleset.expansions.includes("inns-cathedrals")});
+      state.river=createRiver(ruleset.edition,{...options,inns:ruleset.expansions.includes("inns-cathedrals"),traders:ruleset.expansions.includes("traders-builders")});
       state.board["0,0"].tileId=ruleset.edition==="classic-2.1"?"CR1":"MR1";
     }
   }
@@ -104,7 +106,7 @@ export function applyMove(state, move) { return resolveMove(state,move,true); }
 // An abbot about to complete its feature must be scored normally in 3.1.
 export function canRecallAbbot(state,move){
   const player=state.players[state.currentPlayerIndex];
-  if(!state.ruleset?.expansions.includes("abbot")||player.abbotLeft!==0||move.meeple)return false;
+  if(!state.ruleset?.expansions.includes("abbot")||player.abbotLeft!==0||move.meeple||move.special)return false;
   const cell=Object.values(state.board).find(c=>c.meeple?.piece==="abbot"&&c.meeple.playerId===player.id);
   if(!cell)return false;
   if(state.ruleset.edition==="classic-2.1")return true;
@@ -121,7 +123,9 @@ export function previewOfficialPlacement(state,move){
 }
 
 function resolveMove(state, move, advance) {
+  if(state.pendingPigChoices?.length)throw new EngineError("PIG_CHOICE_REQUIRED");
   const meeple = validateMove(state, move);
+  const special=validateSpecial(state,move);
   const playerBefore=state.players[state.currentPlayerIndex];
   const recall=move.recallAbbot===true;
   const recalled=recall?Object.values(state.board).find(c=>c.meeple?.piece==="abbot"&&c.meeple.playerId===playerBefore.id):null;
@@ -138,6 +142,9 @@ function resolveMove(state, move, advance) {
   next.board[coordKey(x, y)] = { ...placement, meeple: meeple && { ...meeple, playerId } };
   next.lastMove = { ...placement, playerId, meeple };
   next.lastEvents = [{ type: "tile_placed", playerId, ...placement }];
+  const triggered=detectBuilderTrigger(state,next,next.board[coordKey(x,y)]);
+  if(move.takeExtraTurn!==undefined&&(typeof move.takeExtraTurn!=="boolean"||!hasTraders(state)||!isClassic(state)||(!triggered&&!move.takeExtraTurn)))throw new EngineError("INVALID_BONUS_CHOICE");
+  if(move.takeExtraTurn!==undefined)next.lastMove.takeExtraTurn=move.takeExtraTurn;
   if (recall) {
     let points=0;
     for(let i=recalled.x-1;i<=recalled.x+1;i++)for(let j=recalled.y-1;j<=recalled.y+1;j++)if(next.board[coordKey(i,j)])points++;
@@ -151,10 +158,32 @@ function resolveMove(state, move, advance) {
     next.lastEvents.push({ type: "meeple_placed", playerId, x, y,
       featureType: meeple.type, segmentId: meeple.segmentId, ...(meeple.piece?{piece:meeple.piece}:{}) });
   }
+  if(special){placeSpecial(next,next.board[coordKey(x,y)],special);next.lastMove.special=special;}
   scoreCompleted(next);
+  cleanupSpecials(next);
+  scoreGoodsAndPigs(next,next.board[coordKey(x,y)]);
+  if(hasTraders(next))next.pendingBonus=triggered&&(!isClassic(next)||move.takeExtraTurn!==false);
+  next.currentTileId=null;
+  if(next.pendingPigChoices?.length)return next;
+  return completeTurn(next,advance);
+}
+function completeTurn(next,advance){
+  if(hasTraders(next)){
+    const actor=next.players[next.currentPlayerIndex];
+    if(next.pendingBuilder){actor.builderLeft=1;delete next.pendingBuilder;}
+    next.bonusTurn=next.pendingBonus===true;
+    next.pendingBonus=false;
+  }
   next.turnNumber++;
-  next.currentPlayerIndex = (next.currentPlayerIndex + 1) % next.players.length;
+  if(!next.bonusTurn)next.currentPlayerIndex=(next.currentPlayerIndex+1)%next.players.length;
   if(advance)drawNext(next);
-  else next.currentTileId=null;
+  return next;
+}
+export function applyPigChoice(state,actorId,returnFarmer){
+  if(!hasTraders(state)||state.phase!=="playing")throw new EngineError("INVALID_PIG_CHOICE");
+  const next=structuredClone(state);
+  next.lastEvents=[];
+  resolvePigChoice(next,actorId,returnFarmer);
+  if(!next.pendingPigChoices.length)return completeTurn(next,true);
   return next;
 }

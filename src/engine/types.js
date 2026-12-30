@@ -15,6 +15,7 @@ export {};
  *   tileId: string,
  *   rotation: 0 | 1 | 2 | 3,
  *   meeple: PlacedMeeple | null,
+ *   special?:{type:"builder"|"pig",segmentId:string,playerId:string},
  * }} PlacedTile
  *
  * @typedef {{
@@ -24,6 +25,9 @@ export {};
  *   score: number,
  *   abbotLeft?: number,
  *   bigLeft?: number,
+ *   builderLeft?: number,
+ *   pigLeft?: number,
+ *   goods?: Record<string,number>,
  *   meeplesLeft: number // старт: 7
  * }} PlayerState
  *
@@ -33,6 +37,7 @@ export {};
  *   cities: number,
  *   monasteries: number,
  *   gardens?: number,
+ *   goods?: number,
  *   fields: number,
  * }} FinalScoreBreakdown
  *
@@ -50,6 +55,12 @@ export {};
  *       returnedMeeples: Array<{ x: number, y: number, playerId: string, featureType: FeatureType, segmentId: string }>,
  *     }
  *   | { type: "abbot_recalled", playerId:string, x:number,y:number,points:number,featureType:FeatureType }
+ *   | { type:"builder_triggered",playerId:string }
+ *   | { type:"special_placed",specialType:string,playerId:string,segmentId:string,x:number,y:number }
+ *   | { type:"special_returned",playerId:string,specialType:string,x:number,y:number }
+ *   | { type:"goods_collected",playerId:string,goods:string,x:number,y:number,segmentId:string }
+ *   | { type:"pig_scored",playerId:string,points:number,x:number,y:number }
+ *   | { type:"pig_returned",playerId:string,returnedFarmer:boolean,x:number,y:number }
  *   | { type: "game_finished" }
  * )} GameEvent
  *
@@ -57,6 +68,8 @@ export {};
  *   version: 1 | 2,
  *   ruleset?: {edition:string,expansions:string[],start:string,unplaceableTile:string},
  *   discardedTiles?: string[],
+ *   bonusTurn?:boolean, pendingBonus?:boolean, pendingBuilder?:boolean,
+ *   pendingPigChoices?:Array<{actorId:string,x:number,y:number,segmentId:string,points:number}>,
  *   river?: {tip:{x:number,y:number,direction:"N"|"E"|"S"|"W"}|null,lastBend:"left"|"right"|null,deck:string[]},
  *   phase: "playing" | "finished",
  *   turnNumber: number,
@@ -76,9 +89,10 @@ export {};
  *     rotation: 0 | 1 | 2 | 3,
  *     meeple: { type: FeatureType, segmentId: string,piece?: "abbot"|"big" } | null,
  *     recallAbbot?: boolean,
+ *     special?:{type:"builder"|"pig",segmentId:string,playerId:string}, takeExtraTurn?:boolean,
  *   } | null,
  *   lastEvents: GameEvent[],
  * }} GameState
  */
 /** @typedef {{type: FeatureType, segmentId: string,piece?: "abbot"|"big"}} Spot */
-/** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null,recallAbbot?:boolean}} Move */
+/** @typedef {import("./placements.js").Placement & {tileId?:string, meeple?:Spot|null,recallAbbot?:boolean,special?:{type:"builder"|"pig",segmentId:string},takeExtraTurn?:boolean}} Move */

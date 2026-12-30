@@ -53,5 +53,6 @@ export function previewMove(state, move) {
     events: next.lastEvents.filter(e => e.type !== "tile_returned_to_deck" && e.type!=="tile_discarded"),
     winnerIds: next.winnerIds,
     finalBreakdown: next.finalBreakdown,
+    ...(state.ruleset?.expansions.includes("traders-builders")?{pendingPigChoices:next.pendingPigChoices,bonusTurn:next.bonusTurn,pendingBonus:next.pendingBonus}:{})
   };
 }
