@@ -26,6 +26,7 @@ jobs:
       - run: node online/ux.test.mjs
       - run: node online/accounts.test.mjs
       - run: node online/ops/clamp-legacy-sessions.test.mjs
+      - run: node online/metrics.test.mjs
       - run: node online/telegram-oidc.test.mjs
       - run: node online/transport.test.mjs
       - run: node online/gameplay.test.mjs
