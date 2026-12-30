@@ -92,6 +92,8 @@ const base='http://127.0.0.1:18082';
     await admin.locator('#adminKey').fill(key);
     await admin.locator('#adminForm button').click();
     await admin.waitForFunction(()=>document.querySelectorAll('#adminChart .chartbar').length===60,{},{timeout:8000});
+    assert.match(await admin.locator('#adminMetrics').innerText(),/Медиана хода, мс/);
+    assert.match(await admin.locator('#adminMetrics').innerText(),/Ходов в выборке/);
     await admin.locator('[data-tab="play"]').click();
     await admin.locator('#goCreate').click();
     await admin.locator('#roomMode').selectOption('public');

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { RecentMoveLatency } from './metrics.mjs';
 import { createSession, submitCommand, getPublicState, getPlayerStats } from '../src/engine/index.js';
 import { fail, RateLimiter, clientIp, checkedMove, checkedPlayers, checkedTimer, checkedTileCounts, checkedRoomTitle } from './security.mjs';
 import { createAccounts } from './accounts.mjs';
@@ -14,7 +16,8 @@ const dir = process.env.ROOM_DIR || path.join(root, '.rooms');
 const port = Number(process.env.PORT || 8080);
 fs.mkdirSync(dir, {recursive:true, mode:0o700});
 const accounts=createAccounts(dir);
-let requestCount=0,errors=0;const metricMinutes=new Map();
+let requestCount=0,errors=0,clientErrors=0,rateLimited=0,abortedRequests=0;const metricMinutes=new Map();
+const moveLatency=new RecentMoveLatency();
 const code = n => randomBytes(n).toString('hex');
 const hash = s => createHash('sha256').update(s).digest('hex');
 const palette = ['#2563eb','#dc2626','#16a34a','#d97706','#9333ea'];
@@ -244,9 +247,12 @@ for(const name of ['lobby.html','online.html','game.html','index.html']){
   csp.set(name,"default-src 'self'; script-src 'self' "+hashes.join(' ')+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 }
 const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersTimeout:8000,connectionsCheckingInterval:1000},async(req,res)=>{
-  let counted=false;
-  requestCount++;res.on('finish',()=>{
+  let counted=false,acceptedMove=false;const requestStarted=performance.now();
+  requestCount++;res.on('close',()=>{if(!res.writableFinished)abortedRequests++;});res.on('finish',()=>{
     if(res.statusCode>=500)errors++;
+    if(res.statusCode>=400&&res.statusCode<500)clientErrors++;
+    if(res.statusCode===429)rateLimited++;
+    if(acceptedMove&&res.statusCode===200){const ended=performance.now();moveLatency.add(ended-requestStarted,ended);}
     const minute=Math.floor(Date.now()/60_000)*60_000,row=metricMinutes.get(minute)||{requests:0,errors:0};
     row.requests++;if(res.statusCode>=500)row.errors++;
     metricMinutes.set(minute,row);
@@ -382,6 +388,10 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         finished:archives.size+[...rooms.values()].filter(r=>r.session.state.phase==='finished').length,
         moves:[...rooms.values()].reduce((n,r)=>n+r.session.revision,0)+[...archives.values()].reduce((n,r)=>n+r.revision,0),accounts:accounts.count(),requestCount,errors,
         rssMiB:Math.round(process.memoryUsage.rss()/1048576),uptimeSec:Math.round(process.uptime()),
+        recentRooms:[...rooms.values()].filter(r=>r.session.state.phase==='playing'&&Date.now()-r.updated<15*60_000).length,
+        activeHandlers:Math.max(0,inFlight-1),clientErrors,rateLimited,abortedRequests,
+        eventLoopBusyPct:Math.round(performance.eventLoopUtilization().utilization*1000)/10,
+        moveLatencyMs:moveLatency.snapshot(performance.now()),
         savedRooms:sizes.size,roomStorageMiB:Math.round(totalBytes/1048576*10)/10,
         series:Array.from({length:60},(_,i)=>{const minute=Math.floor(Date.now()/60_000)*60_000-(59-i)*60_000;return {minute,...(metricMinutes.get(minute)||{requests:0,errors:0})};})});
     }
@@ -482,7 +492,7 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
           const penalty=latePenalty(r,acceptedAt);
           const updated={...r,session:next,updated:acceptedAt,...(r.timePenaltyEnabled?{turnPenalties:[...(r.turnPenalties||[]),penalty]}:{})};
           persistRoom(updated);recordFinished(updated);
-          return json(res,200,snapshot(updated,actor,input.revision));
+          acceptedMove=true;return json(res,200,snapshot(updated,actor,input.revision));
         }
         return json(res,200,snapshot(r,actor,input.revision));
       }

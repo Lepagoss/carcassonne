@@ -271,7 +271,13 @@ $('adminForm').onsubmit=async e=>{
   try{
     const result=await request('/api/admin/metrics','POST',{}, {'X-Admin-Key':$('adminKey').value});
     $('adminKey').value='';$('adminStatus').textContent='Снимок на '+new Date(result.now).toLocaleTimeString();
-    for(const [key,label] of [['rooms','Комнат в памяти'],['playing','Незавершённых'],['finished','Завершённых'],['moves','Ходов'],['accounts','Аккаунтов'],['savedRooms','Сохранений'],['roomStorageMiB','Файлы MiB'],['requestCount','Запросов с запуска'],['errors','Ошибок 5xx'],['rssMiB','Память MiB'],['uptimeSec','Работа, секунд']])metric($('adminMetrics'),result[key],label);
+    for(const [key,label] of [['rooms','Всего комнат'],['playing','Незавершённых'],['recentRooms','Комнат с действиями за 15 мин'],['finished','Завершённых'],['moves','Ходов'],['accounts','Аккаунтов'],['savedRooms','Сохранений'],['roomStorageMiB','Файлы MiB'],['requestCount','Запросов с запуска'],['errors','Ошибок 5xx'],['clientErrors','Ответов 4xx'],['rateLimited','Из них 429 (лимит)'],['abortedRequests','Прерванных запросов'],['activeHandlers','Других активных обработчиков'],['longPolls','Долгих ожиданий'],['eventLoopBusyPct','Занятость event loop с запуска, %'],['rssMiB','Память MiB'],['uptimeSec','Работа, секунд']])metric($('adminMetrics'),result[key]??'—',label);
+    if(result.moveLatencyMs){const m=result.moveLatencyMs;
+      metric($('adminMetrics'),m.count,'Ходов в выборке (15 мин, до 512)');
+      metric($('adminMetrics'),m.p50??'—','Медиана хода, мс');
+      metric($('adminMetrics'),m.p95??'—','95% ходов не дольше, мс');
+      metric($('adminMetrics'),m.max??'—','Макс. задержка хода, мс');
+    }
     if(Array.isArray(result.series)){
       const max=Math.max(1,...result.series.map(p=>p.requests));
       for(const row of result.series){

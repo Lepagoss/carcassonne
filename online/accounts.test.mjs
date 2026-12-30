@@ -123,6 +123,13 @@ try{
   const input={type:'move',revision:0,id:'device-a',move:{...getValidPlacements(view1.value)[0],meeple:null}};
   const race=await Promise.all([req(readyEndpoint+'/move','POST',input,{cookie:admin.cookie}),req(readyEndpoint+'/move','POST',{...input,id:'device-b'},{cookie:secondDevice.cookie})]);
   assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  const won=race.findIndex(r=>r.status===200);
+  assert.equal((await req(readyEndpoint+'/move','POST',won===0?input:{...input,id:'device-b'},{cookie:won===0?admin.cookie:secondDevice.cookie})).status,200);
+  const measured=await req('/api/admin/metrics','POST',{}, {cookie:admin.cookie,headers:{'X-Admin-Key':adminKey}});
+  assert.equal(measured.status,200);assert.equal(measured.value.moveLatencyMs.count,1);
+  assert.ok(measured.value.moveLatencyMs.p95>=0);assert.ok(measured.value.eventLoopBusyPct>=0&&measured.value.eventLoopBusyPct<=100);
+  assert.ok(measured.value.clientErrors>=1);assert.ok(measured.value.recentRooms>=1);
+  assert.ok(!JSON.stringify(measured.value).includes(readyRoom.room));
   const sync1=req(readyEndpoint+'?since=1&wait=1','GET',undefined,{cookie:admin.cookie});
   const sync2=req(readyEndpoint+'?since=1&wait=1','GET',undefined,{cookie:secondDevice.cookie});
   await new Promise(r=>setTimeout(r,150));

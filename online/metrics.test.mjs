@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { RecentMoveLatency } from './metrics.mjs';
+const m = new RecentMoveLatency();
+assert.deepEqual(m.snapshot(1000), {count:0,p50:null,p95:null,max:null,windowMinutes:15,maxSamples:512});
+for (let i=1;i<=20;i++) m.add(i*10,1000+i);
+assert.deepEqual(m.snapshot(1020), {count:20,p50:100,p95:190,max:200,windowMinutes:15,maxSamples:512});
+m.add(-1,1020);m.add(NaN,1020);m.add(1,Infinity);
+assert.equal(m.snapshot(1020).count,20);
+assert.equal(m.snapshot(901010).count,10);
+assert.equal(m.snapshot(901020).count,0);
+for(let i=0;i<600;i++)m.add(i,1_000_000+i);
+const bounded=m.snapshot(1_000_599);
+assert.equal(bounded.count,512);assert.equal(bounded.p50,343);assert.equal(bounded.p95,574);assert.equal(bounded.max,599);
+assert.equal(m.snapshot(2_000_000).count,0);
+console.log('Recent move metrics: percentiles, expiry, invalid input and fixed sample cap OK');
