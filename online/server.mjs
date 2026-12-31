@@ -54,6 +54,8 @@ function indexRoom(r,notify=true){
   scheduleAfk(r,!notify);
   if(notify)waiters.notify(r.id,{defer:true});
 }
+// Cache only successful validation, never credentials, frames or authorization.
+const verifiedReplays=new Map();
 function getRoom(id){
   const resident=rooms.get(id);if(resident)return resident;
   if(!archives.has(id))return null;
@@ -345,8 +347,14 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
            !Array.isArray(room.accountIds)||!room.accountIds.includes(user.id))continue;
         try{
           const actor=auth(req,room);
-          const view=snapshot(room,actor);
-          buildReplayFrames(view,view.historyDelta);
+          // Recheck the full content even for same-size replacements with unchanged timestamps.
+          const digest=hash(JSON.stringify(room));
+          if(verifiedReplays.get(room.id)!==digest){
+            const view=snapshot(room,actor);
+            buildReplayFrames(view,view.historyDelta);
+            verifiedReplays.set(room.id,digest);
+            if(verifiedReplays.size>100)verifiedReplays.delete(verifiedReplays.keys().next().value);
+          }
           row.replayAvailable=true;
         }catch{
           // Missing access or an incomplete journal never hides a stored result.
