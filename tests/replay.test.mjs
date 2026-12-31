@@ -1,26 +1,14 @@
 import assert from 'node:assert/strict';
-import {createSession,submitCommand,getPublicState,getValidPlacements,getValidMeepleSpots} from '../src/engine/index.js';
-import {finishAfk,adjustedResults} from '../online/gameplay.mjs';
+import {getPublicState,getScores} from "../src/engine/index.js";
+import {scoreSeries} from "../src/ui/replay-chart.js";
+import {make,exported,history} from "./replay-fixture.mjs";
+import {finishAfk} from '../online/gameplay.mjs';
 import {buildReplayFrames} from '../src/ui/replay.js';
-function make(seed,n,stop=Infinity){
-  let s=createSession({players:Array.from({length:n},(_,i)=>({name:'P'+i})),seed});
-  const snapshots=[getPublicState(s)],penalties=[];
-  while(s.state.phase==='playing'&&s.revision<stop){
-    const places=getValidPlacements(s.state),p=places[(s.revision*7+seed)%places.length],spots=getValidMeepleSpots(s.state,p);
-    const move={...p,meeple:spots.length&&s.revision%3!==0?spots[0]:null};
-    s=submitCommand(s,s.state.players[s.state.currentPlayerIndex].id,{type:'move',revision:s.revision,id:'test-'+s.revision,move});
-    penalties.push(s.revision%9===0?2:0);snapshots.push(getPublicState(s));
-  }
-  return {s,snapshots,penalties};
-}
-function exported(room){
-  return {...getPublicState(room.session),...adjustedResults(room),technicalResult:room.forfeit||null};
-}
-function history(room){return room.session.history.map(({revision,playerId,move,events})=>({revision,playerId,move,events:[...events,...(room.turnPenalties?.[revision]?[{type:'time_penalty',playerId,points:room.turnPenalties[revision]}]:[])]}));}
 for(let n=2;n<=5;n++){
   const {s,snapshots,penalties}=make(n*11,n),room={session:s,turnPenalties:penalties},final=exported(room),rows=history(room);
   const original=JSON.stringify(final),frames=buildReplayFrames(final,rows);
   assert.equal(frames.length,s.revision+1);assert.equal(JSON.stringify(final),original);
+  const series=scoreSeries(frames);
   let previousPenalties=Object.fromEntries(final.players.map(p=>[p.id,0]));
   for(let i=0;i<frames.length;i++){
     const f=frames[i],expected=snapshots[i];
@@ -28,6 +16,14 @@ for(let n=2;n<=5;n++){
     assert.equal(f.revision,i);assert.equal(f.phase,expected.phase);assert.ok(!('deck' in f)&&!('currentTileId' in f));
     if(i>0)previousPenalties[rows[i-1].playerId]+=penalties[i-1];
     assert.deepEqual(f.timePenalties,previousPenalties);
+    const report=getScores(expected).byPlayer;
+    for(const [j,p] of expected.players.entries()){
+      const point=series[i][j];
+      assert.equal(point.confirmed,p.score-previousPenalties[p.id]);
+      assert.equal(point.total,report[p.id].total-previousPenalties[p.id]);
+      assert.equal(point.totalGap,Math.max(...series[i].map(v=>v.total))-point.total);
+      assert.equal(point.gap,Math.max(...series[i].map(v=>v.confirmed))-point.confirmed);
+    }
   }
   assert.deepEqual(frames.at(-1).winnerIds,final.winnerIds);
   assert.throws(()=>buildReplayFrames(final,rows.slice(1)),/INCOMPLETE/);
@@ -38,6 +34,7 @@ for(const moves of [0,5]){
   const {s,snapshots}=make(23,3,moves);
   const room=finishAfk({session:s,seats:['a','b','c'],createdAt:0,updated:0,timerSeconds:30,afkForfeitEnabled:true,afkGraceSeconds:60},90_000);
   const frames=buildReplayFrames(exported(room),history(room));
+  assert.deepEqual(scoreSeries(frames).at(-1).map(p=>p.total),scoreSeries(frames)[moves].map(p=>p.total));
   assert.equal(frames.length,moves+2);assert.equal(frames[moves].phase,'playing');
   assert.equal(frames.at(-1).phase,'finished');assert.equal(frames.at(-1).revision,moves);
   assert.deepEqual(frames.at(-1).board,snapshots.at(-1).board);

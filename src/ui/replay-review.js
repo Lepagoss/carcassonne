@@ -1,3 +1,5 @@
+import { addScoreChart } from './replay-chart.js';
+
 const features = {city:'Город', road:'Дорога', monastery:'Монастырь'};
 
 // Use the journal even for the last move. Terminal scores include unfinished features.
@@ -19,7 +21,7 @@ export function scoringMoments(players, history) {
 }
 
 let observer;
-export function mountReplayReview(players, history) {
+export function mountReplayReview(players, history, frames) {
   const controls = globalThis.document?.getElementById('replayControls');
   const slider = controls?.querySelector('#replaySlider');
   if (!slider) return;
@@ -47,9 +49,11 @@ export function mountReplayReview(players, history) {
   summary.setAttribute('aria-live', 'polite');
   panel.append(select, summary);
   controls.append(panel);
+  const updateChart = addScoreChart(panel, frames, slider);
 
   function sync() {
     const index = Number(slider.value);
+    updateChart(index);
     const lines = moments.get(index);
     select.value = lines ? String(index) : '';
     const notes = [];

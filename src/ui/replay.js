@@ -55,6 +55,6 @@ export function buildReplayFrames(final, history) {
   // A forfeit ends the match without consuming a move or placing a tile.
   if(final.technicalResult)frames.push(terminal);
   else frames[frames.length-1]=terminal;
-  mountReplayReview(players, history);
+  mountReplayReview(players, history, frames);
   return frames;
 }
