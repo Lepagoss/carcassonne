@@ -18,3 +18,20 @@ Strategy release: collapsible public remaining-tile inventory (draw order never 
 Tile inventory is an optional room-wide setting, off by default and inherited in rematches. The public board already lets experienced players infer counts; the switch controls the built-in visual aid, not secret information. Move placement on narrow screens reserves space for the toolbar when fitting the board.
 
 Product shell: `/` opens the main menu; existing `/online.html` invitations are unchanged. Room history is private; verified Telegram/email account and open lobbies/admin analytics are behind a disabled-by-default account feature gate until Telegram Login and/or mail credentials and domain are configured. See [product beta](../docs/product-beta.md). Test with `node online/accounts.test.mjs and node online/telegram-oidc.test.mjs`; browser acceptance covers menu, accounts and public room readiness.
+
+### Room capacity and retention
+
+Admin metrics report actual residentRooms (including expired lobbies), expiredOpenLobbies,
+roomSlotsRemaining against 150 chargeable rooms, and savedRoomSlotsRemaining against
+500 saved files. An unfilled public lobby at revision zero stops consuming a creation
+slot after 30 minutes. It remains readable until the 14-day TTL. Files still count
+after TTL. The independent 256 MiB file budget reserves 32 MiB for existing games.
+
+Before rollout, back up the room volume and verify a restore in isolation. Run
+`node online/accounts.test.mjs` and compare the counters on staging after restart.
+Rollback by restoring the prior server version with the same volume. No migration is needed.
+
+Future cold storage proposal only: inventory expired files offline, copy to a
+restricted archive, verify checksums and a restore, and retain a manifest of IDs
+to prevent rematch recreation. Any removal from primary storage requires separate
+approval. This server never purges saved rooms automatically.
