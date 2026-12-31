@@ -69,6 +69,7 @@ export function forfeitRanking(room){
 export class RoomChat {
   constructor({maxRooms=150,maxMessages=60,ttl=2*60*60_000,now=Date.now}={}){this.rooms=new Map();this.maxRooms=maxRooms;this.maxMessages=maxMessages;this.ttl=ttl;this.now=now;this.epoch=randomBytes(8).toString('hex');}
   clean(){const now=this.now();for(const [id,r] of this.rooms)if(now-r.updated>this.ttl)this.rooms.delete(id);}
+  reset(room){this.rooms.delete(room);}
   cursor(room){const value=this.rooms.get(room);return value?value.epoch+'.'+value.seq:this.epoch+'.0';}
   snapshot(room,from){
     const r=this.rooms.get(room),cursor=this.cursor(room);const [epoch,seq]=cursor.split('.');
