@@ -59,3 +59,18 @@ console.log('Replay OK: 2–5 player histories, board, meeple placement/returns,
     [2,['Город · Аня, Борис +8 каждому','Дорога · Борис +3']],
   ]);
 }
+
+{
+  const {keyMoments} = await import('../src/ui/replay-moments.js');
+  const players = [{id:'a',name:'Аня',score:0},{id:'b',name:'Борис',score:0}];
+  const frame = (revision,a,b) => ({revision,timePenalties:{a:0,b:0},
+    players:[{...players[0],score:a},{...players[1],score:b}]});
+  const frames = [frame(0,0,0),frame(1,8,0),frame(2,8,8),
+    {...frame(2,8,11),phase:'finished',technicalResult:{},finalBreakdown:{
+      a:{completed:8,fields:0},b:{completed:8,fields:3}}}];
+  const history = ['a','b'].map(id=>({events:[{type:'feature_scored',playerIds:[id],featureType:'city',points:8}]}));
+  assert.deepEqual(keyMoments(frames,history).map(r=>r.index),[1,1,2,2,3,3,3]);
+  assert.deepEqual(keyMoments(frames,history,'b','city').map(r=>r.index),[2]);
+  assert.deepEqual(keyMoments(frames,history,'a','field'),[]);
+  assert.match(keyMoments(frames,history,'b','field')[0].label,/Технический итог.*Поле \+3/);
+}

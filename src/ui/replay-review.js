@@ -1,3 +1,4 @@
+import { addKeyMoments } from './replay-moments.js';
 import { addScoreChart } from './replay-chart.js';
 
 const features = {city:'Город', road:'Дорога', monastery:'Монастырь'};
@@ -50,6 +51,7 @@ export function mountReplayReview(players, history, frames) {
   panel.append(select, summary);
   controls.append(panel);
   const updateChart = addScoreChart(panel, frames, slider);
+  addKeyMoments(panel, frames, history, slider);
 
   function sync() {
     const index = Number(slider.value);
