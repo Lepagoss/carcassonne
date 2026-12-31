@@ -414,6 +414,32 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
       const next={...r,seats};persistRoom(next);
       return json(res,200,{room:r.id,token});
     }
+    if(p==='/api/public/leave'&&req.method==='POST'){
+      requireAuthOrigin(req);
+      const input=exactBody(await body(req),['room','lobbyRevision']);
+      const user=requireAccount(req);
+      limit.charge('public-leave:'+user.id,12);
+      if(typeof input.room!=='string'||!/^[a-f0-9]{32}$/.test(input.room))fail(400,'INVALID_ROOM');
+      if(!Number.isSafeInteger(input.lobbyRevision)||input.lobbyRevision<0)fail(400,'INVALID_REVISION');
+      // Read after body completion. No await between checking membership and publishing.
+      const r=getRoom(input.room);
+      if(!r||r.publicLobby!==true||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
+      const index=r.accountIds.indexOf(user.id);
+      if(index<0)return json(res,200,{ok:true,left:false});
+      if(r.createdAt!==null||r.session.revision!==0||r.session.state.phase!=='playing')fail(409,'MATCH_STARTED');
+      if(Date.now()-r.updated>=30*60_000)fail(410,'LOBBY_EXPIRED');
+      // A delayed retry from another device must not release a newly joined seat.
+      if(input.lobbyRevision!==(r.lobbyRevision||0))fail(409,'STALE_LOBBY');
+      const clear=values=>values.map((value,i)=>i===index?null:value);
+      const players=r.session.state.players.map((player,i)=>i===index?
+        {...player,name:'Свободное место '+(i+1)}:player);
+      const next={...r,seats:clear(r.seats),accountIds:clear(r.accountIds),accountClaimRev:clear(r.accountClaimRev),
+        lobbyRevision:input.lobbyRevision+1,session:{...r.session,state:{...r.session.state,players}}};
+      if(r.requireReady)next.readySeats=r.readySeats.map((ready,i)=>i===index?false:ready);
+      persistRoom(next);
+      chat.reset(r.id); // A replacement must not inherit the previous seat's conversation.
+      return json(res,200,{ok:true,left:true});
+    }
     if(p==='/api/public/rooms'&&req.method==='GET'){
       requireAccount(req);const now=Date.now();
       const open=[...rooms.values()].filter(r=>r.publicLobby===true&&r.seats.includes(null)&&r.session.revision===0&&r.updated+30*60_000>now).slice(0,100);
