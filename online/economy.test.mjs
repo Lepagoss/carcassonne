@@ -19,7 +19,7 @@ const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'carc-economy-test-'));
 let child;
 const base='http://127.0.0.1:18086';
 async function start(){
-  child=spawn(process.execPath,['online/server.mjs'],{env:{...process.env,PORT:'18086',ROOM_DIR:scratch},stdio:'inherit'});
+  child=spawn(process.execPath,['online/server.mjs'],{env:{...process.env,PORT:'18086',HOST:'127.0.0.1',AUTH_MODE:'disabled',ROOM_DIR:scratch},stdio:'inherit'});
   for(let i=0;i<50;i++){try{if((await fetch(base+'/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,100))}
   throw Error('server failed');
 }
@@ -43,6 +43,25 @@ try{
   assert.equal((await req(endpoint+'?since=x','GET',undefined,tokens[0])).status,400);
   await new Promise(r=>setTimeout(r,20));
   const move={type:'move',revision:0,id:'timer-move',move:{...getValidPlacements(s)[0],meeple:null}};
+  // Block staging even under privileged CI users, without touching the committed file.
+  const file=path.join(scratch,room+'.json'),temp=file+'.tmp';
+  const original=await fs.readFile(file,'utf8');
+  await fs.mkdir(temp);
+  const failed=await req(endpoint+'/move','POST',move,tokens[0]);
+  assert.equal(failed.status,500);
+  assert.deepEqual(failed.value,{error:'SERVER_ERROR'});
+  assert.equal(await fs.readFile(file,'utf8'),original);
+  const observer=(await req(endpoint,'GET',undefined,tokens[1])).value;
+  assert.equal(observer.revision,0);
+  assert.deepEqual(observer.historyDelta,[]);
+  assert.equal(observer.turnDeadlineAt,s.turnDeadlineAt);
+
+  // Simulate an interrupted write left behind before rename.
+  await stop();
+  await fs.rename(temp,temp+'.blocked');
+  await fs.writeFile(temp,'{"session":',{flag:'wx'});
+  await start();
+  assert.equal((await req(endpoint,'GET',undefined,tokens[1])).value.revision,0);
   const next=await req(endpoint+'/move','POST',move,tokens[0]);assert.equal(next.status,200);
   assert.equal(next.value.startedAt,s.startedAt);
   assert.ok(next.value.turnDeadlineAt>s.turnDeadlineAt);
@@ -53,6 +72,13 @@ try{
   const restored=(await req(endpoint,'GET',undefined,tokens[1])).value;
   assert.equal(restored.startedAt,s.startedAt);
   assert.equal(restored.turnDeadlineAt,next.value.turnDeadlineAt);
+  const committed=await fs.readFile(file,'utf8');
+  assert.equal(JSON.parse(committed).session.history.length,1);
+  const replay=await req(endpoint+'/move','POST',move,tokens[0]);
+  assert.equal(replay.status,200);
+  assert.equal(replay.value.revision,1);
+  assert.equal(replay.value.turnDeadlineAt,next.value.turnDeadlineAt);
+  assert.equal(await fs.readFile(file,'utf8'),committed);
   let final=restored;
   while(final.phase==='playing'){
     const r=await req(endpoint+'/move','POST',{type:'move',revision:final.revision,id:'finish-'+final.revision,move:{...getValidPlacements(final)[0],meeple:null}},tokens[final.currentPlayerIndex]);
@@ -64,5 +90,19 @@ try{
   const b=await req('/api/rooms','POST',{players});assert.equal(b.value.snapshot.timerSeconds,0);
   assert.equal(b.value.snapshot.turnDeadlineAt,null);
   assert.ok(Number.isFinite(b.value.snapshot.startedAt));
+  // Recovery without a server restart, including two overlapping retries.
+  const route='/api/rooms/'+b.value.room+'/move';
+  const blocked=path.join(scratch,b.value.room+'.json.tmp');
+  const command={type:'move',revision:0,id:'live-retry',move:{...getValidPlacements(b.value.snapshot)[0],meeple:null}};
+  const send=()=>req(route,'POST',command,b.value.tokens[0]);
+  await fs.mkdir(blocked);
+  assert.equal((await send()).status,500);
+  await fs.rename(blocked,blocked+'.resolved');
+  for(const result of await Promise.all([send(),send()])){
+    assert.equal(result.status,200);
+    assert.equal(result.value.revision,1);
+  }
+  const saved=JSON.parse(await fs.readFile(path.join(scratch,b.value.room+'.json'),'utf8'));
+  assert.equal(saved.session.history.length,1);
   console.log('Economy OK: paused polling, backoff, unchanged revision, authorization, elapsed/turn time, idempotency, restart and no-timer compatibility');
 }finally{await stop();await fs.rm(scratch,{recursive:true,force:true})}
