@@ -264,6 +264,28 @@ try{
   assert.ok((await history(admin.cookie,'?limit=1')).value.nextCursor);
   const savedRoom=path.join(dir,room+'.json');
   const originalRoom=await fs.readFile(savedRoom,'utf8');
+  // Revalidate both access and content after warming the archived room.
+  const available=async()=>(await history(player.cookie)).value.matches[0].replayAvailable;
+  assert.equal(await available(),true);
+  assert.equal((await history(player.cookie,'')).value.matches[0].room,room);
+  const revoked=JSON.parse(originalRoom);
+  revoked.accountIds[1]=null;
+  await fs.writeFile(savedRoom,JSON.stringify(revoked));
+  assert.equal(await available(),false);
+  await fs.writeFile(savedRoom,originalRoom);
+  assert.equal(await available(),true);
+  const changed=JSON.parse(originalRoom);
+  changed.session.history[0].playerId='p2';
+  const replacement=JSON.stringify(changed);
+  assert.equal(Buffer.byteLength(replacement),Buffer.byteLength(originalRoom));
+  await fs.writeFile(savedRoom,replacement);
+  assert.equal(await available(),false);
+  await fs.writeFile(savedRoom,originalRoom);
+  assert.equal(await available(),true);
+  const expiredRoom=JSON.parse(originalRoom);
+  expiredRoom.updated-=15*86400_000;
+  await fs.writeFile(savedRoom,JSON.stringify(expiredRoom));
+  assert.equal(await available(),false);
   const incomplete=JSON.parse(originalRoom);
   incomplete.session.history.pop();
   await fs.writeFile(savedRoom,JSON.stringify(incomplete));
