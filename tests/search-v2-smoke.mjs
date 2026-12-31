@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import {createGame,createOfficialBaseGame,applyMove,getRemainingTiles,getValidPlacements} from "../src/engine/index.js";
+import {publicBaseState,baseValue,searchBaseMove,puctScore} from "../src/ai/search-v2.js";
+const s=createGame({seed:81800001});
+const before=JSON.stringify(s);
+const other={...s,deck:[...s.deck].reverse()};
+const cfg={budgetMs:25000,simulations:9,rootCandidates:3,horizon:1,rolloutPlacements:1,seed:81800002};
+const a=searchBaseMove(s,cfg),b=searchBaseMove(other,cfg);
+assert.deepEqual(a.move,b.move);
+assert.deepEqual(a.alternatives,b.alternatives);
+assert.equal(JSON.stringify(s),before);
+assert.ok(a.simulations>=3&&a.simulations<=cfg.simulations);
+assert.ok(a.legalCount===a.rankedCount);
+assert.ok(a.alternatives.some(r=>r.selected&&r.n>0));
+assert.doesNotThrow(()=>applyMove(s,a.move));
+assert.equal(publicBaseState(s).deck.length,s.deck.length);
+assert.deepEqual(publicBaseState(s),publicBaseState(other));
+assert.equal(baseValue(s).prob.reduce((sum,z)=>sum+z,0),1);
+const cancelled=searchBaseMove(s,{signal:{aborted:true},budgetMs:0});
+assert.equal(cancelled.reason,"legal-fallback");
+assert.doesNotThrow(()=>applyMove(s,cancelled.move));
+for(const n of [3,4,5]){
+ const st=createGame({seed:81800001+n,players:Array.from({length:n},(_,i)=>({name:"P"+i}))});
+ const out=searchBaseMove(st,{budgetMs:10000,simulations:0,rootCandidates:4,mode:"greedy"});
+ assert.doesNotThrow(()=>applyMove(st,out.move));
+ assert.equal(baseValue(st).prob.length,n);
+}
+assert.throws(()=>searchBaseMove(createOfficialBaseGame({edition:"modern-2025",expansions:[]})),/legacy base/);
+assert.ok(puctScore({mean:.5,prior:.5,parentVisits:25,visits:2})>.5);
+console.log("PASS isolated smoke: legal, hidden-order invariance, no mutation, multiplayer, cancel; paired samples",a.simulations,"legal",a.legalCount,"elapsed ms", Math.round(a.elapsedMs));
