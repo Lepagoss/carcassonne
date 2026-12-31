@@ -38,11 +38,15 @@ try{
     const db=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
     db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT UNIQUE,telegram_sub TEXT UNIQUE,name TEXT NOT NULL,created INTEGER NOT NULL,rating INTEGER NOT NULL,CHECK(email IS NOT NULL OR telegram_sub IS NOT NULL)); INSERT INTO users VALUES('abcde000000000000000000000000000','old@example.invalid',NULL,'Игрок ABCDE',1,1000),('12345000000000000000000000000000',NULL,'123','Старый ник',1,1000);");db.close();
     const oldDb=new DatabaseSync(path.join(legacy,'accounts.sqlite'));
+    oldDb.exec(`CREATE TABLE match_results(room TEXT,user_id TEXT,score INTEGER,won INTEGER,finished INTEGER,xp INTEGER,PRIMARY KEY(room,user_id));
+      INSERT INTO match_results VALUES('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','12345000000000000000000000000000',-3,1,123,0);`);
     const legacyIssued=Date.now()-3*86400_000,legacyToken='a'.repeat(64),legacyDigest=createHash('sha256').update(legacyToken).digest('hex');
     oldDb.exec('CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL)');
     oldDb.prepare('INSERT INTO sessions VALUES(?,?,?)').run(legacyDigest,'12345000000000000000000000000000',legacyIssued+30*86400_000);oldDb.close();
     const env={AUTH_MODE:'test',NODE_ENV:'test',HOST:'127.0.0.1',AUTH_TEST_OUTBOX:path.join(legacy,'outbox.json'),AUTH_PUBLIC_ORIGIN:base};
     const migratedAccounts=createAccounts(legacy,env);createAccounts(legacy,env);
+    const oldPage=migratedAccounts.matches('12345000000000000000000000000000',new URLSearchParams());
+    assert.deepEqual(oldPage.matches,[{room:'a'.repeat(32),score:-3,won:true,finished:123,xp:0}]);
     const legacyReq={headers:{cookie:'carc_test_session='+legacyToken}};
     assert.equal(migratedAccounts.user(legacyReq).name,'Старый ник');
     assert.match(migratedAccounts.renew(legacyReq),/Max-Age=2592000/);
@@ -54,7 +58,10 @@ try{
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'})).status,503);
   await stop();await start();
   assert.equal((await req('/api/auth/start','POST',{email:'admin@example.invalid'},{origin:'https://evil.invalid'})).status,403);
+  const history=(cookie,query='')=>req('/api/account/matches'+query,'GET',undefined,{cookie});
+  assert.equal((await history()).status,401);
   const admin=await signup('admin@example.invalid'), player=await signup('player@example.invalid');
+  assert.deepEqual((await history(admin.cookie)).value,{matches:[],nextCursor:null});
   // Simulate an existing session last renewed two days ago, without waiting days.
   const day=86400_000, now=Date.now(), digest=createHash('sha256').update(admin.cookie.split('=')[1]).digest('hex');
   const db=new DatabaseSync(path.join(dir,'accounts.sqlite'));
@@ -224,6 +231,47 @@ try{
   await stop();await start();
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.matches,1);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.xp,10);
+  const firstMatch=await history(admin.cookie);
+  assert.equal(firstMatch.headers.get('cache-control'),'no-store');
+  assert.deepEqual(firstMatch.value.matches,[{room,finished:state.finishedAt,score:state.effectiveScores.p1,
+    won:state.winnerIds.includes('p1'),xp:10,replayAvailable:true}]);
+  for(const query of ['?limit=0','?limit=51','?limit=1.5','?limit=2&limit=3','?userId='+player.user.id,'?cursor=','?cursor=bad']){
+    assert.equal((await history(admin.cookie,query)).status,400);
+  }
+  const archiveDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+  const plan=archiveDb.prepare('EXPLAIN QUERY PLAN SELECT room,finished,score,won,xp FROM match_results WHERE user_id=? AND (finished,room)<(?,?) ORDER BY finished DESC,room DESC LIMIT ?').all(admin.user.id,state.finishedAt,room,21);
+  assert.ok(plan.some(row=>row.detail.includes('match_page')));
+  assert.ok(!plan.some(row=>row.detail.includes('TEMP B-TREE')));
+  const insert=archiveDb.prepare('INSERT INTO match_results VALUES(?,?,?,?,?,?)');
+  const ids=Array.from({length:20},()=>randomBytes(16).toString('hex')).sort().reverse();
+  for(const id of ids)insert.run(id,admin.user.id,-1,1,state.finishedAt-1,0);
+  const firstPage=(await history(admin.cookie)).value;
+  assert.equal(firstPage.matches.length,20);
+  assert.equal(firstPage.matches[1].replayAvailable,false);
+  const query='?cursor='+firstPage.nextCursor;
+  assert.equal((await history(undefined,query)).status,401);
+  assert.equal((await history(player.cookie,query)).status,400);
+  assert.equal((await history(admin.cookie,query+'a')).status,400);
+  assert.equal((await history(player.cookie)).value.matches.length,1);
+  insert.run(randomBytes(16).toString('hex'),admin.user.id,2,0,state.finishedAt+1,0);
+  archiveDb.close();
+  await stop();await start();
+  const lastPage=(await history(secondDevice.cookie,query)).value;
+  assert.deepEqual([...firstPage.matches,...lastPage.matches].map(m=>m.room),[room,...ids]);
+  assert.equal(lastPage.nextCursor,null);
+  assert.equal((await history(admin.cookie,'?limit=22')).value.nextCursor,null);
+  assert.equal((await history(admin.cookie,'?limit=50')).value.matches.length,22);
+  assert.ok((await history(admin.cookie,'?limit=1')).value.nextCursor);
+  const savedRoom=path.join(dir,room+'.json');
+  const originalRoom=await fs.readFile(savedRoom,'utf8');
+  const incomplete=JSON.parse(originalRoom);
+  incomplete.session.history.pop();
+  await fs.writeFile(savedRoom,JSON.stringify(incomplete));
+  assert.equal((await history(player.cookie)).value.matches[0].replayAvailable,false);
+  await fs.rename(savedRoom,path.join(dir,room+'.offline'));
+  assert.equal((await history(player.cookie)).value.matches[0].replayAvailable,false);
+  assert.equal((await req(endpoint,'GET',undefined,{cookie:player.cookie})).status,404);
+  await fs.writeFile(savedRoom,originalRoom);
   const rejoin=await req('/api/account/rejoin','POST',{room},{cookie:player.cookie});
   assert.equal(rejoin.status,200);assert.notEqual(rejoin.value.token,tokens[1]);
   assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1]})).status,401);
