@@ -38,6 +38,7 @@ const base='http://127.0.0.1:18082';
     assert.equal(await guest.locator('#roomPlayer0').first().inputValue(),'Гостевой игрок');
     await guest.locator('#createRoomForm button[type=submit]').click();
     const invitation=await guest.locator('#inviteLinks input').first().inputValue();
+    assert.equal(await guest.locator('#leavePublic').isVisible(),false);
     await guest.locator('#menuLink').click();
     await guest.locator('[data-tab="rooms"]').click();
     await guest.getByRole('link',{name:'Вернуться',exact:true}).waitFor();
@@ -128,7 +129,7 @@ const base='http://127.0.0.1:18082';
       await p.locator('#accountPanel').waitFor({timeout:8000});
       assert.match(await p.locator('#accountStats').innerText(),/1000/);
       assert.match(await p.locator('#accountStats').innerText(),/Средний счёт/);
-      await p.locator('#recentMatches').waitFor();
+      await p.locator('#matchesStatus').waitFor();
     }
     await signIn(admin,'admin@example.invalid');await signIn(player,'player@example.invalid');
     assert.equal(await player.locator('#adminNav').isVisible(),false);
@@ -157,6 +158,15 @@ const base='http://127.0.0.1:18082';
     await restored.reload();await restored.locator('#entryChoices').waitFor();
     // Logging out the cloned cookie also invalidates player’s session: sign in again.
     await signIn(player,'player@example.invalid');
+    const archive=await player.request.get(base+'/api/account/matches?limit=20');
+    if(archive.status()===404){
+      await player.getByText(/Показаны последние партии/).waitFor();
+      assert.equal(await player.locator('#moreMatches').isVisible(),false);
+    }else{
+      assert.equal(archive.status(),200);
+      await player.locator('#refreshMatches').press('Enter');
+      await player.getByText('Завершённых партий пока нет.').waitFor();
+    }
     await admin.locator('#adminNav').click();
     await admin.locator('#adminKey').fill(key);
     await admin.locator('#adminForm button').click();
@@ -195,7 +205,26 @@ const base='http://127.0.0.1:18082';
     await player.locator('#roomPreview').waitFor();
     assert.match(await player.locator('#previewSettings').innerText(),/Лимит хода/);
     assert.match(await player.locator('#previewNames').innerText(),/Дима.*Elo 1000/);
+    // Run with both draft APIs. Delay real requests to exercise server-side races.
+    async function holdLeave(p){
+      let release;
+      const gate=new Promise(resolve=>{release=resolve;});
+      const url=base+'/api/public/leave';
+      await p.route(url,async route=>{await gate;await route.continue();},{times:1});
+      const sent=p.waitForRequest(url),response=p.waitForResponse(url);
+      p.once('dialog',d=>d.accept());
+      await p.locator('#leavePublic').press('Enter');
+      await sent;
+      return async()=>{release();return (await response).json();};
+    }
+    const integration=process.env.TEST_PUBLIC_LEAVE==='1';
+    const startRace=integration?await holdLeave(admin):null;
     await player.locator('#confirmJoin').click();
+    if(startRace){
+      await player.locator('#elapsedClock').waitFor();
+      assert.equal((await startRace()).error,'MATCH_STARTED');
+      await admin.locator('#leavePublic').waitFor({state:'hidden'});
+    }
     await admin.locator('.ghost-slot').first().waitFor({timeout:12000});
     await player.locator('#elapsedClock').waitFor({timeout:12000});
     assert.equal(new URL(admin.url()).hash.split('.')[0],new URL(player.url()).hash.split('.')[0]);
@@ -236,6 +265,28 @@ const base='http://127.0.0.1:18082';
     await second.waitForFunction(()=>document.querySelector('#logCount')?.textContent.includes('Ходов: 1'),{},{timeout:12000});
     await second.reload();
     await second.waitForFunction(()=>document.querySelector('#logCount')?.textContent.includes('Ходов: 1'),{},{timeout:12000});
+    if(integration){
+      await player.locator('#menuLink').click();
+      await player.locator('#goCreate').click();
+      await player.locator('#roomMode').selectOption('public');
+      await player.locator('#roomReady').check();
+      await player.locator('#createRoomForm button[type=submit]').click();
+      const leave=player.locator('#leavePublic');
+      await leave.waitFor();
+      const room=new URL(player.url()).hash.slice(1).split('.')[0];
+      player.once('dialog',d=>d.dismiss());
+      await leave.press('Enter');
+      const stale=await holdLeave(player);
+      const joined=await admin.request.post(base+'/api/public/join',{data:{room},headers:{Origin:base}});
+      assert.equal(joined.status(),200);
+      assert.equal((await stale()).error,'STALE_LOBBY');
+      await player.getByText(/Состав изменился/).waitFor();
+      player.once('dialog',d=>d.accept());
+      await leave.press('Enter');
+      await player.locator('#goCreate').waitFor();
+      assert.equal(await player.evaluate(id=>sessionStorage.getItem('carc-room-book-v1')?.includes(id),room),false);
+      assert.ok(!(await (await player.request.get(base+'/api/account/rooms')).json()).rooms.some(r=>r.id===room));
+    }
     assert.equal(errors.length,0,errors.join('; '));
     console.log('Product browser OK: mobile menu/settings/guest rejoin; verified-email login; profile; protected admin charts; public lobby and 2-player readiness');
   }finally{if(browser)await browser.close();if(child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}await fs.rm(dir,{recursive:true,force:true});}

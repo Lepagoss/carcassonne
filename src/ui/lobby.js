@@ -20,7 +20,7 @@ function selectTab(name){
   if(name==='rooms')renderRooms();
   if(name==='create')loadCreate();
   if(name==='join'&&account)loadPublic();
-  if(name==='profile')renderProfile();
+  if(name==='profile'){renderProfile();if(account)loadMatches();}
   if(name==='settings')loadSettings();
 }
 for(const btn of tabs)btn.addEventListener('click',()=>selectTab(btn.dataset.tab));
@@ -162,7 +162,84 @@ async function loadContinue(accountRooms){
   if(!candidate)$('continueGame').removeAttribute('href');
   show('continueCard',!!candidate);if(candidate){$('continueGame').href=roomLink(candidate);$('continueInfo').textContent=(candidate.players||[]).join(' · ')+' · ход '+(candidate.revision||0);}
 }
+let archiveOwner=null,archiveRequest=0,nextCursor=null;
+const archiveRooms=new Set();
+function clearMatches(){
+  archiveRooms.clear();
+  nextCursor=null;
+  $('recentMatches').replaceChildren();
+  show('moreMatches',false);
+}
+function appendMatches(matches){
+  for(const result of matches){
+    if(archiveRooms.has(result.room))continue;
+    archiveRooms.add(result.room);
+    const row=document.createElement('article');row.className='card';
+    const title=document.createElement('strong');title.textContent=finishedSummary(result);
+    const detail=document.createElement('p');
+    detail.textContent=new Date(result.finished).toLocaleString()+' · +'+result.xp+' XP';
+    row.append(title,detail);
+    if(result.replayAvailable===true){
+      const link=document.createElement('a');link.className='secondary';
+      link.href=roomLink({room:result.room,accountSeat:true});link.textContent='Итоги и повтор';
+      row.append(link);
+    }else if(result.replayAvailable===false)row.append('Повтор недоступен');
+    $('recentMatches').append(row);
+  }
+}
+async function loadMatches(cursor=null){
+  if(!account)return;
+  const id=++archiveRequest,status=$('matchesStatus'),more=$('moreMatches');
+  more.disabled=true;
+  status.textContent='Загружаем историю…';
+  try{
+    const query=new URLSearchParams({limit:'20'});
+    if(cursor!==null)query.set('cursor',cursor);
+    const response=await fetch('/api/account/matches?'+query,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(id!==archiveRequest)return;
+    if(response.status===404){
+      clearMatches();
+      appendMatches(account.recentMatches||[]);
+      status.textContent='Архив на этом сервере недоступен. Показаны последние партии из профиля (до 10).';
+      return;
+    }
+    if(!response.ok){
+      if(response.status===401)clearMatches();
+      if(response.status===400)show('moreMatches',false);
+      status.textContent=({
+        400:'Обновите историю, чтобы начать с первой страницы.',
+        401:'Сеанс завершён. Войдите снова.',
+        429:'Слишком много запросов. Повторите через минуту.',
+        503:'История временно недоступна. Попробуйте позже.'
+      })[response.status]||'Не удалось загрузить историю. Повторите попытку.';
+      return;
+    }
+    const page=await response.json();
+    if(id!==archiveRequest)return;
+    if(cursor===null)clearMatches();
+    const previousCount=archiveRooms.size;
+    appendMatches(page.matches);
+    nextCursor=page.nextCursor;
+    show('moreMatches',nextCursor!==null);
+    if(cursor!==null&&archiveRooms.size>previousCount&&!$('view-profile').hidden){
+      const firstNew=$('recentMatches').children[previousCount];
+      firstNew.tabIndex=-1;
+      firstNew.focus();
+    }
+    status.textContent=archiveRooms.size?'Загружено партий: '+archiveRooms.size+(nextCursor===null?' · Конец истории':''):'Завершённых партий пока нет.';
+  }catch{
+    if(id===archiveRequest)status.textContent='Не удалось загрузить историю. Проверьте связь и повторите попытку.';
+  }finally{if(id===archiveRequest)more.disabled=false;}
+}
+$('refreshMatches').onclick=()=>loadMatches();
+$('moreMatches').onclick=()=>loadMatches(nextCursor);
 function renderProfile(){
+  if(archiveOwner!==account?.id){
+    archiveOwner=account?.id;
+    archiveRequest++;
+    clearMatches();
+    $('matchesStatus').textContent='';
+  }
   show('guestPanel',!account);show('accountPanel',!!account);show('authPanel',!account);show('verifyPanel',emailEnabled&&Boolean(verificationToken));
   if(account){
     $('profileName').textContent=account.name;
@@ -171,16 +248,6 @@ function renderProfile(){
 
     const stats=$('accountStats');stats.replaceChildren();
     metric(stats,account.level,'Уровень');metric(stats,account.xp,'Опыт');metric(stats,account.rating,'Рейтинг');metric(stats,account.matches,'Партий');metric(stats,account.wins,'Первых мест (в т.ч. ничьи)');metric(stats,account.matches?Math.round(100*account.wins/account.matches)+'%':'—','Доля первых мест');metric(stats,account.averageScore??'—','Средний счёт');metric(stats,account.bestScore??'—','Лучший счёт');metric(stats,account.afkWarnings||0,'AFK за 30 дней');
-    const history=$('recentMatches');history.replaceChildren();
-    for(const result of account.recentMatches||[]){
-      const row=document.createElement('article');row.className='card';
-      const title=document.createElement('strong');title.textContent=(result.won?'Первое место':'Партия завершена')+' · '+result.score+' очк.';
-      const detail=document.createElement('p');detail.textContent=new Date(result.finished).toLocaleString()+' · +'+result.xp+' XP';
-      row.append(title,detail);
-      if(Date.now()-result.finished<14*86400_000){const link=document.createElement('a');link.className='secondary';link.href=roomLink({room:result.room,accountSeat:true});link.textContent='Итоги и реплей';row.append(link);}
-      history.append(row);
-    }
-    if(!history.children.length){const empty=document.createElement('p');empty.textContent='Завершённых партий пока нет.';history.append(empty);}
   }else{
     const done=readRooms().filter(r=>!r.accountSeat&&r.phase==='finished');
     const stats=$('guestStats');stats.replaceChildren();metric(stats,done.length,'Сохранённых завершённых партий');metric(stats,done.filter(r=>r.won).length,'Первых мест (в т.ч. ничьи)');metric(stats,'—','Рейтинг');
