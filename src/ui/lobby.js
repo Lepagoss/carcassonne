@@ -75,25 +75,39 @@ async function request(path,method='GET',data,headers={}){
     body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
   const value=await r.json();if(!r.ok)throw Error(value.error||'HTTP_'+r.status);return value;
 }
+let roomsRequest=0;
+$('retryRooms').onclick=renderRooms;
 function renderRooms(){
-  const target=$('roomList');target.replaceChildren();const rooms=readRooms();
-  if(!rooms.length){const p=document.createElement('p');p.textContent='В этой вкладке пока нет комнат. Создайте новую или войдите по приглашению.';target.append(p);}
+  const requestId=++roomsRequest;
+  const target=$('roomList');target.replaceChildren();
+  // Only the server can confirm seats belonging to the current account.
+  const rooms=readRooms().filter(r=>!r.accountSeat);
+  show('retryRooms',false);
+  $('roomsStatus').textContent=account?'Загружаем комнаты аккаунта…':
+    rooms.length?'':'В этой вкладке пока нет комнат. Создайте новую или войдите по приглашению.';
   for(const r of rooms){
     const card=document.createElement('article');card.className='card';card.dataset.roomId=r.room;
     const title=document.createElement('h2');title.textContent=(Array.isArray(r.players)?r.players.join(' · '):'Каркассон');
     const info=document.createElement('p');info.textContent=(r.phase==='finished'?'Завершена':'Последний известный ход: '+(r.revision||0))+' · '+(r.player||'Игрок');
     const buttons=document.createElement('div');buttons.className='room-actions';
     const go=document.createElement('a');go.href=roomLink(r);go.className='primary';go.textContent=r.phase==='finished'?'Посмотреть итоги':'Вернуться';
-    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Убрать из списка';remove.onclick=()=>{removeRoom(r.room);renderRooms();};
+    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Убрать из списка';remove.onclick=()=>{
+      if(!window.confirm('Убрать комнату «'+title.textContent+'» из списка? Для возврата понадобится личная ссылка. Партия сохранится.'))return;
+      removeRoom(r.room);
+      renderRooms();
+      loadContinue();
+    };
     buttons.append(go,remove);card.append(title,info,buttons);target.append(card);
   }
-  if(account)loadAccountRooms(target,new Set(rooms.map(r=>r.room)));
+  if(account)loadAccountRooms(target,requestId);
 }
-async function loadAccountRooms(target,already){
+async function loadAccountRooms(target,requestId){
   const owner=account?.id;
+  const current=()=>requestId===roomsRequest&&!$('view-rooms').hidden&&account?.id===owner;
   try{
     const list=await request('/api/account/rooms');
-    if($('view-rooms').hidden||account?.id!==owner)return;
+    if(!current())return;
+    $('roomsStatus').textContent=list.rooms.length||target.childElementCount?'':'Комнат пока нет. Создайте новую или войдите по приглашению.';
     for(const room of list.rooms){
       // Prefer an authenticated account route over a tab-local bearer link.
       target.querySelector('[data-room-id="'+room.id+'"]')?.remove();
@@ -104,14 +118,21 @@ async function loadAccountRooms(target,already){
       go.href=roomLink({room:room.id,accountSeat:true});
       card.append(title,info,go);target.append(card);
     }
-  }catch{}
+  }catch{
+    if(!current())return;
+    $('roomsStatus').textContent='Не удалось загрузить комнаты аккаунта.';
+    show('retryRooms',true);
+  }
 }
+let continueRequest=0;
 async function loadContinue(){
-  const owner=account?.id;let candidate=readRooms().find(r=>r.phase==='playing'&&(!r.accountSeat||owner));
+  const requestId=++continueRequest;
+  const owner=account?.id;let candidate=readRooms().find(r=>r.phase==='playing'&&!r.accountSeat);
   if(owner){try{const result=await request('/api/account/rooms');if(account?.id!==owner)return;
     const active=result.rooms.find(r=>r.phase==='playing');if(active)candidate={room:active.id,accountSeat:true,players:active.players,revision:active.revision};
   }catch{}}
-  if(account?.id!==owner)return;
+  if(requestId!==continueRequest||account?.id!==owner)return;
+  if(!candidate)$('continueGame').removeAttribute('href');
   show('continueCard',!!candidate);if(candidate){$('continueGame').href=roomLink(candidate);$('continueInfo').textContent=(candidate.players||[]).join(' · ')+' · ход '+(candidate.revision||0);}
 }
 function renderProfile(){
