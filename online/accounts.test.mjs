@@ -214,6 +214,8 @@ try{
   assert.deepEqual(delivered1.value.board,delivered2.value.board);
   // Interrupt the second insert so the whole result transaction must roll back.
   const faultDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+  // Polling overlaps the server's commit lock in SQLite rollback-journal mode.
+  faultDb.exec('PRAGMA busy_timeout=1000');
   faultDb.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON match_results
     WHEN EXISTS(SELECT 1 FROM match_results WHERE room=NEW.room)
     BEGIN SELECT RAISE(ABORT,'temporary test fault'); END;`);
@@ -289,9 +291,9 @@ try{
   assert.equal(await available(),true);
   const changed=JSON.parse(originalRoom);
   changed.session.history[0].playerId='p2';
-  const replacement=JSON.stringify(changed);
-  assert.equal(Buffer.byteLength(replacement),Buffer.byteLength(originalRoom));
-  await fs.writeFile(savedRoom,replacement);
+  const changedRoomJson=JSON.stringify(changed);
+  assert.equal(Buffer.byteLength(changedRoomJson),Buffer.byteLength(originalRoom));
+  await fs.writeFile(savedRoom,changedRoomJson);
   assert.equal(await available(),false);
   await fs.writeFile(savedRoom,originalRoom);
   assert.equal(await available(),true);
@@ -315,6 +317,7 @@ try{
   assert.equal(accountRematch.value.accountSeat,true);
   const ar2=await req(endpoint+'/rematch','POST',{}, {cookie:secondDevice.cookie});assert.equal(ar2.value.room,accountRematch.value.room);assert.equal(ar2.value.accountSeat,true);
   const arPlayer=await req(endpoint+'/rematch','POST',{}, {cookie:player.cookie});assert.equal(arPlayer.value.room,accountRematch.value.room);assert.deepEqual(arPlayer.value.snapshot.waitingForPlayers,[]);
+  {
   // Fill the resident limit with persisted, unjoinable public lobbies.
   const lobby=await req('/api/public/create','POST',{title:'Expiry',capacity:2,requireReady:true},{cookie:admin.cookie});
   assert.equal(lobby.status,201);
@@ -350,6 +353,7 @@ try{
   }
   await start();
   assert.equal((await metrics()).savedRoomSlotsRemaining,0);
+  }
   assert.equal((await createGuest()).status,503);
   assert.equal((await req('/api/auth/logout','POST',{}, {cookie:player.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:player.cookie})).value.account,null);
