@@ -68,21 +68,45 @@
     <section class="view" id="view-join" hidden>
       <h1>Войти в комнату</h1>
       <article id="roomPreview" class="card" hidden>
-        <h2 id="previewTitle">Комната</h2><p id="previewMode"></p><div id="previewSettings" class="metrics"></div><div id="previewNames" class="participant-chips" role="status"></div>
+        <h2 id="previewTitle" tabindex="-1">Комната</h2><p id="previewMode"></p><div id="previewSettings" class="metrics"></div><div id="previewNames" class="participant-chips" role="status"></div>
         <div class="room-actions"><button type="button" class="primary" id="confirmJoin">Присоединиться</button><button type="button" class="secondary" id="cancelJoin">Отмена</button></div><p id="previewStatus" role="status"></p>
       </article>
       <div class="grid">
         <article class="card"><h2>Присоединиться к друзьям</h2><p>Вставь личную ссылку-приглашение, которую тебе прислал ведущий.</p><form id="joinForm"><label for="invite">Приглашение</label><input id="invite" type="url" required placeholder="https://…/online.html#…"><button class="primary" type="submit">Посмотреть комнату</button><p id="joinStatus" class="status" role="status"></p></form></article>
         <article class="card"><h2>Открытые комнаты</h2><p id="publicNote">Для открытых комнат нужен подтверждённый аккаунт. Закрытые комнаты в этом списке не показываются.</p>
-        <div id="publicControls" hidden><button type="button" class="secondary" id="refreshPublic">Обновить список</button><div id="publicList" class="grid"></div>
-        
-        <p id="publicStatus" role="status"></p></div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Без рейтинга</span></article>
+        <div id="publicControls" hidden>
+          <form id="publicFilters" aria-label="Фильтры открытых комнат">
+            <label>Всего мест<select id="filterCapacity"><option value="">Любое число</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+            <label>Лимит на ход<select id="filterTimer"><option value="">Любой</option></select></label>
+            <label>Правила<select id="filterRule">
+              <option value="">Любые</option><option value="showTileCounts">Виден состав тайлов</option>
+              <option value="chatEnabled">С чатом</option><option value="requireReady">Готовность всех</option>
+              <option value="timePenaltyEnabled">Штраф за время</option><option value="afkForfeitEnabled">Поражение за AFK</option>
+            </select></label>
+          </form>
+          <div class="room-actions">
+            <button type="button" class="secondary" id="resetPublic">Сбросить фильтры</button>
+            <button type="button" class="secondary" id="refreshPublic">Обновить список</button>
+          </div>
+          <p id="publicStatus" role="status"></p>
+          <div id="publicList" class="grid"></div>
+        </div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Без рейтинга</span></article>
       </div>
     </section>
-    <section class="view" id="view-rooms" hidden><h1>Мои комнаты</h1><p>Комнаты зарегистрированного игрока доступны на других устройствах. Личные гостевые приглашения сохраняются в текущей вкладке.</p><div id="roomList" class="grid"></div></section>
+    <section class="view" id="view-rooms" hidden><h1>Мои комнаты</h1><p>Комнаты зарегистрированного игрока доступны на других устройствах. Личные гостевые приглашения сохраняются в текущей вкладке.</p>
+      <label for="roomPhase">Статус партии</label>
+      <select id="roomPhase">
+        <option value="all">Все комнаты</option>
+        <option value="active">Незавершённые</option>
+        <option value="finished">Завершённые</option>
+      </select>
+      <p id="roomFilterStatus" role="status"></p>
+      <p id="roomsStatus" role="status"></p>
+      <button id="retryRooms" type="button" class="secondary" hidden>Повторить загрузку</button>
+      <div id="roomList" class="grid"></div></section>
     <section class="view" id="view-profile" hidden>
       <h1>Профиль</h1><div id="guestPanel" class="card"><h2>Гостевой режим</h2><p>Играй без регистрации. Статистика гостя хранится только в этой вкладке и не является рейтингом.</p><div class="metrics" id="guestStats"></div></div>
-      <div id="accountPanel" class="card" hidden><h2 id="profileName">Игрок</h2><div class="metrics" id="accountStats"></div><p>Рейтинг изменяется только в будущем рейтинговом режиме. Дружеские игры не влияют на Elo. Опыт начисляется за завершённые матчи, где все места привязаны к разным аккаунтам до начала ходов (лимит 50 XP в сутки).</p><h3>Последние партии</h3><div id="recentMatches" class="grid"></div><button id="fullMatchHistory" type="button" class="secondary">Все мои комнаты</button><h3>Способы входа и восстановления</h3><p id="identityLinks"></p><form id="linkEmailForm" hidden><label for="linkEmail">Резервная почта</label><input id="linkEmail" type="email" required maxlength="254" autocomplete="email"><button class="secondary" type="submit">Подтвердить почту</button></form><button id="linkTelegram" class="secondary" hidden>Привязать Telegram</button><p id="linkStatus" role="status"></p><div class="room-actions"><button id="logout" type="button" class="secondary">Выйти из аккаунта</button><button id="logoutAll" type="button" class="secondary">Выйти на всех устройствах</button></div><div id="logoutAllConfirm" class="logout-confirm" hidden><p>Завершить все сеансы входа, включая текущий?</p><div class="room-actions"><button id="confirmLogoutAll" type="button" class="danger-btn">Да, выйти везде</button><button id="cancelLogoutAll" type="button" class="secondary">Отмена</button></div></div></div>
+      <div id="accountPanel" class="card" hidden><h2 id="profileName">Игрок</h2><div class="metrics" id="accountStats"></div><p>Рейтинг изменяется только в будущем рейтинговом режиме. Дружеские игры не влияют на Elo. Опыт начисляется за завершённые матчи, где все места привязаны к разным аккаунтам до начала ходов (лимит 50 XP в сутки).</p><h3>Последние завершённые партии (до 10)</h3><div id="recentMatches" class="grid"></div><button id="fullMatchHistory" type="button" class="secondary">Все мои комнаты</button><h3>Способы входа и восстановления</h3><p id="identityLinks"></p><form id="linkEmailForm" hidden><label for="linkEmail">Резервная почта</label><input id="linkEmail" type="email" required maxlength="254" autocomplete="email"><button class="secondary" type="submit">Подтвердить почту</button></form><button id="linkTelegram" class="secondary" hidden>Привязать Telegram</button><p id="linkStatus" role="status"></p><div class="room-actions"><button id="logout" type="button" class="secondary">Выйти из аккаунта</button><button id="logoutAll" type="button" class="secondary">Выйти на всех устройствах</button></div><div id="logoutAllConfirm" class="logout-confirm" hidden><p>Завершить все сеансы входа, включая текущий?</p><div class="room-actions"><button id="confirmLogoutAll" type="button" class="danger-btn">Да, выйти везде</button><button id="cancelLogoutAll" type="button" class="secondary">Отмена</button></div></div></div>
       <div id="authPanel" class="card"><h2>Регистрация / вход</h2><p id="authNote">Вход по одноразовой ссылке. Без паролей.</p><button id="telegramLogin" class="primary" hidden>Войти через Telegram</button><form id="loginForm" hidden><label for="email">Электронная почта</label><input type="email" id="email" required autocomplete="email" maxlength="254"><button class="primary" type="submit">Отправить ссылку</button></form><p id="authStatus" role="status" class="status"></p><button id="changeEntryMode" class="secondary" type="button">Сменить способ входа</button></div><div id="verifyPanel" class="card" hidden><p>Подтвердите одноразовую ссылку. Если привязываете резервную почту, откройте ссылку в том же браузере, где вы вошли.</p><button id="verify" class="primary">Подтвердить вход</button><p id="verifyStatus" role="status"></p></div>
     </section>
     <section class="view" id="view-settings" hidden><h1>Настройки</h1><article class="card"><h2>Мои предпочтения</h2><form id="settingsForm"><label for="settingName">Имя в новой комнате</label><input id="settingName" maxlength="45" required><label for="settingTimer">Время на ход по умолчанию</label><select id="settingTimer"><option value="0">Без таймера</option><option value="30">30 секунд</option><option value="60">60 секунд</option><option value="90">90 секунд</option><option value="120">120 секунд</option><option value="180">180 секунд</option></select><label class="check"><input type="checkbox" id="settingCounts"> Показывать состав тайлов по умолчанию</label><label class="check"><input type="checkbox" id="settingMotion"> Уменьшить анимацию</label><button class="primary" type="submit">Сохранить</button><p id="settingsStatus" class="status" role="status"></p></form></article></section>

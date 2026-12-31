@@ -33,3 +33,8 @@ form{display:flex;flex-direction:column;gap:8px;margin-top:13px}label{font-weigh
 .entry-choices{display:grid;gap:12px;margin:26px 0 6px}.entry-choices button{min-height:54px;width:100%;font-size:16px;cursor:pointer}.telegram-button{border:0;border-radius:11px;background:#087db5;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}.telegram-button span{font-size:22px}.telegram-button:hover{background:#086a9a}.entry-hint{font-size:13px;text-align:left}.back-menu{margin-bottom:13px}
 .menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:18px}.menu-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;color:var(--green);padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);cursor:pointer;font:inherit}.menu-card span{font-size:24px}.menu-card strong{font-size:17px}.menu-card small{color:var(--muted);font-size:12px}.menu-card:hover{border-color:var(--green2)}.menu-greeting{font-weight:650}.entry-screen #entryRetry{margin-top:12px}
 @media(max-width:700px){.entry-screen{padding:16px;min-height:calc(100dvh - 105px)}.entry-card{padding:24px 18px}.menu-grid{grid-template-columns:1fr}.menu-card{flex-direction:row;align-items:center;flex-wrap:wrap;column-gap:12px}.menu-card small{flex:1;min-width:120px}.back-menu{width:100%;text-align:left}}
+
+#publicFilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px}
+#publicFilters label{min-width:0}
+#publicFilters select{margin-top:5px;min-height:44px}
+#publicFilters label:last-child{grid-column:1/-1}
