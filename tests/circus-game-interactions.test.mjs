@@ -10,5 +10,9 @@ for(const edition of ['classic-2.1','modern-2025']){
  s.board={'0,0':tile(0,0,id)};s.currentTileId='B';s.deck=['B','B','B'];const place=getValidPlacements(s)[0];const opts=getOfficialCircusOptions(s,place);assert.ok(opts.acrobats.length);const ring=getValidMeepleSpots(s,place).find(m=>m.piece==='ringmaster');assert.ok(ring);assert.throws(()=>applyMove(s,{...place,acrobat:opts.acrobats[0],meeple:ring}));assert.deepEqual(previewMove(s,{...place,acrobat:opts.acrobats[0]}),previewMove(publicObservation(s),{...place,acrobat:opts.acrobats[0]}));s=applyMove(s,{...place,acrobat:opts.acrobats[0]});assert.equal(s.circus.acrobats.length,1);assert.equal(s.players[0].ringmasterLeft,1);
 }
 assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['circus-artists']}));
-assert.throws(()=>createOfficialBaseGame({edition:'modern-2025',expansions:['circus-artists','sheep-shepherds'],experimentalCircus:true,experimentalSheep:true}));
+const sheepCircus={edition:"modern-2025",expansions:["circus-artists","sheep-shepherds"],experimentalCircus:true,seed:1};
+assert.throws(()=>createOfficialBaseGame(sheepCircus));
+const combined=createOfficialBaseGame({...sheepCircus,experimentalSheep:true});
+assert.ok(combined.circus&&combined.sheep);
+assert.throws(()=>createOfficialBaseGame({...sheepCircus,experimentalSheep:true,experimentalFerries:true,expansions:[...sheepCircus.expansions,"ferries"]}));
 console.log('Ringmaster bonus independent of lost city majority; acrobat alternative exclusive; public preview equality and fail-closed unsupported combinations.');
