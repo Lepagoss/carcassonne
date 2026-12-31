@@ -80,3 +80,19 @@ export function initialCurriculum(edition,{sixthPlayer=false}={}){
   }
   return out;
 }
+
+// Keep exact reviewed combinations. Pair support does not imply triple support.
+export function validateFerryCombination({edition,expansions}){
+  if(!expansions.includes("ferries"))return;
+  const classic=edition==="classic-2.1";
+  const sheep=classic?"hills-sheep":"sheep-shepherds";
+  const circus=classic?"under-big-top":"circus-artists";
+  if(expansions.includes(sheep)&&expansions.includes(circus)){
+    throw new RangeError("Ferries + Sheep + Circus: joint flock and spectator timing unverified");
+  }
+  const restricted=[sheep,circus,...(classic?[]:["jousts-crests"])].find(id=>expansions.includes(id));
+  const allowed=restricted?["ferries",restricted,"inns-cathedrals"]:
+    ["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"];
+  const extra=expansions.filter(id=>!allowed.includes(id));
+  if(extra.length)throw new RangeError("Unverified Ferries combination: "+[restricted,...extra].filter(Boolean).join(" + "));
+}

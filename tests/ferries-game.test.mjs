@@ -1,3 +1,4 @@
+import {pairProfiles} from "./preflight-pairs.mjs";
 import assert from "node:assert/strict";
 import {enumerateFerryProfiles,enumerateFerryTraderProfiles,enumerateFerryMiniProfiles,enumerateFerryDragonProfiles,enumerateFerryTowerProfiles,enumerateFerryCivicProfiles,enumerateFerryCountProfiles,offlineProfile,profileDigest} from "../src/engine/official-profile.js";
 import {createOfficialSession,submitOfficialMove,saveOfficialSession,replayOfficialSession,publicOfficialState} from "../src/engine/official-session.js";
@@ -11,7 +12,7 @@ import {seededRandom} from "../src/engine/deck.js";
 import {dragonDecision} from "../src/engine/dragon-rules.js";
 import {sampleOfficialLand} from "../src/engine/official-observation.js";
 const profiles=process.env.FERRY_COUNT?enumerateFerryCountProfiles():process.env.FERRY_CIVIC?enumerateFerryCivicProfiles():process.env.FERRY_TOWER?enumerateFerryTowerProfiles():process.env.FERRY_DRAGON?enumerateFerryDragonProfiles():process.env.FERRY_MINIS?enumerateFerryMiniProfiles():process.env.FERRY_TRADERS?enumerateFerryTraderProfiles():enumerateFerryProfiles();assert.equal(profiles.length,process.env.FERRY_COUNT?19008:process.env.FERRY_CIVIC?2016:process.env.FERRY_TOWER?864:process.env.FERRY_DRAGON?576:process.env.FERRY_MINIS?432:72);
-const selected=profiles.slice(+(process.env.FERRY_START??0),+(process.env.FERRY_START??0)+ +(process.env.FERRY_LIMIT??72));let games=0,steps=0,positions=0,repositions=0,declines=0,withoutFollower=0,specials=0,bonusTurns=0,pigChoices=0,flights=0,landings=0,allocations=0,messages=0,dragonSteps=0,fairies=0,portals=0,towerGrowths=0,watchmen=0,floorActions=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0;const keys=new Set();
+const selected=(process.env.PREFLIGHT_PAIRS?pairProfiles(profiles):profiles.slice(+(process.env.FERRY_START??0),+(process.env.FERRY_START??0)+ +(process.env.FERRY_LIMIT??72)));let games=0,steps=0,positions=0,repositions=0,declines=0,withoutFollower=0,specials=0,bonusTurns=0,pigChoices=0,flights=0,landings=0,allocations=0,messages=0,dragonSteps=0,fairies=0,portals=0,towerGrowths=0,watchmen=0,floorActions=0,ransoms=0,captures=0,personal=0,civicEnclosures=0,civicTransfers=0,classicBarns=0,countEntries=0,countReleases=0,marketReleases=0;const keys=new Set();
 for(const profile of selected){
  const k=await profileDigest(profile);assert.ok(!keys.has(k));keys.add(k);assert.equal(offlineProfile(profile).trainingEligible,false);
  const seed="ferries:"+JSON.stringify(profile),rand=seededRandom(seed),choose=xs=>xs[Math.floor(rand()*xs.length)];
