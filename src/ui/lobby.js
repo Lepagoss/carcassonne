@@ -190,6 +190,14 @@ function renderParticipants(host,participants,fallbackText){
   host.append(chip);
 }
 let selectedRoom=null;
+function clearPreview(){
+  selectedRoom=null;
+  pendingInvite=null;
+  writeTab(PENDING_INVITE,null);
+  show('roomPreview',false);
+  $('joinStatus').textContent='';
+}
+$('invite').oninput=clearPreview;
 function previewRoom(details){
   selectedRoom=details;
   show('roomPreview',true);
@@ -206,20 +214,27 @@ function previewRoom(details){
   $('roomPreview').scrollIntoView({block:'nearest'});
 }
 async function previewInvitation(invite){
+  selectedRoom=null;
+  show('roomPreview',false);
+  $('joinStatus').textContent='Загружаем настройки…';
   try{
     const s=await request('/api/rooms/'+invite.room,'GET',undefined,{Authorization:'Bearer '+invite.token});
+    if(pendingInvite!==invite)return;
+    $('joinStatus').textContent='';
     previewRoom({title:s.roomTitle,public:s.publicLobby===true,capacity:s.players.length,players:s.players.length,
       timerSeconds:s.timerSeconds||0,showTileCounts:s.showTileCounts===true,requireReady:s.requireReady===true,chatEnabled:s.chatEnabled===true,timePenaltyEnabled:s.timePenaltyEnabled===true,afkForfeitEnabled:s.afkForfeitEnabled===true,afkGraceSeconds:s.afkGraceSeconds,names:s.players.map(p=>p.name).join(' · '),participants:s.seatInfo?.filter(p=>p.status!=='open'),
       finished:s.phase==='finished',invite});
-  }catch(e){$('joinStatus').textContent=e.message==='LOGIN_REQUIRED'?'Войдите в аккаунт, которому принадлежит место, затем откройте приглашение снова.':formatApiError(e,'Комната не найдена или ссылка недействительна.');}
+  }catch(e){
+    if(pendingInvite!==invite)return;
+    $('joinStatus').textContent=e.message==='LOGIN_REQUIRED'?'Войдите в аккаунт, которому принадлежит место, затем откройте приглашение снова.':formatApiError(e,'Комната не найдена или ссылка недействительна.');}
 }
 $('joinForm').onsubmit=async e=>{
   e.preventDefault();const invite=parseInvitation($('invite').value,location.origin);
   if(!invite){$('joinStatus').textContent='Нужна личная ссылка на этот же сайт. Проверьте адрес.';return;}
-  pendingInvite=invite;writeTab(PENDING_INVITE,invite.url);$('joinStatus').textContent='Загружаем настройки…';await previewInvitation(invite);
-  if(selectedRoom?.invite?.room===invite.room)$('joinStatus').textContent='';
+  pendingInvite=invite;writeTab(PENDING_INVITE,invite.url);
+  await previewInvitation(invite);
 };
-$('cancelJoin').onclick=()=>{selectedRoom=null;pendingInvite=null;writeTab(PENDING_INVITE,null);show('roomPreview',false);};
+$('cancelJoin').onclick=clearPreview;
 $('confirmJoin').onclick=async()=>{
   if(!selectedRoom)return;const chosen=selectedRoom;
   if(chosen.invite){pendingInvite=null;writeTab(PENDING_INVITE,null);location.href=roomLink(chosen.invite);return;}
@@ -292,7 +307,7 @@ function readVerification(){
 }
 readVerification();
 let pendingInvite=parseInvitation(readTab(PENDING_INVITE)||'',location.origin);
-function readJoinHash(){if(!location.hash.startsWith('#join='))return false;pendingInvite=parseInvitation(location.href,location.origin);writeTab(PENDING_INVITE,pendingInvite?.url||null);history.replaceState(null,'','/');return Boolean(pendingInvite);}
+function readJoinHash(){if(!location.hash.startsWith('#join='))return false;clearPreview();$('invite').value='';pendingInvite=parseInvitation(location.href,location.origin);writeTab(PENDING_INVITE,pendingInvite?.url||null);history.replaceState(null,'','/');return Boolean(pendingInvite);}
 readJoinHash();
 window.addEventListener("hashchange",()=>{if(readVerification())openMenu('profile',false);else if(readJoinHash()&&!entryOpen){selectTab('join');previewInvitation(pendingInvite);}});
 $('loginForm').onsubmit=async e=>{
@@ -368,7 +383,7 @@ async function loadPublic(){
       const title=document.createElement('strong');title.textContent=room.title;
       const info=document.createElement('p');info.textContent=room.players+' / '+room.capacity+' · '+(room.timerSeconds?room.timerSeconds+' сек.':'без таймера')+' · тайлы '+(room.showTileCounts?'видны':'скрыты')+(room.timePenaltyEnabled?' · штраф':'')+(room.afkForfeitEnabled?' · AFK-поражение':'')+(room.chatEnabled?' · чат':'');
       const btn=document.createElement('button');btn.className='primary';btn.type='button';btn.textContent='Посмотреть';
-      btn.onclick=()=>previewRoom({...room,public:true});
+      btn.onclick=()=>{clearPreview();previewRoom({...room,public:true});};
       const participants=document.createElement('div');participants.className='participant-chips';
       if(room.participants?.length)renderParticipants(participants,room.participants,'');
       card.append(title,info,...(participants.children.length?[participants]:[]),btn);host.append(card);
