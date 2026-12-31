@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fail} from './security.mjs';
 import {createTelegramOIDC} from './telegram-oidc.mjs';
 import {adjustedResults} from './gameplay.mjs';
-import {INITIAL_RATING,levelFromXp} from './rating.mjs';
+import {INITIAL_RATING,levelFromXp,ratingChanges,forfeitRatingChanges} from './rating.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const random=n=>randomBytes(n).toString('hex');
 const DAY=86400_000, SESSION_MS=30*DAY, SESSION_ABSOLUTE_MS=180*DAY, SESSION_REFRESH_MS=DAY, FRESH_MS=15*60_000;
@@ -27,7 +27,7 @@ export function createAccounts(dir,env=process.env){
   const telegramEnabled=!!(['telegram','both'].includes(mode)&&/^\d+$/.test(env.AUTH_TELEGRAM_CLIENT_ID||'')&&env.AUTH_TELEGRAM_CLIENT_SECRET&&env.AUTH_PUBLIC_ORIGIN);
   if(!emailEnabled&&!telegramEnabled) {
     if(mode!=='disabled')console.warn('Account activation incomplete; authentication remains disabled');
-    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,renew:()=>null,recordFinished:()=>{},ratingsFor:()=>new Map(),count:()=>0};
+    return {enabled:false,emailEnabled:false,telegramEnabled:false,user:()=>null,renew:()=>null,recordFinished:()=>{},ratingsFor:()=>new Map(),ratingOutcome:()=>null,count:()=>0};
   }
   let origin;
   try{const u=new URL(env.AUTH_PUBLIC_ORIGIN);if(u.origin!==env.AUTH_PUBLIC_ORIGIN||(!dev&&u.protocol!=='https:')||(dev&&u.hostname!=='127.0.0.1'))throw Error();origin=u.origin;}catch{throw Error('Invalid configured auth origin');}
@@ -51,7 +51,10 @@ export function createAccounts(dir,env=process.env){
     CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));
     CREATE INDEX IF NOT EXISTS match_page ON match_results(user_id,finished DESC,room DESC);
     CREATE TABLE IF NOT EXISTS match_cursor_key(id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL);
-    CREATE INDEX IF NOT EXISTS results_user_finished ON match_results(user_id,finished DESC);`);
+    CREATE INDEX IF NOT EXISTS results_user_finished ON match_results(user_id,finished DESC);
+    CREATE TABLE IF NOT EXISTS rating_runs(room TEXT PRIMARY KEY,finished INTEGER NOT NULL,status TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS rating_results(room TEXT NOT NULL REFERENCES rating_runs(room),user_id TEXT NOT NULL REFERENCES users(id),before_rating INTEGER NOT NULL,delta INTEGER NOT NULL,after_rating INTEGER NOT NULL,finished INTEGER NOT NULL,PRIMARY KEY(room,user_id));
+    CREATE INDEX IF NOT EXISTS rating_user_finished ON rating_results(user_id,finished DESC);`);
   if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='profile_configured')){
     db.exec("BEGIN IMMEDIATE; ALTER TABLE users ADD COLUMN profile_configured INTEGER NOT NULL DEFAULT 0; UPDATE users SET profile_configured=1 WHERE name <> 'Игрок ' || upper(substr(id,1,5)); COMMIT;");
   }
@@ -68,8 +71,8 @@ export function createAccounts(dir,env=process.env){
   const isAdmin=u=>!!u&&(adminEmails.has(u.email)||adminTelegram.has(u.telegram_sub))&&adminKey.length>=32;
   function profile(u){
     const t=get('SELECT COUNT(*) AS matches,COALESCE(SUM(won),0) AS wins,COALESCE(SUM(xp),0) AS xp,AVG(score) AS averageScore,MAX(score) AS bestScore FROM match_results WHERE user_id=?',u.id);
-    const recentMatches=db.prepare('SELECT room,score,won,finished,xp FROM match_results WHERE user_id=? ORDER BY finished DESC,room LIMIT 10').all(u.id);
-    return {id:u.id,name:u.name,profileConfigured:u.profile_configured===1,rating:u.rating,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,averageScore:t.averageScore===null?null:Math.round(t.averageScore*10)/10,bestScore:t.bestScore,recentMatches,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
+    const recentMatches=db.prepare('SELECT m.room,m.score,m.won,m.finished,m.xp,r.delta AS ratingDelta,r.after_rating AS ratingAfter FROM match_results m LEFT JOIN rating_results r ON r.room=m.room AND r.user_id=m.user_id WHERE m.user_id=? ORDER BY m.finished DESC,m.room LIMIT 10').all(u.id);
+    return {id:u.id,name:u.name,profileConfigured:u.profile_configured===1,rating:u.rating,ratedMatches:get('SELECT COUNT(*) AS n FROM rating_results WHERE user_id=?',u.id).n,level:levelFromXp(t.xp).level,xp:t.xp,matches:t.matches,wins:t.wins,averageScore:t.averageScore===null?null:Math.round(t.averageScore*10)/10,bestScore:t.bestScore,recentMatches,isAdmin:isAdmin(u),emailLinked:!!u.email,telegramLinked:!!u.telegram_sub,afkWarnings:get('SELECT COUNT(*) AS n FROM afk_warnings WHERE user_id=? AND created>=?',u.id,Date.now()-30*DAY).n};
   }
   // The transport selects only accounts in rooms the caller may see. Never return identity data.
   function ratingsFor(ids){
@@ -106,7 +109,10 @@ export function createAccounts(dir,env=process.env){
       data.write(last.room,8,'hex');
       nextCursor=Buffer.concat([data,sign(data)]).toString('base64url');
     }
-    return {matches:rows.map(row=>({...row,won:row.won===1})),nextCursor};
+    return {matches:rows.map(row=>{
+      const rating=get('SELECT delta AS ratingDelta,after_rating AS ratingAfter FROM rating_results WHERE room=? AND user_id=?',row.room,userId);
+      return {...row,won:row.won===1,...rating};
+    }),nextCursor};
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -249,12 +255,46 @@ export function createAccounts(dir,env=process.env){
   function requireAdmin(u,raw){
     if(!isAdmin(u)||typeof raw!=='string'||raw.length>512||!timingSafeEqual(Buffer.from(hash(raw),'hex'),Buffer.from(hash(adminKey),'hex')))fail(403,'ADMIN_REQUIRED');
   }
+  // Ranked mode is an explicit immutable room setting. Each completed room is
+  // settled in one SQLite transaction with a durable idempotency key.
+  function settleRating(room,eligible,ids,results){
+    if(room.ranked!==true||get('SELECT room FROM rating_runs WHERE room=?',room.id))return;
+    const finish=status=>exec('INSERT INTO rating_runs VALUES(?,?,?)',room.id,room.updated,status);
+    if(!eligible||room.requireReady!==true||!room.readySeats?.every(v=>v===true)||room.readySeats.length!==ids.length){finish('ineligible');return;}
+    if(room.forfeit&&room.session.revision<10){finish('early_afk');return;}
+    const day=Math.floor(room.updated/DAY)*DAY;
+    // Refuse to alter ratings after five rated games of the same pair on a UTC day.
+    // Keep board result and XP independent. Do not isolate households by IP.
+    for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+      const n=get('SELECT COUNT(*) AS n FROM rating_results a JOIN rating_results b ON b.room=a.room WHERE a.user_id=? AND b.user_id=? AND a.finished>=? AND a.finished<?',ids[i],ids[j],day,day+DAY).n;
+      if(n>=5){finish('pair_limit');return;}
+    }
+    const rows=ids.map((id,i)=>{const u=get('SELECT rating FROM users WHERE id=?',id);return u?{id,rating:u.rating,score:results.effectiveScores[room.session.state.players[i].id]}:null;});
+    if(rows.some(r=>!r)||rows.some(r=>!Number.isSafeInteger(r.score))){finish('ineligible');return;}
+    // Penalty-adjusted totals may be negative; shifting by a constant leaves every comparison unchanged.
+    const min=Math.min(0,...rows.map(p=>p.score));
+    const changes=room.forfeit?forfeitRatingChanges(rows,ids[room.session.state.players.findIndex(p=>p.id===room.forfeit.offenderId)]):ratingChanges(rows.map(p=>({...p,score:p.score-min})));
+    finish('rated');
+    for(const row of rows){const delta=changes[row.id],after=row.rating+delta;
+      exec('UPDATE users SET rating=? WHERE id=?',after,row.id);
+      exec('INSERT INTO rating_results VALUES(?,?,?,?,?,?)',room.id,row.id,row.rating,delta,after,room.updated);
+    }
+  }
+  function ratingOutcome(room){
+    if(room.ranked!==true||room.session.state.phase!=='finished')return null;
+    const run=get('SELECT status FROM rating_runs WHERE room=?',room.id);if(!run)return {status:'pending',players:{}};
+    const rows=db.prepare('SELECT user_id,before_rating,delta,after_rating FROM rating_results WHERE room=?').all(room.id);
+    const players={};for(const row of rows){const i=room.accountIds?.indexOf(row.user_id);if(i>=0)players[room.session.state.players[i].id]={before:row.before_rating,delta:row.delta,after:row.after_rating};}
+    return {status:run.status,players};
+  }
   function recordFinished(room){
     if(room.session.state.phase!=='finished'||!Array.isArray(room.accountIds))return;
     const ids=room.accountIds;
     const results=adjustedResults(room);
-    const eligible=!room.forfeit&&ids.length===room.session.state.players.length&&ids.every(Boolean)&&new Set(ids).size===ids.length&&Array.isArray(room.accountClaimRev)&&room.accountClaimRev.every(v=>v===0);
+    const boundEligible=ids.length===room.session.state.players.length&&ids.every(Boolean)&&new Set(ids).size===ids.length&&Array.isArray(room.accountClaimRev)&&room.accountClaimRev.every(v=>v===0);
+    const eligible=!room.forfeit&&boundEligible;
     transaction(()=>{
+      settleRating(room,boundEligible,ids,results);
       for(let i=0;i<ids.length;i++){
         const userId=ids[i],p=room.session.state.players[i];
         if(!userId||!p||!get('SELECT id FROM users WHERE id=?',userId))continue;
@@ -266,5 +306,5 @@ export function createAccounts(dir,env=process.env){
       }
     });
   }
-  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,matches,ratingsFor,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
+  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,matches,ratingsFor,ratingOutcome,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
 }

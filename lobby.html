@@ -40,6 +40,44 @@
     <button id="backToMenu" class="back-menu secondary" type="button" hidden>← Главное меню</button>
     <section class="view" id="view-play">
       <div class="hero"><div><p class="eyebrow">НАСТОЛЬНАЯ СТРАТЕГИЯ · 2–5 ИГРОКОВ</p><h1>Главное меню</h1><p id="menuGreeting" class="menu-greeting"></p><p>Дороги, города, монастыри и поля. Собери друзей и сыграй партию в своём темпе.</p><button type="button" class="primary" id="goCreate">Создать комнату</button> <button type="button" class="secondary" id="goJoin">Войти в комнату</button><div id="continueCard" hidden style="margin-top:16px"><a class="primary" id="continueGame">Продолжить партию</a><p class="turn-meta" id="continueInfo"></p></div></div><div class="pattern" aria-hidden="true"><span>♜</span><span>✦</span><span>♟</span><span>♜</span></div></div>
+      <details class="quick-guide" id="quickGuide">
+        <summary>Как играть · памятка новичку</summary>
+        <p>Соберите больше всех очков. Для первой партии попробуйте приватную комнату на двоих без таймера.</p>
+        <details>
+          <summary>Как сделать ход?</summary>
+          <ol>
+            <li>Поверните тайл кнопками ↺ и ↻ или клавишами Q и R. Выберите подсвеченную клетку. Все соседние стороны должны совпасть по типу местности.</li>
+            <li>По желанию поставьте одну фигурку (мипла) на новый тайл. На всей связанной дороге, в городе или на поле ещё не должно быть ничьих фигурок.</li>
+            <li>Нажмите «Подтвердить ход». За закрытые объекты начисляются очки, а миплы возвращаются. На поле мипл остаётся до конца игры.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>За что дают очки?</summary>
+          <p>Закрытая дорога даёт 1 очко за тайл, город — 2 за тайл и ещё 2 за каждый щит. Например, город из двух тайлов с одним щитом даёт 6 очков. Монастырь с восемью соседями даёт 9.</p>
+          <p>В конце игры незавершённые дороги и города дают по 1 очку за тайл, щиты — ещё по 1. Монастырь даёт 1 за себя и по 1 за соседа. Поле даёт 3 за каждый разный завершённый город, которого касается.</p>
+          <p>Очки за объект получает игрок с наибольшим числом миплов на нём. При равенстве каждый лидер получает все очки.</p>
+        </details>
+        <details>
+          <summary>Что выбрать в комнате?</summary>
+          <p>В приватной комнате отправьте каждому другу отдельное приглашение. Для открытых комнат нужен аккаунт. Если включена готовность, каждый участник должен подтвердить старт.</p>
+          <p>«Состав тайлов» показывает всем, какие тайлы остались в колоде. Чат доступен участникам комнаты, сообщения временные.</p>
+          <p>Сам таймер только предупреждает. Можно включить одно из двух правил за просрочку.</p>
+          <ul>
+            <li>Штраф снимает 1 очко за каждые начатые 30 секунд, максимум 5 за ход.</li>
+            <li>При правиле AFK успейте подтвердить ход за дополнительное время. Иначе партия закончится техническим поражением, а остальные разделят первое место.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Как вернуться и посмотреть повтор?</summary>
+          <p>Гостю стоит заранее нажать «Сохранить личную ссылку» и оставить её только у себя. Список гостевых комнат хранится в текущей вкладке. Для места, привязанного к аккаунту, войдите в тот же аккаунт на другом устройстве.</p>
+          <p>При потере связи игра пытается подключиться снова. Можно нажать «Переподключиться». Таймер продолжает идти.</p>
+          <p>В «Моих комнатах» выберите нужную партию. Для завершённой откройте итоги и нажмите «Разобрать партию». Листайте ходы стрелками под ползунком.</p>
+        </details>
+        <div class="room-actions">
+          <button type="button" class="primary" data-menu-target="create">К созданию комнаты</button>
+          <button type="button" class="secondary" data-menu-target="rooms">Открыть мои комнаты</button>
+        </div>
+      </details>
       <div class="menu-grid" aria-label="Разделы игры">
         <button class="menu-card" type="button" data-menu-target="rooms"><span aria-hidden="true">⌂</span><strong>Мои комнаты</strong><small>Продолжить игру и посмотреть результаты</small></button>
         <button class="menu-card" type="button" data-menu-target="profile"><span aria-hidden="true">♟</span><strong>Профиль</strong><small>Аккаунт, статистика и уровень</small></button>
@@ -51,6 +89,7 @@
       <form id="createRoomForm">
         <label for="roomMode">Вид комнаты</label><select id="roomMode"><option value="private">Приватная · по приглашению</option><option value="public">Открытая · видна в списке</option></select>
         <p id="roomModeNote" class="turn-meta"></p>
+        <label class="check"><input type="checkbox" id="roomRanked"> Рейтинговая партия (Elo)</label><p class="field-hint" id="roomRankedNote">Все игроки должны войти и подтвердить готовность. Дружеские партии не меняют Elo.</p>
         <label for="roomTitle">Название</label><input id="roomTitle" maxlength="45" value="Дружеская партия" required>
         <label for="roomCapacity">Количество игроков</label><select id="roomCapacity"><option>2</option><option>3</option><option>4</option><option>5</option></select>
         <label for="roomTimer">Лимит на ход</label><select id="roomTimer"><option value="0">Без лимита</option><option value="30">30 секунд</option><option value="60">60 секунд</option><option value="90">90 секунд</option><option value="120">120 секунд</option><option value="180">180 секунд</option></select>
@@ -90,7 +129,7 @@
           </div>
           <p id="publicStatus" role="status"></p>
           <div id="publicList" class="grid"></div>
-        </div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Без рейтинга</span></article>
+        </div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Дружеские и рейтинговые</span></article>
       </div>
     </section>
     <section class="view" id="view-rooms" hidden><h1>Мои комнаты</h1><p>Комнаты зарегистрированного игрока доступны на других устройствах. Личные гостевые приглашения сохраняются в текущей вкладке.</p>
@@ -106,7 +145,7 @@
       <div id="roomList" class="grid"></div></section>
     <section class="view" id="view-profile" hidden>
       <h1>Профиль</h1><div id="guestPanel" class="card"><h2>Гостевой режим</h2><p>Играй без регистрации. Статистика гостя хранится только в этой вкладке и не является рейтингом.</p><div class="metrics" id="guestStats"></div></div>
-      <div id="accountPanel" class="card" hidden><h2 id="profileName">Игрок</h2><div class="metrics" id="accountStats"></div><p>Рейтинг изменяется только в будущем рейтинговом режиме. Дружеские игры не влияют на Elo. Опыт начисляется за завершённые матчи, где все места привязаны к разным аккаунтам до начала ходов (лимит 50 XP в сутки).</p><h3>Завершённые партии</h3>
+      <div id="accountPanel" class="card" hidden><h2 id="profileName">Игрок</h2><div class="metrics" id="accountStats"></div><p>Elo изменяется только в явно выбранной рейтинговой комнате. Дружеские игры не влияют на Elo. Не более пяти рейтинговых игр с одним соперником за сутки UTC. AFK до десяти ходов не меняет рейтинг, но даёт предупреждение. Опыт начисляется за завершённые матчи, где все места привязаны к разным аккаунтам до начала ходов (лимит 50 XP в сутки).</p><h3>Завершённые партии</h3>
         <button type="button" id="refreshMatches" class="secondary">Обновить историю</button>
         <div id="recentMatches" class="grid"></div>
         <p id="matchesStatus" role="status"></p>

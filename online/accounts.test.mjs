@@ -313,10 +313,15 @@ try{
   assert.equal(rejoin.status,200);assert.notEqual(rejoin.value.token,tokens[1]);
   assert.equal((await req(endpoint,'GET',undefined,{token:tokens[1]})).status,401);
   assert.equal((await req(endpoint,'GET',undefined,{token:rejoin.value.token,cookie:player.cookie})).value.phase,'finished');
-  const accountRematch=await req(endpoint+'/rematch','POST',{}, {cookie:admin.cookie});assert.equal(accountRematch.status,200);
+  const offer=(await req(endpoint+'/rematch','POST',{action:'propose'}, {cookie:admin.cookie})).value.offer;
+  assert.equal(offer.status,'pending');
+  assert.deepEqual((await req(endpoint+'/rematch','GET',undefined,{cookie:secondDevice.cookie})).value.offer,offer);
+  assert.equal((await req(endpoint+'/rematch','POST',{action:'claim',id:offer.id},{cookie:admin.cookie})).status,409);
+  assert.equal((await req(endpoint+'/rematch','POST',{action:'accept',id:offer.id},{cookie:player.cookie})).value.offer.status,'accepted');
+  const accountRematch=await req(endpoint+'/rematch','POST',{action:'claim',id:offer.id}, {cookie:admin.cookie});assert.equal(accountRematch.status,200);
   assert.equal(accountRematch.value.accountSeat,true);
-  const ar2=await req(endpoint+'/rematch','POST',{}, {cookie:secondDevice.cookie});assert.equal(ar2.value.room,accountRematch.value.room);assert.equal(ar2.value.accountSeat,true);
-  const arPlayer=await req(endpoint+'/rematch','POST',{}, {cookie:player.cookie});assert.equal(arPlayer.value.room,accountRematch.value.room);assert.deepEqual(arPlayer.value.snapshot.waitingForPlayers,[]);
+  const ar2=await req(endpoint+'/rematch','POST',{action:'claim',id:offer.id}, {cookie:secondDevice.cookie});assert.equal(ar2.value.room,accountRematch.value.room);assert.equal(ar2.value.accountSeat,true);
+  const arPlayer=await req(endpoint+'/rematch','POST',{action:'claim',id:offer.id}, {cookie:player.cookie});assert.equal(arPlayer.value.room,accountRematch.value.room);assert.deepEqual(arPlayer.value.snapshot.waitingForPlayers,[]);
   {
   // Fill the resident limit with persisted, unjoinable public lobbies.
   const lobby=await req('/api/public/create','POST',{title:'Expiry',capacity:2,requireReady:true},{cookie:admin.cookie});
@@ -353,14 +358,17 @@ try{
   }
   await start();
   assert.equal((await metrics()).savedRoomSlotsRemaining,0);
-  }
   assert.equal((await createGuest()).status,503);
+  }
   assert.equal((await req('/api/auth/logout','POST',{}, {cookie:player.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:player.cookie})).value.account,null);
   const second=await signup('admin@example.invalid');assert.equal(second.user.id,admin.user.id);
   assert.equal((await req('/api/auth/logout-all','POST',{}, {cookie:second.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account,null);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:second.cookie})).value.account,null);
+  // A device that rejoined by account must lose room access on global logout.
+  assert.equal((await req(readyEndpoint,'GET',undefined,{cookie:secondDevice.cookie})).status,401);
+  assert.equal((await req('/api/account/rejoin','POST',{room:readyRoom.room,mode:'account'},{cookie:secondDevice.cookie})).status,401);
   const expiring=await signup('expired@example.invalid');
   const expiredDigest=createHash('sha256').update(expiring.cookie.split('=')[1]).digest('hex');
   const expiryDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
