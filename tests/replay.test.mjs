@@ -45,3 +45,20 @@ for(const moves of [0,5]){
   assert.throws(()=>buildReplayFrames(getPublicState(s),history(room)),/INCOMPLETE/);
 }
 console.log('Replay OK: 2–5 player histories, board, meeple placement/returns, scoring, penalties, malformed journal and AFK terminal frame.');
+
+{
+  const {scoringMoments} = await import('../src/ui/replay-review.js');
+  const players = [{id:'a',name:'Аня'}, {id:'b',name:'Борис'}];
+  const events = [
+    {type:'feature_scored',featureType:'city',playerIds:['a','b'],points:8},
+    {type:'feature_scored',featureType:'road',playerIds:['b'],points:3},
+    {type:'feature_scored',featureType:'road',playerIds:[],points:2},
+  ];
+  const rows = [
+    {revision:0,events:[{type:'time_penalty',playerId:'a',points:2}]},
+    {revision:1,events},
+  ];
+  assert.deepEqual([...scoringMoments(players,rows)], [
+    [2,['Город · Аня, Борис +8 каждому','Дорога · Борис +3']],
+  ]);
+}
