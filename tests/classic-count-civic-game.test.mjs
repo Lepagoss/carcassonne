@@ -1,3 +1,4 @@
+import {pairProfiles} from "./preflight-pairs.mjs";
 import assert from "node:assert/strict";
 import {getOfficialCountOptions,applyMove,getClassicFantasyOptions,getOfficialTowerOptions,getOfficialCivicOptions,getValidPlacements,getValidMeepleSpots,getValidSpecialSpots,previewMove,dragonDecision,createOfficialBaseGame} from "../src/engine/index.js";
 import {canRecallAbbot} from "../src/engine/game.js";
@@ -37,7 +38,7 @@ function assertConservation(state){
  if(d){const cell=state.board[d.x+","+d.y];assert.ok(cell);assert.equal(followersAt(cell).length,0);assert.equal(specialsAt(cell).length,0);}
 }
 let games=0,replays=0,kingRecords=0,robberRecords=0,shrineChallenges=0,shrineLosses=0,shrineMeeples=0,countEntries=0,countReleases=0,marketReleases=0,featureOrders=0,steps=0,portals=0,princesses=0,fairies=0,floors=0,captures=0,watchmen=0,exchanges=0,ransoms=0,ransomSkips=0,personal=0,mandatory=0,personalPass=0,barns=0,mayors=0,wagons=0,transfers=0,transfersMoved=0;
-const start=Number(process.env.CCIV_START??0),selected=profiles.slice(start,process.env.CCIV_LIMIT?start+Number(process.env.CCIV_LIMIT):undefined);
+const start=Number(process.env.CCIV_START??0),selected=(process.env.PREFLIGHT_PAIRS?pairProfiles(profiles):profiles.slice(start,process.env.CCIV_LIMIT?start+Number(process.env.CCIV_LIMIT):undefined));
 for(const profile of selected){
  const seed=13,rand=seededRandom("classic-count-civic/"+seed+"/"+profile.playerCount),choose=xs=>xs[Math.floor(rand()*xs.length)];
  let s=createOfficialSession({...profile,players:Array.from({length:profile.playerCount},(_,i)=>({name:"P"+i})),seed});
@@ -97,6 +98,6 @@ for(const profile of selected){
  if(games%24===0)console.log("progress",games);
  }catch(e){console.error("failed profile",profile,"step",n,"last action",s.history.at(-1), "state",s.state.count);throw e;}
 }
-if(!process.env.CCIV_LIMIT)assert.ok(countEntries&&countReleases&&marketReleases&&kingRecords&&robberRecords&&shrineMeeples&&floors&&captures&&watchmen&&steps&&portals&&fairies&&ransoms&&barns&&mayors&&wagons&&transfersMoved);
+if(!process.env.PREFLIGHT_PAIRS&&!process.env.CCIV_LIMIT)assert.ok(countEntries&&countReleases&&marketReleases&&kingRecords&&robberRecords&&shrineMeeples&&floors&&captures&&watchmen&&steps&&portals&&fairies&&ransoms&&barns&&mayors&&wagons&&transfersMoved);
 console.log({games,replays,countEntries,countReleases,marketReleases,featureOrders,kingRecords,robberRecords,shrineChallenges,shrineLosses,shrineMeeples,steps,portals,princesses,fairies,floors,captures,watchmen,exchanges,ransoms,ransomSkips,personal,mandatory,personalPass,barns,mayors,wagons,transfers,transfersMoved});
 
