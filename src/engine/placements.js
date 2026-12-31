@@ -43,19 +43,34 @@ export function getValidPlacements(state, tileId = state.currentTileId) {
   const definitions = tileDefinitions(state);
   const edges = edgesFor(tileId, definitions);
   const cells = new Map();
-  for (const tile of Object.values(state.board)) {
+  const board = state.board;
+  for (const tile of Object.values(board)) {
+    const x = tile.x, y = tile.y;
     for (const dir of directions) {
-      const cell = getNeighbor(tile.x, tile.y, dir);
+      const cell = getNeighbor(x, y, dir);
       const key = coordKey(cell.x, cell.y);
-      if (!state.board[key]) cells.set(key, cell);
+      if (!board[key]) cells.set(key, cell);
     }
   }
 
   const placements = [];
   for (const { x, y } of cells.values()) {
-    const required = constraints(state.board, x, y, definitions);
+    const north = board[coordKey(x, y - 1)];
+    const east = board[coordKey(x + 1, y)];
+    const south = board[coordKey(x, y + 1)];
+    const west = board[coordKey(x - 1, y)];
+    const required = [
+      north ? edgesFor(north.tileId, definitions)[north.rotation].S : null,
+      east ? edgesFor(east.tileId, definitions)[east.rotation].W : null,
+      south ? edgesFor(south.tileId, definitions)[south.rotation].N : null,
+      west ? edgesFor(west.tileId, definitions)[west.rotation].E : null,
+    ];
     for (const rotation of rotations) {
-      if (directions.every(dir => !required[dir] || required[dir] === edges[rotation][dir]) &&
+      const candidate = edges[rotation];
+      if ((!required[0] || required[0] === candidate.N) &&
+          (!required[1] || required[1] === candidate.E) &&
+          (!required[2] || required[2] === candidate.S) &&
+          (!required[3] || required[3] === candidate.W) &&
           (!state.river?.tip || riverStep(state,tileId,{x,y,rotation}))) {
         placements.push({ x, y, rotation });
       }
