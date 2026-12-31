@@ -26,6 +26,19 @@ const base='http://127.0.0.1:18082';
     await guest.locator('#entryGuest').click();await guest.locator('#entryName').fill('Гостевой игрок');
     await guest.locator('#entryNameForm button[type=submit]').click();await guest.locator('#goCreate').waitFor();
     await guest.reload();await guest.locator('#goCreate').waitFor();assert.equal(await guest.locator('#entryScreen').isVisible(),false);
+    const guide=guest.locator('#quickGuide');
+    await guide.locator('> summary').press('Enter');
+    for(const topic of await guide.locator('details').all()){
+      await guest.keyboard.press('Tab');
+      await guest.keyboard.press('Space');
+      assert.equal(await topic.evaluate(el=>el.open),true);
+      assert.ok(await guide.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    }
+    await guest.keyboard.press('Tab');
+    await guest.keyboard.press('Enter');
+    await guest.locator('#roomMode').waitFor();
+    await guest.locator('#backToMenu').click();
+    await guide.locator('> summary').press('Enter');
     await guest.locator('[data-tab="settings"]').click();
     await guest.locator('#settingName').fill('Гостевой игрок');
     await guest.locator('#settingTimer').selectOption('120');
