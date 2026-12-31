@@ -1,6 +1,7 @@
 // Rebuild historical views from the server's *public, accepted* move journal.
 // No draw order, commands, requests or authoritative state are changed.
 import { BASE_TILES } from '../../data/tiles-base.js';
+import { mountReplayReview } from './replay-review.js';
 
 const tileIds = new Set(BASE_TILES.map(t=>t.id));
 const key = (x,y)=>x+','+y;
@@ -54,5 +55,6 @@ export function buildReplayFrames(final, history) {
   // A forfeit ends the match without consuming a move or placing a tile.
   if(final.technicalResult)frames.push(terminal);
   else frames[frames.length-1]=terminal;
+  mountReplayReview(players, history, frames);
   return frames;
 }
