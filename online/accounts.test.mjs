@@ -133,6 +133,69 @@ try{
   assert.ok(measured.value.moveLatencyMs.p95>=0);assert.ok(measured.value.eventLoopBusyPct>=0&&measured.value.eventLoopBusyPct<=100);
   assert.ok(measured.value.clientErrors>=1);assert.ok(measured.value.recentRooms>=1);
   assert.ok(!JSON.stringify(measured.value).includes(readyRoom.room));
+  // Public withdrawal uses account identity, even on a different device.
+  const leave=(id,lobbyRevision,cookie,extra={})=>req('/api/public/leave','POST',{room:id,lobbyRevision},{cookie,...extra});
+  assert.equal((await leave(room,0,admin.cookie)).status,404);
+  assert.equal((await leave(publ.room,1,admin.cookie)).value.error,'MATCH_STARTED');
+  assert.equal((await leave(readyRoom.room,0,player.cookie)).value.error,'MATCH_STARTED');
+  await stop();await start();
+  const solo=(await req('/api/public/create','POST',{capacity:2,title:'Solo'},{cookie:admin.cookie})).value;
+  assert.equal((await leave(solo.room,0,admin.cookie)).value.left,true);
+  const vacant=(await req('/api/public/rooms','GET',undefined,{cookie:player.cookie})).value.rooms.find(x=>x.id===solo.room);
+  assert.equal(vacant.players,0);
+  const replacement=await req('/api/public/join','POST',{room:solo.room},{cookie:player.cookie});
+  assert.equal(replacement.value.snapshot.actor,'p1');
+  assert.equal((await leave(solo.room,0,admin.cookie)).value.left,false);
+  assert.equal((await req('/api/rooms/'+solo.room,'GET',undefined,{cookie:player.cookie})).value.actor,'p1');
+  const lobby=(await req('/api/public/create','POST',{capacity:2,title:'Leave',requireReady:true,
+    timerSeconds:30,afkForfeitEnabled:true,chatEnabled:true},{cookie:admin.cookie})).value;
+  const id=lobby.room,route='/api/rooms/'+id;
+  const join=cookie=>req('/api/public/join','POST',{room:id},{cookie});
+  const ready=cookie=>req(route+'/ready','POST',{ready:true},{cookie});
+  const view=cookie=>req(route,'GET',undefined,{cookie});
+  assert.equal((await leave(id,0,undefined,{token:lobby.token})).status,401);
+  assert.equal((await leave(id,0,admin.cookie,{origin:'https://example.invalid'})).status,403);
+  assert.equal((await req('/api/public/leave','POST',{room:id,lobbyRevision:0,actor:'p1'},{cookie:player.cookie})).status,400);
+  assert.equal((await leave(id,0,player.cookie)).value.left,false);
+  assert.equal((await join(player.cookie)).status,200);
+  const pending=(await ready(admin.cookie)).value;
+  await req(route+'/chat','POST',{text:'before'},{cookie:admin.cookie});
+  const exits=await Promise.all([admin,secondDevice].map(u=>leave(id,pending.lobbyRevision,u.cookie)));
+  assert.deepEqual(exits.map(x=>x.value.left).sort(),[false,true]);
+  const open=(await view(player.cookie)).value;
+  assert.equal(open.lobbyRevision,pending.lobbyRevision+1);
+  assert.equal(open.updated,pending.updated);
+  assert.equal(open.afkDeadlineAt,null);
+  assert.deepEqual(open.readySeats,[false,false]);
+  assert.equal(open.seatInfo[0].status,'open');
+  assert.equal(open.seatInfo[0].rating,null);
+  assert.equal((await view(admin.cookie)).status,401);
+  assert.equal((await req(route+'?chat=0','GET',undefined,{cookie:player.cookie})).value.chat.messages.length,0);
+  await stop();await start();
+  assert.equal((await view(player.cookie)).value.lobbyRevision,open.lobbyRevision);
+  assert.equal((await leave(id,pending.lobbyRevision,admin.cookie)).value.left,false);
+  const [joinedAgain,concurrent]=await Promise.all([join(admin.cookie),leave(id,open.lobbyRevision,player.cookie)]);
+  assert.equal(joinedAgain.status,200);
+  if(concurrent.status===409)assert.equal(concurrent.value.error,'STALE_LOBBY');
+  else{
+    assert.equal(concurrent.value.left,true);
+    assert.equal((await join(player.cookie)).status,200);
+  }
+  assert.equal((await leave(id,pending.lobbyRevision,secondDevice.cookie)).value.error,'STALE_LOBBY');
+  assert.equal((await req(route,'GET',undefined,{cookie:admin.cookie,token:lobby.token})).status,401);
+  const last=(await ready(admin.cookie)).value;
+  const [startRace,exitRace]=await Promise.all([ready(player.cookie),leave(id,last.lobbyRevision,admin.cookie)]);
+  assert.equal(startRace.status,200);
+  const after=(await view(player.cookie)).value;
+  if(exitRace.status===409){
+    assert.equal(exitRace.value.error,'MATCH_STARTED');
+    assert.ok(after.startedAt&&after.afkDeadlineAt);
+  }else{
+    assert.equal(exitRace.value.left,true);
+    assert.equal(after.startedAt,null);
+    assert.equal(after.afkDeadlineAt,null);
+    assert.deepEqual(after.waitingForPlayers,['p1']);
+  }
   const sync1=req(readyEndpoint+'?since=1&wait=1','GET',undefined,{cookie:admin.cookie});
   const sync2=req(readyEndpoint+'?since=1&wait=1','GET',undefined,{cookie:secondDevice.cookie});
   await new Promise(r=>setTimeout(r,150));
