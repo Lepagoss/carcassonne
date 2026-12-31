@@ -195,11 +195,48 @@ function requireRoomCapacity() {
   clean();
   if(rooms.size>=maxRooms||sizes.size>=maxStoredRooms||totalBytes>maxTotalBytes-32*1024*1024)fail(503,'ROOM_CAPACITY');
 }
-function claimRematch(oldRoom,actor,oldToken,ip,user) {
+const REMATCH_OFFER_MS=90_000;
+// The completed match remains immutable apart from the invitation metadata.
+// A per-generation ID prevents late accept/decline requests from affecting a newer offer.
+function rematchOffer(r,now=Date.now()){
+  const offer=r.rematchOffer;
+  if(!offer)return null;
+  return {...offer,status:offer.status==='pending'&&now>=offer.expiresAt?'expired':offer.status};
+}
+function offerDecision(r,actor,input,ip){
+  if(r.session.state.phase!=='finished')fail(409,'MATCH_NOT_FINISHED');
+  if(!input||typeof input!=='object'||Array.isArray(input))fail(400,'INVALID_COMMAND');
+  const action=input.action,now=Date.now(),old=rematchOffer(r,now);
+  const players=r.session.state.players.map(p=>p.id);
+  if(action==='propose'){
+    if(Object.keys(input).length!==1)fail(400,'INVALID_COMMAND');
+    if(old?.status==='pending'||old?.status==='accepted')return old;
+    if(r.rematchId)fail(409,'REMATCH_UNAVAILABLE');
+    limit.charge('rematch-offer:'+r.id+':'+actor,4);
+    if(old?.closedAt&&now-old.closedAt<5000)fail(429,'REMATCH_COOLDOWN');
+    const offer={id:code(16),proposer:actor,accepted:[actor],status:'pending',expiresAt:now+REMATCH_OFFER_MS};
+    persistRoom({...r,rematchOffer:offer});return offer;
+  }
+  if(!['accept','decline','cancel'].includes(action)||Object.keys(input).sort().join(',')!=='action,id'||typeof input.id!=='string')fail(400,'INVALID_COMMAND');
+  if(!old||old.id!==input.id)fail(409,'REMATCH_STALE');
+  if(old.status!=='pending')return old;
+  if(action==='cancel'&&old.proposer!==actor)fail(403,'REMATCH_NOT_PROPOSER');
+  if(action==='decline'&&old.proposer===actor)fail(400,'INVALID_COMMAND');
+  if(action==='accept'){
+    if(old.accepted.includes(actor))return old;
+    const accepted=[...old.accepted,actor];
+    const offer={...old,accepted,...(players.every(id=>accepted.includes(id))?{status:'accepted',closedAt:now}:{})};
+    persistRoom({...r,rematchOffer:offer});return offer;
+  }
+  const offer={...old,status:action==='cancel'?'cancelled':'declined',closedAt:now,closedBy:actor};
+  persistRoom({...r,rematchOffer:offer});return offer;
+}
+function claimRematch(oldRoom,actor,oldToken,ip,user,consent=false) {
   if(oldRoom.session.state.phase!=='finished')fail(409,'MATCH_NOT_FINISHED');
   const index=Number(actor.slice(1))-1;
   const oldUser=oldRoom.accountIds?.[index];
   if(accounts.enabled&&oldUser&&user?.id!==oldUser)fail(401,'LOGIN_REQUIRED');
+  if(oldRoom.rematchOffer&&(!consent||rematchOffer(oldRoom).status!=='accepted'))fail(409,'REMATCH_CONSENT_REQUIRED');
   let id=oldRoom.rematchId;
   if(!id) {
     if(!createEnabled)fail(503,'CREATION_PAUSED');
@@ -217,7 +254,7 @@ function claimRematch(oldRoom,actor,oldToken,ip,user) {
     requireRoomCapacity();
     const players=oldRoom.session.state.players.map(({id,name,color})=>({id,name,color}));
     next={id,parentRoom:oldRoom.id,seats:players.map(()=>null),session:createSession({players,seed:code(32)}),
-      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,lobbyTitle:oldRoom.lobbyTitle||"Реванш",...gameOptions(oldRoom,oldRoom.timerSeconds||0,players.length),createdAt:null,updated:Date.now()};
+      timerSeconds:oldRoom.timerSeconds||0,showTileCounts:oldRoom.showTileCounts===true,lobbyTitle:oldRoom.lobbyTitle||"Реванш",...gameOptions(oldRoom,oldRoom.timerSeconds||0,players.length),...(consent&&oldRoom.requireReady===true?{readySeats:players.map(()=>true)}:{}),createdAt:null,updated:Date.now()};
     persistRoom(next);
   }
   if(next.parentRoom!==oldRoom.id||Date.now()-next.updated>=ttl)fail(410,'REMATCH_UNAVAILABLE');
@@ -227,7 +264,7 @@ function claimRematch(oldRoom,actor,oldToken,ip,user) {
     if((ids[index]&&ids[index]!==user.id)||ids.some((v,i)=>i!==index&&v===user.id))fail(409,'ACCOUNT_SEAT_CONFLICT');
     if(next.seats[index]===null){
       const seats=[...next.seats];seats[index]=hash(code(32));ids[index]=user.id;claims[index]=0;
-      const ready=seats.every(s=>s!==null)&&next.requireReady!==true,now=Date.now();
+      const ready=seats.every(s=>s!==null)&&(next.requireReady!==true||next.readySeats?.every(Boolean)),now=Date.now();
       next={...next,seats,accountIds:ids,accountClaimRev:claims,lobbyRevision:(next.lobbyRevision||0)+1,...(ready?{createdAt:now,updated:now}:{})};
       persistRoom(next);
     }else if(ids[index]!==user.id)fail(409,'SEAT_ALREADY_CLAIMED');
@@ -240,7 +277,7 @@ function claimRematch(oldRoom,actor,oldToken,ip,user) {
   const h=hash(token);
   if(next.seats[index]===null) {
     const seats=[...next.seats];seats[index]=h;
-    const ready=seats.every(s=>s!==null)&&next.requireReady!==true, now=Date.now();
+    const ready=seats.every(s=>s!==null)&&(next.requireReady!==true||next.readySeats?.every(Boolean)), now=Date.now();
     const updated={...next,seats,lobbyRevision:(next.lobbyRevision||0)+1,...(ready?{createdAt:now,updated:now}:{})};
     persistRoom(updated);next=updated;
   } else if(next.seats[index]!==h)fail(409,'SEAT_ALREADY_CLAIMED');
@@ -485,12 +522,24 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
         r=getRoom(match[1]);if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         const bound=bindAccount(r,auth(req,r),user);return json(res,200,{ok:true,room:bound.id});
       }
+      if(req.method==='GET'&&match[2]==='/rematch'){
+        if(r.session.state.phase!=='finished')fail(409,'MATCH_NOT_FINISHED');
+        return json(res,200,{offer:rematchOffer(r),serverTime:Date.now()});
+      }
       if(req.method==='POST'&&match[2]==='/rematch'){
         const input=await body(req);
-        if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length)fail(400,'INVALID_COMMAND');
+        if(!input||typeof input!=='object'||Array.isArray(input))fail(400,'INVALID_COMMAND');
         r=getRoom(match[1]);
         if(!r||Date.now()-r.updated>=ttl)fail(404,'ROOM_NOT_FOUND');
         const checkedActor=auth(req,r);
+        if(input.action==='claim'){
+          const offer=rematchOffer(r);
+          if(Object.keys(input).sort().join(',')!=='action,id'||!offer||offer.id!==input.id||offer.status!=='accepted'||!offer.accepted.includes(checkedActor))fail(409,'REMATCH_CONSENT_REQUIRED');
+          return json(res,200,claimRematch(r,checkedActor,req.headers.authorization?.slice(7)||null,ip,accounts.user(req),true));
+        }
+        if(Object.keys(input).length)return json(res,200,{offer:offerDecision(r,checkedActor,input,ip),serverTime:Date.now()});
+        // Existing cached clients and already-started legacy rematch lobbies retain
+        // their old seat-claim protocol, never bypass a new pending invitation.
         return json(res,200,claimRematch(r,checkedActor,req.headers.authorization?.slice(7)||null,ip,accounts.user(req)));
       }
       if(req.method==='POST'&&match[2]==='/move') {
