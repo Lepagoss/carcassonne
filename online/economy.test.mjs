@@ -18,8 +18,8 @@ assert.equal(formatDuration(3661),'1:01:01');
 const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'carc-economy-test-'));
 let child;
 const base='http://127.0.0.1:18086';
-async function start(){
-  child=spawn(process.execPath,['online/server.mjs'],{env:{...process.env,PORT:'18086',HOST:'127.0.0.1',AUTH_MODE:'disabled',ROOM_DIR:scratch},stdio:'inherit'});
+async function start(args=[]){
+  child=spawn(process.execPath,[...args,'online/server.mjs'],{env:{...process.env,PORT:'18086',HOST:'127.0.0.1',AUTH_MODE:'disabled',ROOM_DIR:scratch},stdio:'inherit'});
   for(let i=0;i<50;i++){try{if((await fetch(base+'/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,100))}
   throw Error('server failed');
 }
@@ -104,5 +104,42 @@ try{
   }
   const saved=JSON.parse(await fs.readFile(path.join(scratch,b.value.room+'.json'),'utf8'));
   assert.equal(saved.session.history.length,1);
+  // Only this child imports the shim. Fail the first rename, exit after the second.
+  await stop();
+  const shim=path.join(scratch,'rename-fault.mjs');
+  const target=path.join(scratch,b.value.room+'.json');
+  await fs.writeFile(shim,`
+    import fs from 'node:fs';
+    const rename=fs.renameSync;
+    let first=true;
+    fs.renameSync=(from,to)=>{
+      if(to!==${JSON.stringify(target)})return rename(from,to);
+      if(first){
+        first=false;
+        throw Object.assign(new Error('synthetic rename failure'),{code:'EIO'});
+      }
+      rename(from,to);
+      process.exit(73);
+    };
+  `);
+  await start(['--import',shim]);
+  const prior=await fs.readFile(target,'utf8');
+  const view=(await req('/api/rooms/'+b.value.room,'GET',undefined,b.value.tokens[1])).value;
+  const second={type:'move',revision:1,id:'lost-response',move:{...getValidPlacements(view)[0],meeple:null}};
+  const submit=()=>req(route,'POST',second,b.value.tokens[1]);
+  assert.equal((await submit()).status,500);
+  assert.equal(JSON.parse(await fs.readFile(target+'.tmp','utf8')).session.revision,2);
+  assert.equal(await fs.readFile(target,'utf8'),prior);
+  assert.equal((await req('/api/rooms/'+b.value.room,'GET',undefined,b.value.tokens[0])).value.revision,1);
+  const exit=new Promise(resolve=>child.once('exit',resolve));
+  await assert.rejects(submit(),TypeError);
+  assert.equal(await exit,73);
+  const published=await fs.readFile(target,'utf8');
+  assert.equal(JSON.parse(published).session.history.length,2);
+  await start();
+  const recovered=await submit();
+  assert.equal(recovered.status,200);
+  assert.equal(recovered.value.revision,2);
+  assert.equal(await fs.readFile(target,'utf8'),published);
   console.log('Economy OK: paused polling, backoff, unchanged revision, authorization, elapsed/turn time, idempotency, restart and no-timer compatibility');
 }finally{await stop();await fs.rm(scratch,{recursive:true,force:true})}
