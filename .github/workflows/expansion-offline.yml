@@ -42,6 +42,7 @@ jobs:
       - run: node tests/tower-supply-edge.test.mjs
       - run: node tests/modern-tower-game.test.mjs
       - run: node tests/civic-rules.test.mjs
+      - run: node tests/civic-decision-boundary.test.mjs
       - run: node tests/civic-manifest.test.mjs
       - run: node tests/classic-civic-game.test.mjs
       - run: node tests/modern-civic-game.test.mjs

@@ -42,3 +42,17 @@ This commit is **not** release-ready and does not change ordinary/provisional pr
 
 ### Dragon destination regression
 The full modern matrix exposed an illegal Messenger move onto a dragon hoard (profile #105, seed 13, four players, River + Abbot + Inns + Dragon/Fairy + civic): at decision 360 a Messenger had been transferred to the city's hoard at (-2,-2). The 2025 Dragon & Fairy rulebook p.3 explicitly forbids moving a figure onto any hoard. Destination filtering now excludes any hoard and the currently occupied dragon tile; analogous classic wagon relocation excludes the current dragon tile. The exact failing profile and both isolated regressions pass after the correction. The first 72 non-Dragon/non-Tower profiles passed before the correction; all remaining 216 profiles passed in the full rerun, including 216 complete replays (288/288 games and replays in total). The corrected run recorded 513 Messenger-transfer choices and 423 actual moves, 1,366 enclosure activations, and 2,011 mayor placements. CI remains a separate check; training eligibility is unchanged.
+
+### Offline session decision boundary
+
+[Classic Abbey, p. 2](https://cundco.de/media/3a/d6/82/1715104334/cc-2-1-5-exp-en.pdf?ts=1773928804)
+and [2025 Town Hall](https://cundco.de/media/77/0e/dc/1759058891/CC_ERW_5_2025_rules_EN.pdf?ts=1773929081)
+replace a normal draw. The two commands are an engine convention. Submit
+`{usePersonal:true}` alone, then a legal placement for the selected tile.
+Reject extra top-level keys during any pending civic decision, including replay.
+[Classic #6, p. 3](https://cundco.de/media/fd/e0/c4/1715104327/cc-2-1-6-exp-en.pdf?ts=1773928804)
+retains its separate release before scoring. No scoring order changed.
+
+Run `node tests/civic-decision-boundary.test.mjs` for 20 seeded session prefixes
+through personal placement and replay. Both editions exercise Ferries and #9
+separately, with King & Robber in classic and Inns for six players.
