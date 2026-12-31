@@ -1,4 +1,4 @@
-import {replayTrial} from '../src/ui/replay-sandbox.js';
+import {replayTrial,practiceGoals,checkGoal} from '../src/ui/replay-sandbox.js';
 import assert from 'node:assert/strict';
 import {getPublicState,getScores} from "../src/engine/index.js";
 import {scoreSeries} from "../src/ui/replay-chart.js";
@@ -94,4 +94,27 @@ console.log('Replay OK: 2–5 player histories, board, meeple placement/returns,
   const first=replayTrial(frames[0],frames[1].lastMove);
   for(const p of first.spots(0)) first.evaluate(0,p);
   assert.deepEqual(frames,copy);
+}
+
+{
+  const room={session:make(22,2).s};
+  const frames=buildReplayFrames(exported(room),history(room));
+  const original=structuredClone(frames);
+  assert.deepEqual(practiceGoals(frames),[{index:71,target:8}]);
+  const wrong=structuredClone(frames);
+  wrong[71].lastMove.x=999;
+  assert.deepEqual(practiceGoals(wrong),[]);
+  wrong[71].lastMove=frames[71].lastMove;
+  wrong[71].finalBreakdown.p1.completed++;
+  assert.deepEqual(practiceGoals(wrong),[]);
+  assert.deepEqual(practiceGoals(frames.slice(0,71)),[]);
+  const before=frames[70], trial=replayTrial(before,frames[71].lastMove);
+  assert.equal(trial.original,12);
+  for(const index of [10,11,12]){
+    assert.equal(checkGoal(before,trial.evaluate(index,null),8).solved,true);
+  }
+  const miss=trial.evaluate(0,null);
+  assert.ok(miss[before.currentPlayerIndex].total>=8);
+  assert.deepEqual(checkGoal(before,miss,8),{gained:0,solved:false});
+  assert.deepEqual(frames,original);
 }
