@@ -80,3 +80,11 @@ export function initialCurriculum(edition,{sixthPlayer=false}={}){
   }
   return out;
 }
+
+export function supportsFerryModules({edition,expansions}, experimentalSheep){
+  const sheep=edition==="classic-2.1"?"hills-sheep":"sheep-shepherds";
+  const allowed=expansions.includes(sheep)
+    ? ["ferries","inns-cathedrals",...(experimentalSheep?[sheep]:[])]
+    : ["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"];
+  return expansions.every(id=>allowed.includes(id));
+}
