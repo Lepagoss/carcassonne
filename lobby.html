@@ -74,9 +74,23 @@
       <div class="grid">
         <article class="card"><h2>Присоединиться к друзьям</h2><p>Вставь личную ссылку-приглашение, которую тебе прислал ведущий.</p><form id="joinForm"><label for="invite">Приглашение</label><input id="invite" type="url" required placeholder="https://…/online.html#…"><button class="primary" type="submit">Посмотреть комнату</button><p id="joinStatus" class="status" role="status"></p></form></article>
         <article class="card"><h2>Открытые комнаты</h2><p id="publicNote">Для открытых комнат нужен подтверждённый аккаунт. Закрытые комнаты в этом списке не показываются.</p>
-        <div id="publicControls" hidden><button type="button" class="secondary" id="refreshPublic">Обновить список</button><div id="publicList" class="grid"></div>
-        
-        <p id="publicStatus" role="status"></p></div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Без рейтинга</span></article>
+        <div id="publicControls" hidden>
+          <form id="publicFilters" aria-label="Фильтры открытых комнат">
+            <label>Всего мест<select id="filterCapacity"><option value="">Любое число</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+            <label>Лимит на ход<select id="filterTimer"><option value="">Любой</option></select></label>
+            <label>Правила<select id="filterRule">
+              <option value="">Любые</option><option value="showTileCounts">Виден состав тайлов</option>
+              <option value="chatEnabled">С чатом</option><option value="requireReady">Готовность всех</option>
+              <option value="timePenaltyEnabled">Штраф за время</option><option value="afkForfeitEnabled">Поражение за AFK</option>
+            </select></label>
+          </form>
+          <div class="room-actions">
+            <button type="button" class="secondary" id="resetPublic">Сбросить фильтры</button>
+            <button type="button" class="secondary" id="refreshPublic">Обновить список</button>
+          </div>
+          <p id="publicStatus" role="status"></p>
+          <div id="publicList" class="grid"></div>
+        </div><button type="button" id="createOpenFromJoin" class="secondary">Создать открытую комнату</button> <span class="pill">Без рейтинга</span></article>
       </div>
     </section>
     <section class="view" id="view-rooms" hidden><h1>Мои комнаты</h1><p>Комнаты зарегистрированного игрока доступны на других устройствах. Личные гостевые приглашения сохраняются в текущей вкладке.</p>

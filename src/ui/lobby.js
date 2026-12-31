@@ -387,12 +387,35 @@ $('adminForm').onsubmit=async e=>{
     }
   }catch{$('adminStatus').textContent='Доступ запрещён или метрики недоступны.';$('adminKey').value='';}
 };
+for(const option of $('roomTimer').options)$('filterTimer').append(option.cloneNode(true));
+function filterPublic(cards){
+  const capacity=$('filterCapacity').value,timer=$('filterTimer').value,rule=$('filterRule').value;
+  let count=0;
+  for(const {room,card} of cards){
+    card.hidden=!!((capacity&&room.capacity!==Number(capacity))||
+      (timer&&room.timerSeconds!==Number(timer))||(rule&&!room[rule]));
+    if(!card.hidden)count++;
+  }
+  $('publicStatus').textContent=!cards.length?'Свободных комнат пока нет.':
+    count?'Показано комнат: '+count+' из '+cards.length:'Нет совпадений. Измените или сбросьте фильтры.';
+}
+$('resetPublic').onclick=()=>{
+  $('publicFilters').reset();
+  $('publicFilters').onchange?.();
+};
+let publicRequest=0;
 async function loadPublic(){
   show('publicControls',!!account);if(!account)return;
   $('publicNote').textContent='Открытые дружеские партии с подтверждёнными аккаунтами. Частные комнаты не публикуются.';
+  const requestId=++publicRequest,owner=account.id,host=$('publicList');
+  const current=()=>requestId===publicRequest&&owner===account?.id;
+  host.replaceChildren();
+  $('publicFilters').onchange=null;
+  $('publicStatus').textContent='Загружаем комнаты…';
   try{
-    const data=await request('/api/public/rooms');const host=$('publicList');host.replaceChildren();
-    if(!data.rooms.length){const p=document.createElement('p');p.textContent='Свободных комнат пока нет.';host.append(p);}
+    const data=await request('/api/public/rooms');
+    if(!current())return;
+    const cards=[];
     for(const room of data.rooms){
       const card=document.createElement('div');card.className='card';
       const title=document.createElement('strong');title.textContent=room.title;
@@ -402,8 +425,11 @@ async function loadPublic(){
       const participants=document.createElement('div');participants.className='participant-chips';
       if(room.participants?.length)renderParticipants(participants,room.participants,'');
       card.append(title,info,...(participants.children.length?[participants]:[]),btn);host.append(card);
+      cards.push({room,card});
     }
-  }catch{$('publicStatus').textContent='Список временно недоступен.';}
+    $('publicFilters').onchange=()=>filterPublic(cards);
+    filterPublic(cards);
+  }catch{if(current())$('publicStatus').textContent='Список временно недоступен.';}
 }
 $('refreshPublic').onclick=loadPublic;
 function updateIdentity(){$('identity').textContent=account?.name||'Гость';$('menuGreeting').textContent=account?'Рады видеть, '+account.name+'!':'Гостевой режим · '+getPreferences().name;$('adminNav').hidden=!account?.isAdmin;show('publicControls',!!account);renderProfile();loadContinue();if(account&&!$('view-join').hidden)loadPublic();}
