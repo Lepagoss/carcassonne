@@ -92,8 +92,32 @@ function scheduleAfk(r,loaded=false,retry=0){
     catch{console.error('AFK result not persisted; retrying');scheduleAfk(latest,false,5000);}
   },Math.max(retry,deadline-Date.now(),1));timer.unref();afkTimers.set(r.id,timer);
 }
-function recordFinished(r){
-  try{accounts.recordFinished(r);}catch{console.error("Account result recording deferred until next reconciliation");}
+// Retry from the committed room. Keep only IDs and one timer per pending result.
+const resultRetries=new Map();
+const retryDelays=[1000,5000,30000,120000];
+function recordFinished(r,attempt=0){
+  if(!accounts.enabled||r.session.state.phase!=='finished')return;
+  try{
+    accounts.recordFinished(r);
+    clearTimeout(resultRetries.get(r.id));
+    resultRetries.delete(r.id);
+  }catch{
+    if(!resultRetries.has(r.id))scheduleResultRetry(r.id,attempt);
+  }
+}
+function scheduleResultRetry(id,attempt){
+  if(attempt>=retryDelays.length){
+    console.error('Account result deferred until room list or restart');
+    return;
+  }
+  if(attempt===0)console.error('Account result recording failed, scheduling retry');
+  const timer=setTimeout(()=>{
+    resultRetries.delete(id);
+    const room=getRoom(id);
+    if(room)recordFinished(room,attempt+1);
+    else scheduleResultRetry(id,attempt+1);
+  },retryDelays[attempt]);
+  resultRetries.set(id,timer.unref());
 }
 for(const name of fs.readdirSync(dir)){
   if(!/^[a-f0-9]{32}\.json$/.test(name))continue;

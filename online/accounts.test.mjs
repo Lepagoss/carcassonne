@@ -212,11 +212,24 @@ try{
   const [delivered1,delivered2]=await Promise.all([sync1,sync2]);assert.equal(delivered1.value.revision,2);assert.equal(delivered2.value.revision,2);
   assert.equal(delivered1.value.turnDeadlineAt,delivered2.value.turnDeadlineAt);
   assert.deepEqual(delivered1.value.board,delivered2.value.board);
+  // Interrupt the second insert so the whole result transaction must roll back.
+  const faultDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
+  faultDb.exec(`CREATE TRIGGER fail_second BEFORE INSERT ON match_results
+    WHEN EXISTS(SELECT 1 FROM match_results WHERE room=NEW.room)
+    BEGIN SELECT RAISE(ABORT,'temporary test fault'); END;`);
   let state=s;
   while(state.phase==='playing'){
     const r=await req(endpoint+'/move','POST',{type:'move',revision:state.revision,id:'acc-'+state.revision,move:{...getValidPlacements(state)[0],meeple:null}},{token:tokens[state.currentPlayerIndex],cookie:[admin.cookie,player.cookie][state.currentPlayerIndex]});
     assert.equal(r.status,200);state=r.value;
   }
+  assert.equal(faultDb.prepare('SELECT COUNT(*) AS n FROM match_results').get().n,0);
+  faultDb.exec('DROP TRIGGER fail_second');
+  // No room-list request or restart should be needed for reconciliation.
+  const deadline=Date.now()+4500;
+  const count=faultDb.prepare('SELECT COUNT(*) AS n FROM match_results WHERE room=?');
+  while(count.get(room).n===0&&Date.now()<deadline)await new Promise(r=>setTimeout(r,50));
+  assert.equal(count.get(room).n,2);
+  faultDb.close();
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.matches,1);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.xp,10);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account.rating,1000);
