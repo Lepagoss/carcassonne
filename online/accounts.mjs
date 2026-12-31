@@ -1,6 +1,6 @@
 // Passwordless Telegram and email identities for a single-instance private beta.
 import {DatabaseSync} from 'node:sqlite';
-import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
+import {randomBytes,createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fail} from './security.mjs';
@@ -49,6 +49,8 @@ export function createAccounts(dir,env=process.env){
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
     CREATE TABLE IF NOT EXISTS afk_warnings(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),created INTEGER NOT NULL,PRIMARY KEY(room,user_id));
     CREATE TABLE IF NOT EXISTS match_results(room TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id),score INTEGER NOT NULL,won INTEGER NOT NULL,finished INTEGER NOT NULL,xp INTEGER NOT NULL,PRIMARY KEY(room,user_id));
+    CREATE INDEX IF NOT EXISTS match_page ON match_results(user_id,finished DESC,room DESC);
+    CREATE TABLE IF NOT EXISTS match_cursor_key(id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL);
     CREATE INDEX IF NOT EXISTS results_user_finished ON match_results(user_id,finished DESC);`);
   if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='profile_configured')){
     db.exec("BEGIN IMMEDIATE; ALTER TABLE users ADD COLUMN profile_configured INTEGER NOT NULL DEFAULT 0; UPDATE users SET profile_configured=1 WHERE name <> 'Игрок ' || upper(substr(id,1,5)); COMMIT;");
@@ -75,6 +77,36 @@ export function createAccounts(dir,env=process.env){
     if(!unique.length)return new Map();
     const rows=db.prepare('SELECT id,rating FROM users WHERE id IN ('+unique.map(()=>'?').join(',')+')').all(...unique);
     return new Map(rows.map(r=>[r.id,r.rating]));
+  }
+  exec('INSERT OR IGNORE INTO match_cursor_key VALUES(1,?)',randomBytes(32));
+  const cursorKey=get('SELECT secret FROM match_cursor_key WHERE id=1').secret;
+  function matches(userId,params){
+    for(const key of params.keys()){
+      if(!['limit','cursor'].includes(key)||params.getAll(key).length!==1)fail(400,'INVALID_QUERY');
+    }
+    const limit=params.get('limit')??'20';
+    if(!/^(?:[1-9]|[1-4][0-9]|50)$/.test(limit))fail(400,'INVALID_LIMIT');
+    const sign=data=>createHmac('sha256',cursorKey).update(userId).update(data).digest();
+    const cursor=params.get('cursor'),args=[userId];
+    let where='user_id=?';
+    if(cursor!==null){
+      const buf=Buffer.from(cursor,'base64url');
+      if(buf.length!==56||buf.toString('base64url')!==cursor||
+         !timingSafeEqual(sign(buf.subarray(0,24)),buf.subarray(24)))fail(400,'INVALID_CURSOR');
+      where+=' AND (finished,room)<(?,?)';
+      args.push(buf.readBigInt64BE(),buf.subarray(8,24).toString('hex'));
+    }
+    const rows=db.prepare('SELECT room,finished,score,won,xp FROM match_results WHERE '+where+
+      ' ORDER BY finished DESC,room DESC LIMIT ?').all(...args,Number(limit)+1);
+    let nextCursor=null;
+    if(rows.length>Number(limit)){
+      rows.pop();
+      const last=rows.at(-1),data=Buffer.alloc(24);
+      data.writeBigInt64BE(BigInt(last.finished));
+      data.write(last.room,8,'hex');
+      nextCursor=Buffer.concat([data,sign(data)]).toString('base64url');
+    }
+    return {matches:rows.map(row=>({...row,won:row.won===1})),nextCursor};
   }
   function tokenFromReq(req){
     const cookie=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(keyName+'='));
@@ -234,5 +266,5 @@ export function createAccounts(dir,env=process.env){
       }
     });
   }
-  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,ratingsFor,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
+  return {enabled:true,emailEnabled,telegramEnabled,origin,user,renew,profile,matches,ratingsFor,begin,verify,startTelegram,finishTelegram,clearTelegramCookie:()=>telegramCookie('',0),logout,logoutAll,rename,requireAdmin,recordFinished,count:()=>get('SELECT COUNT(*) AS n FROM users').n};
 }

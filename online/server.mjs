@@ -1,3 +1,4 @@
+import {buildReplayFrames} from '../src/ui/replay.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -332,6 +333,26 @@ const server=http.createServer({maxHeaderSize:8192,requestTimeout:12000,headersT
     if(p==='/api/auth/profile'&&req.method==='POST'){
       requireAuthOrigin(req);const u=requireAccount(req);limit.charge('profile:'+u.id,10);
       return json(res,200,{account:accounts.rename(u,exactBody(await body(req),['name']).name)});
+    }
+    if(p==='/api/account/matches'&&req.method==='GET'){
+      const user=requireAccount(req);
+      limit.charge('matches:'+user.id,30);
+      const page=accounts.matches(user.id,url.searchParams);
+      for(const row of page.matches){
+        row.replayAvailable=false;
+        const room=getRoom(row.room);
+        if(!room||room.session.state.phase!=='finished'||Date.now()-room.updated>=ttl||
+           !Array.isArray(room.accountIds)||!room.accountIds.includes(user.id))continue;
+        try{
+          const actor=auth(req,room);
+          const view=snapshot(room,actor);
+          buildReplayFrames(view,view.historyDelta);
+          row.replayAvailable=true;
+        }catch{
+          // Missing access or an incomplete journal never hides a stored result.
+        }
+      }
+      return json(res,200,page);
     }
     if(p==='/api/account/rooms'&&req.method==='GET'){
       const user=requireAccount(req);const results=[];
