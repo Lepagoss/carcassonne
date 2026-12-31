@@ -156,6 +156,7 @@ jobs:
       - run: if test -f tests/ferries-civic-interactions.test.mjs; then node tests/ferries-civic-interactions.test.mjs; fi
       - run: if test -f tests/ferries-count-interactions.test.mjs; then node tests/ferries-count-interactions.test.mjs; fi
       - run: if test -f tests/ferries-count-identities.test.mjs; then node tests/ferries-count-identities.test.mjs; fi
+      - run: if test -f tests/ferries-sheep-interactions.test.mjs; then node tests/ferries-sheep-interactions.test.mjs; fi
       - run: node tests/sheep-game.test.mjs
       - run: BC_EDITION=classic-2.1 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
       - run: BC_EDITION=modern-2025 BC_LIMIT=2 node tests/buildings-civic-game.test.mjs
