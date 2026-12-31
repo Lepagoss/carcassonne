@@ -169,6 +169,42 @@ try{
   assert.equal(accountRematch.value.accountSeat,true);
   const ar2=await req(endpoint+'/rematch','POST',{}, {cookie:secondDevice.cookie});assert.equal(ar2.value.room,accountRematch.value.room);assert.equal(ar2.value.accountSeat,true);
   const arPlayer=await req(endpoint+'/rematch','POST',{}, {cookie:player.cookie});assert.equal(arPlayer.value.room,accountRematch.value.room);assert.deepEqual(arPlayer.value.snapshot.waitingForPlayers,[]);
+  // Fill the resident limit with persisted, unjoinable public lobbies.
+  const lobby=await req('/api/public/create','POST',{title:'Expiry',capacity:2,requireReady:true},{cookie:admin.cookie});
+  assert.equal(lobby.status,201);
+  const metrics=async()=>(await req('/api/admin/metrics','POST',{}, {cookie:admin.cookie,headers:{'X-Admin-Key':adminKey}})).value;
+  const baseline=await metrics();
+  await stop();
+  const file=path.join(dir,lobby.value.room+'.json');
+  const fixture=JSON.parse(await fs.readFile(file,'utf8'));
+  fixture.updated=Date.now()-31*60_000;
+  const saved=JSON.stringify(fixture);
+  await fs.writeFile(file,saved);
+  for(let n=baseline.residentRooms;n<150;n++){
+    const id=randomBytes(16).toString('hex');
+    await fs.writeFile(path.join(dir,id+'.json'),JSON.stringify({...fixture,id}),{flag:'wx'});
+  }
+  await start();
+  const createGuest=()=>req('/api/rooms','POST',{players:[{name:'A'},{name:'B'}]});
+  assert.equal((await createGuest()).status,201);
+  assert.equal((await req('/api/public/join','POST',{room:fixture.id},{cookie:player.cookie})).status,404);
+  assert.equal((await req('/api/rooms/'+fixture.id+'/ready','POST',{ready:true},{cookie:admin.cookie})).status,410);
+  assert.equal(await fs.readFile(file,'utf8'),saved);
+  const capacity=await metrics();
+  assert.equal(capacity.residentRooms,151);
+  assert.equal(capacity.roomSlotsRemaining,150-baseline.residentRooms);
+  assert.equal(capacity.expiredOpenLobbies,151-baseline.residentRooms);
+  assert.equal(capacity.savedRoomSlotsRemaining,500-capacity.savedRooms);
+  assert.equal((await req(endpoint,'GET',undefined,{cookie:admin.cookie})).value.phase,'finished');
+  assert.equal((await req(readyEndpoint,'GET',undefined,{cookie:admin.cookie})).value.revision,2);
+  await stop();
+  for(let n=capacity.savedRooms;n<500;n++){
+    const id=randomBytes(16).toString('hex');
+    await fs.writeFile(path.join(dir,id+'.json'),JSON.stringify({...fixture,id,updated:Date.now()-15*86400_000}),{flag:'wx'});
+  }
+  await start();
+  assert.equal((await metrics()).savedRoomSlotsRemaining,0);
+  assert.equal((await createGuest()).status,503);
   assert.equal((await req('/api/auth/logout','POST',{}, {cookie:player.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:player.cookie})).value.account,null);
   const second=await signup('admin@example.invalid');assert.equal(second.user.id,admin.user.id);
