@@ -107,6 +107,7 @@ async function loadAccountRooms(target,requestId){
   try{
     const list=await request('/api/account/rooms');
     if(!current())return;
+    loadContinue(list.rooms);
     $('roomsStatus').textContent=list.rooms.length||target.childElementCount?'':'Комнат пока нет. Создайте новую или войдите по приглашению.';
     for(const room of list.rooms){
       // Prefer an authenticated account route over a tab-local bearer link.
@@ -125,11 +126,16 @@ async function loadAccountRooms(target,requestId){
   }
 }
 let continueRequest=0;
-async function loadContinue(){
+window.addEventListener('online',()=>{
+  if(!entryOpen&&account)loadContinue();
+});
+async function loadContinue(accountRooms){
   const requestId=++continueRequest;
   const owner=account?.id;let candidate=readRooms().find(r=>r.phase==='playing'&&!r.accountSeat);
-  if(owner){try{const result=await request('/api/account/rooms');if(account?.id!==owner)return;
-    const active=result.rooms.find(r=>r.phase==='playing');if(active)candidate={room:active.id,accountSeat:true,players:active.players,revision:active.revision};
+  if(owner){try{
+    const rooms=accountRooms??(await request('/api/account/rooms')).rooms;
+    if(account?.id!==owner)return;
+    const active=rooms.find(r=>r.phase==='playing');if(active)candidate={room:active.id,accountSeat:true,players:active.players,revision:active.revision};
   }catch{}}
   if(requestId!==continueRequest||account?.id!==owner)return;
   if(!candidate)$('continueGame').removeAttribute('href');
