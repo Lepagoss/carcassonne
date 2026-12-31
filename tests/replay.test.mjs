@@ -1,3 +1,4 @@
+import {replayTrial} from '../src/ui/replay-sandbox.js';
 import assert from 'node:assert/strict';
 import {getPublicState,getScores} from "../src/engine/index.js";
 import {scoreSeries} from "../src/ui/replay-chart.js";
@@ -17,6 +18,13 @@ for(let n=2;n<=5;n++){
     if(i>0)previousPenalties[rows[i-1].playerId]+=penalties[i-1];
     assert.deepEqual(f.timePenalties,previousPenalties);
     const report=getScores(expected).byPlayer;
+    if(i){
+      const trial=replayTrial(frames[i-1],f.lastMove);
+      for(const [j,p] of expected.players.entries()){
+        assert.equal(trial.baseline[j].completed,expected.finalBreakdown?.[p.id]?.completed ?? p.score);
+        assert.equal(trial.baseline[j].total,report[p.id].total);
+      }
+    }
     for(const [j,p] of expected.players.entries()){
       const point=series[i][j];
       assert.equal(point.confirmed,p.score-previousPenalties[p.id]);
@@ -73,4 +81,17 @@ console.log('Replay OK: 2–5 player histories, board, meeple placement/returns,
   assert.deepEqual(keyMoments(frames,history,'b','city').map(r=>r.index),[2]);
   assert.deepEqual(keyMoments(frames,history,'a','field'),[]);
   assert.match(keyMoments(frames,history,'b','field')[0].label,/Технический итог.*Поле \+3/);
+}
+
+{
+  const room={session:make(22,2).s};
+  const frames=buildReplayFrames(exported(room),history(room));
+  const copy=structuredClone(frames);
+  const trial=replayTrial(frames[23],frames[24].lastMove);
+  assert.deepEqual(trial.evaluate(0,null)[0],{completed:0,total:19});
+  assert.deepEqual(trial.baseline[0],{completed:8,total:24});
+  assert.throws(()=>trial.evaluate(0,{type:'city',segmentId:'invalid'}));
+  const first=replayTrial(frames[0],frames[1].lastMove);
+  for(const p of first.spots(0)) first.evaluate(0,p);
+  assert.deepEqual(frames,copy);
 }

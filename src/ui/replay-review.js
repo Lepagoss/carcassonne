@@ -1,3 +1,4 @@
+import { addReplayTrial } from './replay-sandbox.js';
 import { addKeyMoments } from './replay-moments.js';
 import { addScoreChart } from './replay-chart.js';
 
@@ -50,12 +51,14 @@ export function mountReplayReview(players, history, frames) {
   summary.setAttribute('aria-live', 'polite');
   panel.append(select, summary);
   controls.append(panel);
+  const updateTrial = addReplayTrial(panel, frames);
   const updateChart = addScoreChart(panel, frames, slider);
   addKeyMoments(panel, frames, history, slider);
 
   function sync() {
     const index = Number(slider.value);
     updateChart(index);
+    updateTrial(index);
     const lines = moments.get(index);
     select.value = lines ? String(index) : '';
     const notes = [];
