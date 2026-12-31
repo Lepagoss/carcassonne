@@ -52,6 +52,11 @@ export function submitOfficialMove(session,actor,move){
  if(!fairy&&Object.hasOwn(move,"chooseFairy"))throw new RangeError("No fairy decision is pending");
  if(!tower&&Object.hasOwn(move,"exchangePrisonerId"))throw new RangeError("No prisoner exchange is pending");
  if(!tower&&Object.hasOwn(move,"towerGrowth"))throw new RangeError("No tower growth decision is pending");
+ // A civic decision consumes one command. Never silently discard a bundled placement.
+ if(civic){
+  const key={personal:"usePersonal",transfer:"civicTransfer",enclosure:"civicEnclosure",follower:"civicFollower"}[civic.kind];
+  if(!key||Array.isArray(move)||Object.keys(move).length!==1||!Object.hasOwn(move,key))throw new RangeError("Civic decision required");
+ }
  if(civic?.kind!=="personal"&&Object.hasOwn(move,"usePersonal"))throw new RangeError("No personal tile decision is pending");
  if(civic?.kind!=="transfer"&&Object.hasOwn(move,"civicTransfer"))throw new RangeError("No civic transfer is pending");
  if(civic?.kind!=="enclosure"&&Object.hasOwn(move,"civicEnclosure"))throw new RangeError("No civic enclosure is pending");
