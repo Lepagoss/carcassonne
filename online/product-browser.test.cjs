@@ -41,6 +41,10 @@ const base='http://127.0.0.1:18082';
     await guest.locator('#menuLink').click();
     await guest.locator('[data-tab="rooms"]').click();
     await guest.getByRole('link',{name:'Вернуться',exact:true}).waitFor();
+    await guest.getByLabel('Статус партии').selectOption('finished');
+    assert.equal(await guest.locator('#roomList a').isVisible(),false);
+    assert.match(await guest.locator('#roomFilterStatus').innerText(),/Нет комнат/);
+    await guest.locator('#roomPhase').selectOption('active');
     const remove=guest.getByRole('button',{name:'Убрать из списка'});
     guest.once('dialog',dialog=>dialog.dismiss());
     await remove.click();
@@ -54,6 +58,18 @@ const base='http://127.0.0.1:18082';
     assert.match(await guest.locator('#roomsStatus').innerText(),/пока нет комнат/);
     await guest.locator('[data-tab="play"]').click();
     assert.equal(await guest.locator('#continueGame').isVisible(),false);
+    // Seed only local history. The guest must never inherit account results.
+    await guest.evaluate(()=>sessionStorage.setItem('carc-room-book-v1',JSON.stringify([
+      {room:'1'.repeat(32),token:'2'.repeat(64),phase:'finished',score:42,won:true},
+      {room:'3'.repeat(32),accountSeat:true,phase:'finished',score:80,won:true}
+    ])));
+    await guest.locator('[data-tab="profile"]').click();
+    await guest.locator('#guestStats').getByText('1',{exact:true}).first().waitFor();
+    await guest.locator('[data-tab="rooms"]').click();
+    await guest.locator('#roomPhase').selectOption('finished');
+    assert.equal(await guest.locator('#roomList article:visible').count(),1);
+    assert.match(await guest.locator('#roomList').innerText(),/Первое место · 42 очк/);
+    await guest.evaluate(()=>sessionStorage.removeItem('carc-room-book-v1'));
     await guest.locator('[data-tab="join"]').click();
     const invite=guest.locator('#invite'),preview=guest.locator('#roomPreview');
     const older='a'.repeat(32),olderPath='/api/rooms/'+older;
@@ -195,9 +211,14 @@ const base='http://127.0.0.1:18082';
     await second.context().setOffline(false);
     assert.ok((await recovered).ok());
     await second.locator('#continueGame').waitFor();
-    await second.locator('[data-tab="rooms"]').click();
+    await second.locator('[data-tab="profile"]').click();
+    await second.locator('#fullMatchHistory').click();
     await second.locator('#roomList a[href*="#account="]').waitFor();
     assert.equal(await second.locator('#roomsStatus').textContent(),'');
+    await second.locator('#roomPhase').selectOption('finished');
+    assert.equal(await second.locator('#roomList a').isVisible(),false);
+    await second.locator('#roomPhase').selectOption('active');
+    assert.equal(await second.locator('#roomList a').isVisible(),true);
     await second.locator('[data-tab="play"]').click();
     await second.locator('#continueGame').waitFor();
     await second.locator('#continueGame').click();
