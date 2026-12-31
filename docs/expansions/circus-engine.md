@@ -79,3 +79,33 @@ The eleven additional combinations cover Buildings with Count/Joust/Siege; Sheep
 The no-River Joust+Siege dual starting landscape is still blocked pending publisher guidance. Earlier historical Catapult and standalone mini modules are not included. Ambiguous source geometries, River fallbacks, and interaction-specific scoring order must be independently reviewed before marking profiles eligible.
 
 Local endpoint validation: 26/26 complete seeded games/replays, including four auction/draft variants at the boundaries of both Count+Buildings groups.
+
+## #10 × Ferries — offline coverage
+
+| Edition | Seats | Sessions with exact replay | New ferries / relocations | Acrobats / shows |
+|---|---|---:|---:|---:|
+| [Under the Big Top, pp. 2–5](https://cundco.de/media/97/84/b1/1715104337/cc-2-1-10-exp-en.pdf) | 2–6 | 9 | 72 / 66 | 76 / 108 |
+| [Circus & Artists, pp. 2–5](https://cundco.de/media/f3/33/8b/1759059311/CC_ERW_10_2025_rules_EN.pdf?ts=1773929081) | 2–6 | 9 | 72 / 66 | 65 / 99 |
+
+Both experimental flags are required. Only Inns & Cathedrals may be added
+to this pair, and is required for six seats. No River in these sessions,
+so the 2025 circus River tile stays out of play. Other combinations retain
+their existing gates. This branch does not enable Ferries + Sheep + Circus.
+
+[The Ferries, p. 2](https://cundco.de/media/d9/e0/0d/1715104326/1.0_Mini_3_The_Ferries_rule.pdf?ts=1781191478)
+puts relocation before feature scoring. Both circus editions resolve the
+previous show after ordinary scoring. The shared turn sequence therefore
+uses the final road graph and counts only spectators still present.
+This follows the individual rules. No pair-specific FAQ is assumed.
+
+Run `node tests/ferries-circus-interactions.test.mjs`. For manual replay in
+the offline session, use the opening fixture in the test. Place circus G
+south of lake H with rotation 2. Leaving the south–west ferry scores three
+road points and four site points, returning the ringmaster before the show.
+Redirecting north–west leaves the road open. The ringmaster stays and earns
+only the old token's value. Check that the old token remains hidden until
+the ferry decision, and that the tent moves to G once.
+
+The fixture uses existing road endpoints and adjacency. No new physical
+geometry was inferred. Independent lake field review and live lobby controls
+remain outside this test. Save format and public command names are unchanged.

@@ -80,3 +80,10 @@ export function initialCurriculum(edition,{sixthPlayer=false}={}){
   }
   return out;
 }
+
+// Keep the two reviewed Circus combinations separate from other ferry modules.
+export function supportsCircusFerries({edition,expansions}){
+  const circus=edition==="classic-2.1"?"under-big-top":"circus-artists";
+  return expansions.includes(circus)&&expansions.includes("ferries")&&
+    expansions.every(id=>["ferries",circus,"inns-cathedrals"].includes(id));
+}
