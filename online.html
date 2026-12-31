@@ -1015,7 +1015,7 @@
 
     <aside class="sidebar">
       <section class="panel-card" id="invitePanel" hidden style="display:none"><div class="section-title">Ссылки для друзей</div><p>Передай каждому его отдельную ссылку. Не отправляй свою.</p><div id="inviteLinks"></div></section>
-      <section class="panel-card" id="resumePanel" hidden style="display:none"><div class="section-title">Вернуться в партию</div><button type="button" id="copyOwnLink">Сохранить личную ссылку</button><input id="ownLinkInput" class="own-link-input" hidden readonly aria-label="Личная ссылка для восстановления"><p id="ownLinkStatus" role="status" class="turn-meta"></p></section><section class="panel-card" id="readyPanel" hidden style="display:none"><div class="section-title">Готовность игроков</div><div id="readyPlayers" class="ready-list"></div><button id="readyButton" type="button" class="primary">Я готов</button><p id="readyStatus" role="status" class="turn-meta"></p></section>
+      <section class="panel-card" id="resumePanel" hidden style="display:none"><div class="section-title">Вернуться в партию</div><button type="button" id="copyOwnLink">Сохранить личную ссылку</button><input id="ownLinkInput" class="own-link-input" hidden readonly aria-label="Личная ссылка для восстановления"><p id="ownLinkStatus" role="status" class="turn-meta"></p></section><section class="panel-card" id="readyPanel" hidden style="display:none"><div class="section-title">Готовность игроков</div><div id="readyPlayers" class="ready-list"></div><button id="readyButton" type="button" class="primary">Я готов</button><button type="button" id="leavePublic" hidden style="display:none">Покинуть комнату</button><p id="readyStatus" role="status" class="turn-meta"></p></section>
       <section class="panel-card" id="turnPanel">
         <div id="replayControls" hidden>
           <div class="section-head"><span class="section-title">Повтор партии</span><button type="button" id="replayExit">К итогам</button></div>
@@ -1200,7 +1200,7 @@
 
   <script type="module">
     import { buildReplayFrames } from "./src/ui/replay.js";
-    import { getPreferences, saveRoom, roomLink } from "./src/ui/room-book.js";
+    import { getPreferences, saveRoom, removeRoom, roomLink } from "./src/ui/room-book.js";
     import { formatApiError } from "./src/ui/error-messages.js";
     import { pollDelay, secondsRemaining, elapsedSeconds, formatDuration } from "./src/ui/poll-policy.js";
     import { BASE_TILES } from "./data/tiles-base.js";
@@ -1265,7 +1265,7 @@
       const response = await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin", body:data===undefined?undefined:JSON.stringify(data),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});
       if(response.status===204)return null;
       const value=await response.json();
-      if(!response.ok) throw new Error(value.error || "HTTP_"+response.status);
+      if(!response.ok) throw Object.assign(new Error(value.error || "HTTP_"+response.status),{status:response.status});
       return value;
     }
     function applySnapshot(s, force=false) {
@@ -1368,6 +1368,8 @@
       if(chatRoom!==online?.room){chatRoom=online?.room;chatCursor="0";chatRows=[];document.getElementById("chatMessages").replaceChildren();}
       const readyPanel=document.getElementById("readyPanel"),waiting=s.waitingForPlayers?.length&&!s.waitingExpired;
       readyPanel.hidden=!waiting;readyPanel.style.display=waiting?"":"none";
+      const leave=document.getElementById("leavePublic");
+      leave.hidden=!canLeavePublic(s);leave.style.display=leave.hidden?"none":"";
       if(waiting){
         const host=document.getElementById("readyPlayers");host.replaceChildren();
         s.players.forEach((p,i)=>{
@@ -1389,6 +1391,56 @@
       field.hidden=false;field.value=link;
       try{await navigator.clipboard.writeText(link);status.textContent=ui.state.accountSeatBound?"Ссылка скопирована; войдите в свой аккаунт на другом устройстве.":"Ссылка скопирована. Не пересылайте её другим: это доступ к вашему месту.";}
       catch{field.focus();field.select();status.textContent="Скопируйте личную ссылку вручную.";}
+    };
+    function canLeavePublic(s){
+      return s?.publicLobby===true&&s.accountSeatBound===true&&s.startedAt===null&&
+        s.waitingExpired===false&&s.phase==="playing"&&Number.isSafeInteger(s.lobbyRevision);
+    }
+    document.getElementById("leavePublic").onclick=async()=>{
+      const current=online,s=ui.state,ready=document.getElementById("readyButton");
+      if(!current||busy||ready.disabled||!canLeavePublic(s))return;
+      if(!confirm("Покинуть открытую комнату? Ваше место станет свободным."))return;
+      const btn=document.getElementById("leavePublic"),status=document.getElementById("readyStatus");
+      busy=true;ready.disabled=true;btn.disabled=true;pollAbort?.abort();
+      status.textContent="Освобождаем место…";
+      try{
+        const result=await request("/api/public/leave","POST",{room:current.room,lobbyRevision:s.lobbyRevision});
+        if(online!==current)return;
+        if(result?.ok!==true||typeof result.left!=="boolean")throw Error("INVALID_RESPONSE");
+        online=null;clearTimeout(pollHandle);clearTimeout(clockHandle);
+        removeRoom(current.room);
+        location.replace("/");
+      }catch(e){
+        if(online!==current)return;
+        if(e.status===410){
+          btn.hidden=true;btn.style.display="none";
+          status.textContent="Время ожидания истекло. Вернитесь в меню.";
+          needFullSnapshot=true;
+          return;
+        }
+        const changed=e.message==="STALE_LOBBY"||e.message==="MATCH_STARTED";
+        if(changed){
+          needFullSnapshot=true;
+          status.textContent="Обновляем состав комнаты…";
+          try{
+            const fresh=await request("/api/rooms/"+current.room,"GET",undefined,current.token);
+            if(online!==current)return;
+            busy=false;
+            applySnapshot(fresh,true);
+            status.textContent=canLeavePublic(fresh)?"Состав изменился. Проверьте участников и подтвердите выход ещё раз.":"";
+          }catch{status.textContent="Проверьте связь и обновите комнату.";}
+        }else{
+          status.textContent=({
+            401:"Войдите в свой аккаунт через меню.",
+            403:"Выход запрещён. Проверьте аккаунт и откройте комнату заново.",
+            404:"Комната или выход из неё недоступны. Проверьте «Мои комнаты».",
+            429:"Слишком много попыток. Повторите позже."
+          })[e.status]||"Выход не подтверждён. Проверьте связь и повторите попытку.";
+        }
+      }finally{
+        busy=false;ready.disabled=false;btn.disabled=false;
+        if(online===current)schedulePoll();
+      }
     };
     document.getElementById("readyButton").onclick=async()=>{
       if(!online||!ui.state?.requireReady)return;
