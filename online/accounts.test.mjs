@@ -180,6 +180,9 @@ try{
   assert.equal((await req('/api/auth/logout-all','POST',{}, {cookie:second.cookie})).status,200);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:admin.cookie})).value.account,null);
   assert.equal((await req('/api/auth/me','GET',undefined,{cookie:second.cookie})).value.account,null);
+  // A device that rejoined by account must lose room access on global logout.
+  assert.equal((await req(readyEndpoint,'GET',undefined,{cookie:secondDevice.cookie})).status,401);
+  assert.equal((await req('/api/account/rejoin','POST',{room:readyRoom.room,mode:'account'},{cookie:secondDevice.cookie})).status,401);
   const expiring=await signup('expired@example.invalid');
   const expiredDigest=createHash('sha256').update(expiring.cookie.split('=')[1]).digest('hex');
   const expiryDb=new DatabaseSync(path.join(dir,'accounts.sqlite'));
