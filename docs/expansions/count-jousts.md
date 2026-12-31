@@ -94,3 +94,29 @@ All profile-specific CI jobs passed: [King/Robber 576](https://github.com/Lepago
 - Publisher FAQ (pp. 6–7): accept a hall instead of drawing, even at an empty tournament stack; never consume a normal card for a hall. If a prize is pending, place and score it first, then personal hall. Final round skips players lacking both, requires a hall after prizes when still available. Normal land draw choice only before private draw; decline is sticky for that turn. Hall does not admit a nomination or count towards tournament value, but its occupied neighbor still contributes toward expanding a farmer's ring.
 - Normal placement nomination is made in Step 1, before the civic enclosure and follower stages. Mayor replaces nominated follower → return emblem immediately; no new nomination of mayor, messenger or standing scarecrow; lying scarecrow remains eligible. Prize may trigger enclosure, score, pig choice and messenger transfer before resuming held normal or hall; no normal follower stage on the prize.
 - All six local shards succeeded: 288 full seeded matches and deterministic replays, 40,308 turns, 3,513 nominations, 2,029 reveals, 1,513 prizes, 1,105 statues, 827 halls (479 mandatory), 1,923 enclosure decisions, 604 conversions, 698 messenger transfers, 2,838 mayors, 1,957 scarecrows and 1,651 messengers placed. 144 River insertions, no discarded River cards or unresolved open ends; 26 provisional empty tower foundation fallbacks. Targeted phase checks prize-before-hall, empty-stack option, mandatory final hall, nomination removal during ordinary and prize enclosure. Prior Joust subsets now total 576 full candidate profiles (18 + 18 + 36 + 72 + 144 + 288). Independent physical verification, blocked cases, hidden stack interpretation and other expansion interactions still prevent training/production.
+
+## #6 × Ferries coverage (offline)
+
+| Edition | Rules exercised | Full seeded games and exact replays |
+|---|---|---|
+| [Classic 2.1, p. 4](https://cundco.de/media/fd/e0/c4/1715104327/cc-2-1-6-exp-en.pdf?ts=1773928804) | King & Robber records after ferry decisions, exclusive final bonuses. No tournaments. | 9 |
+| [2025 Jousts & Crests, pp. 5–6](https://cundco.de/media/67/27/d3/1759058750/CC_ERW_6_2025_rules_EN.pdf?ts=1759058750) | Road nomination, hidden emblem, post-ferry reveal, prizes, final tournament. No King or Robber. | 9 |
+
+Each edition covers 2–5 players with and without Inns, plus 6 with Inns.
+The [publisher setup chart, pp. 10–11](https://cundco.de/media/cc/c6/4c/1758720966/CC_expansions_FAQ.pdf?ts=1758720966)
+rounds additional land tiles down. Eight lakes alone use the base chart.
+With 18 Inns tiles, 26 uses the +20 chart (10/6/6/4/3 stacks for 2–6).
+Only these modern combinations are enabled with Ferries and Jousts.
+
+Run `node tests/ferries-joust-interactions.test.mjs`. A focused last-card
+position extends the nominated road, then redirects the ferry. The traveller
+remains on a two-tile road, so emblem 5 reveals 7 rather than 8. If that arm
+closes, it scores and releases the traveller and emblem before the tournament.
+Two short pre-change saves from 7359ceb exercise format 2 unchanged. An
+out-of-phase ferry action is rejected during replay.
+
+Open question for the publisher: can a prize tile alone trigger a ferry move?
+The existing prize phase provides no independent ferry action. The normal
+land placement still does. The FAQ addresses other prize interactions but
+does not explicitly resolve this pair. No new prize-specific rule or field
+geometry was introduced. The experiment does not certify that edge case.

@@ -80,3 +80,11 @@ export function initialCurriculum(edition,{sixthPlayer=false}={}){
   }
   return out;
 }
+
+export function supportsFerryCombination({edition,expansions}){
+  if(expansions.includes("jousts-crests")){
+    return edition==="modern-2025" &&
+      expansions.every(id=>["ferries","jousts-crests","inns-cathedrals"].includes(id));
+  }
+  return expansions.every(id=>["ferries","abbot","river","inns-cathedrals","traders-builders","flying-machines","messages-mini","princess-dragon","dragon-fairy","tower","towers-thieves","abbey-mayor","messengers-mayors","count-king-robber"].includes(id));
+}
