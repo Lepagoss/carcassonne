@@ -105,3 +105,41 @@ Pair NativeSearch::rank(const Board &b, int actor) {
   return result;
 }
 } // namespace base
+namespace base {
+void NativeSearch::evaluate(const std::vector<Query> &queries) {
+  auto start =
+      times ? PhaseTimes::Clock::now() : PhaseTimes::Clock::time_point{};
+  if (times)
+    widths.push_back(queries.size());
+  Packed batch(queries.front().policy != nullptr,
+               backend ? backend->allocator()
+                       : std::pmr::get_default_resource());
+  for (auto &q : queries) {
+    if (audit)
+      calls.push_back((q.policy ? "p" : "v") + *q.key);
+    auto s = snapshot(*q.board);
+    batch.add(s, GraphV31{}.encode(s));
+  }
+  if (times) {
+    times->packing += PhaseTimes::ms(start);
+    start = PhaseTimes::Clock::now();
+  }
+  auto outputs = backend
+                     ? backend->ordered(batch)
+                     : forwardBatch(batch, dims, weights, size, patch, length);
+  if (backend)
+    finishBatch(batch, outputs, patch, length, dims[3]);
+  if (times)
+    times->inference += PhaseTimes::ms(start);
+  if (outputs.size() != queries.size())
+    throw std::runtime_error("batch length");
+  for (size_t i = 0; i < queries.size(); i++) {
+    auto &q = queries[i];
+    auto &o = outputs[i];
+    if (q.policy)
+      *q.policy = std::move(o.at("joint"));
+    auto &v = o.at(q.policy ? "valueProbs" : "patchedProbs");
+    *q.answer = {v.at(0), v.at(1)};
+  }
+}
+} // namespace base

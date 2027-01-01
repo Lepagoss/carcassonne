@@ -53,9 +53,9 @@ napi_value replay(napi_env env, napi_callback_info info) {
     return nullptr;
   }
 }
-template <class T>
+template <class T, class A>
 void buffer(napi_env env, napi_value object, const char *key,
-            const std::vector<T> &data) {
+            const std::vector<T, A> &data) {
   napi_value storage, view;
   void *dst;
   size_t bytes = data.size() * sizeof(T);
@@ -64,8 +64,9 @@ void buffer(napi_env env, napi_value object, const char *key,
   if (bytes)
     std::memcpy(dst, data.data(), bytes);
   if (napi_create_typedarray(env,
-                             std::is_same_v<T, double> ? napi_float64_array
-                                                       : napi_int32_array,
+                             std::is_same_v<T, double>  ? napi_float64_array
+                             : std::is_same_v<T, float> ? napi_float32_array
+                                                        : napi_int32_array,
                              data.size(), storage, 0, &view) != napi_ok ||
       napi_set_named_property(env, object, key, view) != napi_ok)
     throw std::runtime_error("array");
@@ -339,7 +340,57 @@ napi_value rootSearch(napi_env env, napi_callback_info info) {
     return nullptr;
   }
 }
-template <bool search> napi_value gen2(napi_env env, napi_callback_info info) {
+napi_value packed(napi_env env, napi_callback_info info) {
+  try {
+    size_t n = 2;
+    napi_value args[2], result;
+    uint32_t width;
+    if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
+        n != 2 || napi_get_array_length(env, args[0], &width) != napi_ok ||
+        !width || width > 8)
+      throw std::invalid_argument("pack");
+    base::Packed p(number(env, args[1]) != 0);
+    for (unsigned i = 0; i < width; i++) {
+      napi_value v;
+      if (napi_get_element(env, args[0], i, &v) != napi_ok)
+        throw std::invalid_argument("pack input");
+      auto state = snapshot(env, v);
+      if (state.context.current == '-')
+        throw std::invalid_argument("terminal");
+      p.add(state, base::GraphV31{}.encode(state));
+    }
+    if (napi_create_object(env, &result) != napi_ok)
+      throw std::runtime_error("pack");
+    buffer(env, result, "x", p.x);
+    buffer(env, result, "weight", p.weight);
+    buffer(env, result, "f", p.f);
+    buffer(env, result, "actionFeat", p.actionFeat);
+    buffer(env, result, "src", p.src);
+    buffer(env, result, "dst", p.dst);
+    buffer(env, result, "rel", p.rel);
+    buffer(env, result, "nodeOffset", p.nodeOffset);
+    buffer(env, result, "edgeOffset", p.edgeOffset);
+    buffer(env, result, "players", p.players);
+    buffer(env, result, "global", p.global);
+    buffer(env, result, "seat", p.seat);
+    buffer(env, result, "placementNode", p.placementNode);
+    buffer(env, result, "rotation", p.rotation);
+    buffer(env, result, "placementOwner", p.placementOwner);
+    buffer(env, result, "placementOffset", p.placementOffset);
+    buffer(env, result, "actionOffset", p.actionOffset);
+    buffer(env, result, "targetOffset", p.targetOffset);
+    buffer(env, result, "targets", p.targets);
+    buffer(env, result, "masks", p.masks);
+    buffer(env, result, "maskOffset", p.maskOffset);
+
+    return result;
+  } catch (const std::exception &e) {
+    napi_throw_error(env, nullptr, e.what());
+    return nullptr;
+  }
+}
+template <bool search, bool batch = false>
+napi_value gen2(napi_env env, napi_callback_info info) {
   try {
     constexpr size_t count = search ? 8 : 4;
     size_t n = count;
@@ -347,7 +398,25 @@ template <bool search> napi_value gen2(napi_env env, napi_callback_info info) {
     if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
         n != count)
       throw std::invalid_argument("gen2 arguments");
-    auto input = snapshot(env, args[0]);
+    auto start = base::PhaseTimes::Clock::now();
+    base::Snapshot input{};
+    std::vector<base::RootRequest> requests;
+    if constexpr (batch) {
+      uint32_t width;
+      if (napi_get_array_length(env, args[0], &width) != napi_ok || width < 1 ||
+          width > 8)
+        throw std::invalid_argument("batch width");
+      auto at = [&](int arg, uint32_t i) {
+        napi_value v;
+        if (napi_get_element(env, args[arg], i, &v) != napi_ok)
+          throw std::invalid_argument("batch element");
+        return v;
+      };
+      for (uint32_t i = 0; i < width; i++)
+        requests.push_back({snapshot(env, at(0, i)), number(env, at(5, i)),
+                            number(env, at(6, i))});
+    } else
+      input = snapshot(env, args[0]);
     auto read = [&](int i, napi_typedarray_type expected, size_t &len) {
       napi_typedarray_type type;
       void *data;
@@ -367,7 +436,36 @@ template <bool search> napi_value gen2(napi_env env, napi_callback_info info) {
       size_t len;
       auto champ = static_cast<double *>(read(4, napi_float64_array, len));
       bool audit = number(env, args[7]) != 0;
-      base::NativeSearch adapter(dims, weights, b, patch, c, champ, len, audit);
+      base::NativeSearch adapter(dims, weights, b, patch, c, champ, len,
+                                 audit && !batch);
+      if constexpr (batch) {
+        base::PhaseTimes times;
+        if (audit)
+          adapter.times = &times;
+        double inputMs = base::PhaseTimes::ms(start);
+        auto begin = base::PhaseTimes::Clock::now();
+        auto outputs = base::RootPuct::batch(requests, adapter);
+        auto searchMs = base::PhaseTimes::ms(begin);
+        auto packStart = base::PhaseTimes::Clock::now();
+        napi_value list;
+        if (napi_create_array(env, &list) != napi_ok)
+          throw std::runtime_error("batch");
+        for (size_t i = 0; i < outputs.size(); i++)
+          if (napi_set_element(env, list, i, packSearch(env, outputs[i])) !=
+              napi_ok)
+            throw std::runtime_error("batch output");
+        if (audit) {
+          double conversion = inputMs + base::PhaseTimes::ms(packStart);
+          buffer(env, list, "widths", adapter.widths);
+          buffer(env, list, "phaseMs",
+                 std::vector<double>{times.rules, times.reply, times.packing,
+                                     times.inference,
+                                     searchMs - times.rules - times.reply -
+                                         times.packing - times.inference,
+                                     conversion});
+        }
+        return list;
+      }
       auto result =
           packSearch(env, base::RootPuct::run(input, number(env, args[5]),
                                               number(env, args[6]), adapter));
@@ -405,6 +503,10 @@ napi_value init(napi_env env, napi_value exports) {
       {"graph", nullptr, graph, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"chance", nullptr, chance, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"packBatch", nullptr, packed, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"nativeBatch", nullptr, gen2<true, true>, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"nativeSearch", nullptr, gen2<true>, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},

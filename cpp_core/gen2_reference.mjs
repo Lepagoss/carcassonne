@@ -39,6 +39,13 @@ function compare(k,a,b,prob=false){
  assert(d<(prob?1e-6:2e-6)&&d<2e-6+1e-6*Math.abs(b[i]),[k,i,a[i],b[i]])
  }
 }
+if(process.argv.includes("--batch")){
+ const {compareBatches}=await import("./batch_bench.mjs")
+ const [old,ns="40,160,320",repeat="1"]=process.argv.slice(process.argv.indexOf("--batch")+1)
+ const previous=loadGen2(createRequire(import.meta.url)(resolve(old)),...paths)
+ compareBatches(model,previous,champion,states.slice(0,8).map(s=>({input:snapshot(s.publicState),seed:s.seed})),ns.split(",").map(Number),Number(repeat))
+ process.exit(0)
+}
 if(process.argv.includes("--bench")){
  const {benchmark}=await import("./native_bench.mjs")
  await benchmark(model,champion,paths,states.filter(s=>rows.some(r=>r.seed===s.seed&&r.turn===s.turn)).map(s=>({...s,input:snapshot(s.publicState)})))

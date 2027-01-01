@@ -29,7 +29,7 @@ D softmax(const D &a) {
 struct Linear {
   int in, out;
   const float *w, *b;
-  V operator()(const V &x) const {
+  template <class Input> V operator()(const Input &x) const {
     if (x.size() % in)
       throw std::invalid_argument("shape");
     V result(x.size() / in * out);
@@ -151,12 +151,6 @@ D fields(const GraphBuffers &g, int seat, int remain, int stock) {
 } // namespace
 Outputs forward(const Snapshot &s, const uint32_t *dims, const float *weights,
                 size_t size, const double *patch, size_t length) {
-  for (int i = 0; i < 4; i++)
-    if (dims[i] > 4096 || (!dims[i] && i < 3))
-      throw std::invalid_argument("dimensions");
-  int h = dims[0], depth = dims[1], old = dims[2], r = dims[3];
-  if (depth > 64 || length != size_t(r ? 36 * r + 3 : 0))
-    throw std::invalid_argument("model");
   auto b = Board::fromPublic(s);
   Outputs out;
   if (b.tile() == '-') {
@@ -166,21 +160,117 @@ Outputs forward(const Snapshot &s, const uint32_t *dims, const float *weights,
       out["valueProbs"][i] = 1. / winners.size();
     return out;
   }
-  auto g = GraphV31{}.encode(b);
+  Packed batch;
+  batch.add(s, GraphV31{}.encode(b));
+  return std::move(
+      forwardBatch(batch, dims, weights, size, patch, length).front());
+}
+void Packed::add(Snapshot s, GraphBuffers g) {
+  int base = nodeOffset.back();
   int n = g.merges.empty() ? g.features.size() / 180 : g.merges[1];
-  auto row = [&](int i) { return g.features.data() + 180 * i; };
-  Reader reader{weights, size};
-  V input, degree(n);
-  for (int i = 0; i < n; i++)
-    input.insert(input.end(), row(i), row(i) + 129);
-  auto x = reader.linear(129, h)(input);
-  activate(x);
-  auto &e = g.edges;
-  size_t end = 0;
-  while (end < e.size() && e[end + 2] < 39) {
-    degree[e[end + 1]] += e[end + 3];
-    end += 4;
+  for (int i = 0; i < n; ++i) {
+    auto row = g.features.data() + 180 * i;
+    x.insert(x.end(), row, row + 129);
   }
+  for (size_t i = 0; i < g.edges.size() && g.edges[i + 2] < 39; i += 4) {
+    src.push_back(base + g.edges[i]);
+    dst.push_back(base + g.edges[i + 1]);
+    rel.push_back(g.edges[i + 2]);
+    weight.push_back(g.edges[i + 3]);
+  }
+  const auto &b = s.context;
+  auto row = [&](int i) { return g.features.data() + 180 * i; };
+  players.insert(players.end(), {base + 1, base + 2});
+  global.push_back(base);
+  seat.push_back(b.player);
+  double raw[2][11]{};
+  for (int i = 0; i < 2; i++) {
+    auto a = row(1 + i);
+    auto v = raw[i];
+    v[0] = b.points[i];
+    v[1] = round(a[11] * 60);
+    v[2] = round(a[10] * 60);
+    v[3] = round(a[13] * 60);
+    v[4] = round(a[12] * 60);
+    v[5] = 2 * b.meeples[i];
+    v[10] = round(a[14] * 100);
+  }
+  for (auto &t : s.tiles)
+    if (t.seat >= 0)
+      raw[t.seat][6 + std::string("crmf").find(t.segment.front())]++;
+  for (int i = 0; i < 2; i++) {
+
+    double progress = row(0)[31], relative = i != b.player;
+    for (double mul : {1., progress})
+      for (int repeat = 0; repeat < 2; repeat++)
+        for (int k = 0; k < 11; k++)
+          f.push_back((raw[i][k] - raw[1 - i][k]) * mul);
+    for (double v : {relative, relative * (1 - progress), progress, .4})
+      f.push_back(v);
+  }
+  if (policy)
+    for (size_t i = 0; i < g.actions.size(); i += 3) {
+      int id = g.actions[i], rot = g.actions[i + 1], seg = g.actions[i + 2];
+      if (!i || id != g.actions[i - 3] || rot != g.actions[i - 2]) {
+        placementNode.push_back(base + id);
+        rotation.push_back(rot);
+        placementOwner.push_back(states.size());
+        actionOffset.push_back(actionOffset.back());
+      }
+      ++actionOffset.back();
+      V a(19);
+      std::set<int> local;
+      if (!seg)
+        a[0] = 1;
+      else {
+        auto &part = geometry::tiles[b.current - 'A'].parts.at(seg - 1);
+        int kind = std::string("-crfm").find(part.name.front());
+        a[kind] = 1;
+        a[17] = part.shields;
+        a[18] = part.cities.size() / 4.;
+        for (int label : part.labels) {
+          int lane = rotatePort(label, rot);
+          a[kind == 3 ? 9 + lane : 5 + lane / 2] = 1;
+          for (size_t j = 0; j < g.ports.size(); j += 3)
+            if (g.ports[j] == id &&
+                g.ports[j + 2] == (kind == 3 ? 21 + lane : 13 + lane / 2) &&
+                row(g.ports[j + 1])[kind])
+              local.insert(g.ports[j + 1]);
+        }
+      }
+
+      actionFeat.insert(actionFeat.end(), a.begin(), a.end());
+      for (int v : local)
+        targets.push_back(base + v);
+      targetOffset.push_back(targets.size());
+    }
+  masks.insert(masks.end(), g.masks.begin(), g.masks.end());
+  nodeOffset.push_back(base + n);
+  edgeOffset.push_back(src.size());
+  placementOffset.push_back(placementNode.size());
+  maskOffset.push_back(masks.size());
+  graphs.push_back(std::move(g));
+  states.push_back(std::move(s));
+}
+std::vector<Outputs> forwardBatch(const Packed &batch, const uint32_t *dims,
+                                  const float *weights, size_t size,
+                                  const double *patch, size_t length) {
+  for (int i = 0; i < 4; i++)
+    if (dims[i] > 4096 || (!dims[i] && i < 3))
+      throw std::invalid_argument("dimensions");
+  int h = dims[0], depth = dims[1], old = dims[2], r = dims[3];
+  if (depth > 64 || length != size_t(r ? 36 * r + 3 : 0))
+    throw std::invalid_argument("model");
+
+  Reader reader{weights, size};
+  int n = batch.nodeOffset.back();
+  V degree(n);
+  const auto &input = batch.x;
+  auto embeddings = reader.linear(129, h)(input);
+  auto &x = embeddings;
+  activate(x);
+  for (size_t i = 0; i < batch.dst.size(); i++)
+    degree[batch.dst[i]] += batch.weight[i];
   for (int block = 0; block < depth; block++) {
     auto msg = reader.linear(h, h, false)(x), next = reader.linear(h, h)(x);
     auto gate = reader.take(39 * h), scale = reader.take(h),
@@ -188,10 +278,11 @@ Outputs forward(const Snapshot &s, const uint32_t *dims, const float *weights,
     V agg(n * h), factor(39 * h);
     for (int i = 0; i < 39 * h; i++)
       factor[i] = float(2 * sigmoid(gate[i]));
-    for (size_t i = 0; i < end; i += 4)
+    for (size_t i = 0; i < batch.src.size(); ++i)
       for (int j = 0; j < h; j++)
-        agg[e[i + 1] * h + j] +=
-            (msg[e[i] * h + j] * factor[e[i + 2] * h + j]) * e[i + 3];
+        agg[batch.dst[i] * h + j] +=
+            (msg[batch.src[i] * h + j] * factor[batch.rel[i] * h + j]) *
+            batch.weight[i];
     for (int i = 0; i < n; i++) {
       double mean = 0, var = 0;
       for (int j = i * h; j < (i + 1) * h; j++) {
@@ -210,153 +301,167 @@ Outputs forward(const Snapshot &s, const uint32_t *dims, const float *weights,
             float((next[i * h + j] - mean) * inv * scale[j] + bias[j]);
     }
   }
-  V pool(h);
-  for (int i = 0; i < n * h; i++)
-    pool[i % h] += x[i];
-  for (auto &v : pool)
-    v /= n;
-  auto mean = reader.take(48), scale = reader.take(48);
-  Head frozen{reader.linear(48, old), reader.linear(old, 1)};
-  auto rot = reader.take(96),
-       tile = reader.take(800) + 32 * (b.tile() - 'A' + 1);
-  auto head = [&](int in, int width) {
-    return Head{reader.linear(in, h), reader.linear(h, width)};
-  };
-  auto value = head(3 * h + 48, 2), pl = head(3 * h + 56, 1),
-       me = head(4 * h + 77, 1);
-  if (reader.left)
-    throw std::invalid_argument("extra weights");
-  auto node = [&](V &v, int id) {
-    v.insert(v.end(), x.begin() + id * h, x.begin() + (id + 1) * h);
-  };
-  int remaining = 0;
-  for (int a : b.remaining())
-    remaining += a;
-  double raw[2][11]{};
-  for (int i = 0; i < 2; i++) {
-    auto a = row(1 + i);
-    auto v = raw[i];
-    v[0] = b.points()[i];
-    v[1] = round(a[11] * 60);
-    v[2] = round(a[10] * 60);
-    v[3] = round(a[13] * 60);
-    v[4] = round(a[12] * 60);
-    v[5] = 2 * b.meeples()[i];
-    v[10] = round(a[14] * 100);
-  }
-  for (auto &t : s.tiles)
-    if (t.seat >= 0)
-      raw[t.seat][6 + std::string("crmf").find(t.segment.front())]++;
-  for (int i = 0; i < 2; i++) {
-    V f, q;
-    double progress = row(0)[31], relative = i != b.turn();
-    for (double mul : {1., progress})
-      for (int repeat = 0; repeat < 2; repeat++)
-        for (int k = 0; k < 11; k++)
-          f.push_back((raw[i][k] - raw[1 - i][k]) * mul);
-    for (double v : {relative, relative * (1 - progress), progress, .4})
-      f.push_back(v);
-    for (int j = 0; j < 48; j++)
-      q.push_back((f[j] - mean[j]) / scale[j]);
-    float baseline = frozen(q)[0];
-    V v;
-    node(v, i + 1);
-    node(v, 0);
-    v.insert(v.end(), pool.begin(), pool.end());
-    v.insert(v.end(), f.begin(), f.end());
-    auto z = value(v);
-    double logit = float(baseline + z[0]);
-    out["oldLogits"].push_back(baseline);
-    out["margin"].push_back(z[1]);
-    out["valueLogits"].push_back(logit);
-    auto field = fields(g, i, remaining, b.meeples()[i]);
-    out["fields"].insert(out["fields"].end(), field.begin(), field.end());
-    double delta[3]{};
-    if (r) {
-      for (int j = 0; j < r; j++) {
-        double t = 0;
-        for (int k = 0; k < 32; k++)
-          t += field[k] * patch[k * r + j];
-        double a = tanh(t + patch[32 * r + j]);
-        for (int k = 0; k < 3; k++)
-          delta[k] += a * patch[33 * r + 3 * j + k];
-      }
-      for (int k = 0; k < 3; k++)
-        delta[k] += patch[36 * r + k];
-    }
-    out["patchedLogits"].push_back(logit + delta[0]);
-    out["patchedMargin"].push_back(z[1] + delta[1]);
-    out["fieldAuxPoints"].push_back(216 * delta[2]);
-  }
-  out["valueProbs"] = softmax(out["valueLogits"]);
-  out["patchedProbs"] = softmax(out["patchedLogits"]);
-  auto &actions = g.actions;
-  if (actions.empty())
-    throw std::invalid_argument("no actions");
-  for (size_t i = 0; i < actions.size();) {
-    int id = actions[i], rotation = actions[i + 1];
-    V prefix;
-    for (int k : {id, 0, b.turn() + 1})
-      node(prefix, k);
-    auto embed = [&](V &v) {
-      v.insert(v.end(), rot + rotation * 24, rot + rotation * 24 + 24);
-      v.insert(v.end(), tile, tile + 32);
+
+  std::vector<Outputs> result(batch.states.size());
+  auto trunk = reader;
+  for (size_t t = 0; t < result.size(); t++) {
+    auto reader = trunk;
+    auto &out = result[t];
+    const auto &g = batch.graphs[t];
+    const auto &s = batch.states[t];
+    const auto &b = s.context;
+    int n = batch.nodeOffset[t + 1] - batch.nodeOffset[t];
+    auto x = embeddings.begin() + h * batch.nodeOffset[t];
+    V pool(h);
+    for (int i = 0; i < n * h; i++)
+      pool[i % h] += x[i];
+    for (auto &v : pool)
+      v /= n;
+    auto mean = reader.take(48), scale = reader.take(48);
+    Head frozen{reader.linear(48, old), reader.linear(old, 1)};
+    auto rot = reader.take(96),
+         tile = reader.take(800) + 32 * (b.current - 'A' + 1);
+    auto head = [&](int in, int width) {
+      return Head{reader.linear(in, h), reader.linear(h, width)};
     };
-    V placement = prefix;
-    embed(placement);
-    out["placementLogits"].push_back(pl(placement)[0]);
-    D logits;
-    while (i < actions.size() && actions[i] == id &&
-           actions[i + 1] == rotation) {
-      int seg = actions[i + 2];
-      i += 3;
-      V a(19), avg(h);
-      std::set<int> targets;
-      if (!seg)
-        a[0] = 1;
-      else {
-        auto &part = geometry::tiles[b.tile() - 'A'].parts.at(seg - 1);
-        int kind = std::string("-crfm").find(part.name.front());
-        a[kind] = 1;
-        a[17] = part.shields;
-        a[18] = part.cities.size() / 4.;
-        for (int label : part.labels) {
-          int lane = rotatePort(label, rotation);
-          a[kind == 3 ? 9 + lane : 5 + lane / 2] = 1;
-          for (size_t j = 0; j < g.ports.size(); j += 3)
-            if (g.ports[j] == id &&
-                g.ports[j + 2] == (kind == 3 ? 21 + lane : 13 + lane / 2) &&
-                row(g.ports[j + 1])[kind])
-              targets.insert(g.ports[j + 1]);
-        }
-      }
-      for (int t : targets)
-        for (int j = 0; j < h; j++)
-          avg[j] += x[t * h + j];
-      if (!targets.empty())
-        for (auto &v : avg)
-          v /= targets.size();
-      V v = prefix;
-      v.insert(v.end(), avg.begin(), avg.end());
-      embed(v);
-      v.insert(v.end(), a.begin(), a.end());
-      v.push_back(!targets.empty());
-      v.push_back(targets.size() / 4.);
-      logits.push_back(me(v)[0]);
+    auto value = head(3 * h + 48, 2), pl = head(3 * h + 56, 1),
+         me = head(4 * h + 77, 1);
+    if (reader.left)
+      throw std::invalid_argument("extra weights");
+    auto node = [&](V &v, int id) {
+      v.insert(v.end(), x + id * h, x + (id + 1) * h);
+    };
+    for (int i = 0; i < 2; ++i) {
+      V q;
+      auto f = batch.f.data() + 96 * t + 48 * i;
+      for (int j = 0; j < 48; j++)
+        q.push_back((f[j] - mean[j]) / scale[j]);
+      float baseline = frozen(q)[0];
+      V v;
+      node(v, i + 1);
+      node(v, 0);
+      v.insert(v.end(), pool.begin(), pool.end());
+      v.insert(v.end(), f, f + 48);
+      auto z = value(v);
+      double logit = float(baseline + z[0]);
+      out["oldLogits"].push_back(baseline);
+      out["margin"].push_back(z[1]);
+      out["valueLogits"].push_back(logit);
     }
-    auto probs = softmax(logits);
-    out["meepleLogits"].insert(out["meepleLogits"].end(), logits.begin(),
-                               logits.end());
-    out["meepleProbs"].insert(out["meepleProbs"].end(), probs.begin(),
-                              probs.end());
-    out["sizes"].push_back(logits.size());
+    if (!batch.policy)
+      continue;
+    int actionIndex = batch.actionOffset[batch.placementOffset[t]];
+    auto &actions = g.actions;
+    if (actions.empty())
+      throw std::invalid_argument("no actions");
+    for (size_t i = 0; i < actions.size();) {
+      int id = actions[i], rotation = actions[i + 1];
+      V prefix;
+      for (int k : {id, 0, b.player + 1})
+        node(prefix, k);
+      auto embed = [&](V &v) {
+        v.insert(v.end(), rot + rotation * 24, rot + rotation * 24 + 24);
+        v.insert(v.end(), tile, tile + 32);
+      };
+      V placement = prefix;
+      embed(placement);
+      out["placementLogits"].push_back(pl(placement)[0]);
+      D logits;
+      while (i < actions.size() && actions[i] == id &&
+             actions[i + 1] == rotation) {
+
+        i += 3;
+        V avg(h);
+        auto index = actionIndex;
+        auto a = batch.actionFeat.begin() + 19 * index;
+        auto first = batch.targetOffset[index],
+             last = batch.targetOffset[index + 1];
+        ++actionIndex;
+        for (int l = first; l < last; l++)
+          for (int j = 0; j < h; j++)
+            avg[j] += embeddings[batch.targets[l] * h + j];
+        if (last != first)
+          for (auto &v : avg)
+            v /= (last - first);
+        V v = prefix;
+        v.insert(v.end(), avg.begin(), avg.end());
+        embed(v);
+        v.insert(v.end(), a, a + 19);
+        v.push_back(last != first);
+        v.push_back((last - first) / 4.);
+        logits.push_back(me(v)[0]);
+      }
+      out["meepleLogits"].insert(out["meepleLogits"].end(), logits.begin(),
+                                 logits.end());
+    }
   }
-  out["placementProbs"] = softmax(out["placementLogits"]);
-  int j = 0;
-  for (size_t i = 0; i < out["sizes"].size(); i++)
-    for (int k = 0; k < out["sizes"][i]; k++)
-      out["joint"].push_back(out["placementProbs"][i] *
-                             out["meepleProbs"][j++]);
-  return out;
+  finishBatch(batch, result, patch, length, dims[3]);
+  return result;
+}
+void finishBatch(const Packed &batch, std::vector<Outputs> &result,
+                 const double *patch, size_t length, unsigned r) {
+  if (result.size() != batch.states.size() || r > 4096 ||
+      length != (r ? 36 * r + 3 : 0))
+    throw std::invalid_argument("batch shape");
+  for (size_t t = 0; t < result.size(); t++) {
+    auto &out = result[t];
+    const auto &b = batch.states[t].context;
+    const auto &g = batch.graphs[t];
+    auto check = [&](const char *key, size_t expected) {
+      const auto &v = out.at(key);
+      if (v.size() != expected ||
+          !std::all_of(v.begin(), v.end(),
+                       [](double x) { return std::isfinite(x); }))
+        throw std::invalid_argument(key);
+    };
+    for (auto k : {"valueLogits", "margin", "oldLogits"})
+      check(k, 2);
+    int remaining = 0;
+    for (int a : b.remaining)
+      remaining += a;
+    for (int i = 0; i < 2; ++i) {
+      auto field = fields(g, i, remaining, b.meeples[i]);
+      out["fields"].insert(out["fields"].end(), field.begin(), field.end());
+      double delta[3]{};
+      if (r) {
+        for (int j = 0; j < r; j++) {
+          double t = 0;
+          for (int k = 0; k < 32; k++)
+            t += field[k] * patch[k * r + j];
+          double a = tanh(t + patch[32 * r + j]);
+          for (int k = 0; k < 3; k++)
+            delta[k] += a * patch[33 * r + 3 * j + k];
+        }
+        for (int k = 0; k < 3; k++)
+          delta[k] += patch[36 * r + k];
+      }
+      out["patchedLogits"].push_back(out.at("valueLogits")[i] + delta[0]);
+      out["patchedMargin"].push_back(out.at("margin")[i] + delta[1]);
+      out["fieldAuxPoints"].push_back(216 * delta[2]);
+    }
+    out["valueProbs"] = softmax(out["valueLogits"]);
+    out["patchedProbs"] = softmax(out["patchedLogits"]);
+
+    if (!batch.policy)
+      continue;
+    int begin = batch.placementOffset[t], end = batch.placementOffset[t + 1];
+    check("placementLogits", end - begin);
+    check("meepleLogits", batch.actionOffset[end] - batch.actionOffset[begin]);
+    for (int p = begin; p < end; p++) {
+      auto start = out.at("meepleLogits").begin();
+      int a = batch.actionOffset[p] - batch.actionOffset[begin],
+          n = batch.actionOffset[p + 1] - batch.actionOffset[p];
+      auto probs = softmax(D(start + a, start + a + n));
+      out["meepleProbs"].insert(out["meepleProbs"].end(), probs.begin(),
+                                probs.end());
+      out["sizes"].push_back(n);
+    }
+    out["placementProbs"] = softmax(out["placementLogits"]);
+    int j = 0;
+    for (size_t i = 0; i < out["sizes"].size(); i++)
+      for (int k = 0; k < out["sizes"][i]; k++)
+        out["joint"].push_back(out["placementProbs"][i] *
+                               out["meepleProbs"][j++]);
+  }
 }
 } // namespace base

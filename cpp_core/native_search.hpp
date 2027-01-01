@@ -1,4 +1,5 @@
 #pragma once
+#include "gen2.hpp"
 #include "root_puct.hpp"
 namespace base {
 struct NativeSearch final : RootAdapter {
@@ -7,6 +8,9 @@ struct NativeSearch final : RootAdapter {
   const double *patch, *champ;
   size_t size, length, hidden;
   bool audit;
+  std::vector<int32_t> widths;
+  BatchBackend *backend = nullptr;
+  void evaluate(const std::vector<Query> &) override;
   std::vector<std::string> calls;
   std::vector<double> ranks;
   NativeSearch(const uint32_t *, const float *, size_t, const double *, size_t,

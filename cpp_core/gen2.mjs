@@ -93,8 +93,16 @@ export function loadGen2(bridge, manifest, bin, residual) {
   const predict = input => bridge.gen2(input, ...args)
   const search = (input,champion,seed,budget=40,audit=false)=>bridge.nativeSearch(input,...args,champion,seed,budget,Number(audit))
   // Independent roots only. Preserve request order and isolate per-root caches.
-  const searchBatch = (requests,champion) => requests.map(({input,seed,budget})=>
-    search(input,champion,seed,budget))
+  const searchBatch = (requests,champion,width=8) => {
+    assert([1,4,8].includes(width))
+    const result=[]
+    for(let i=0;i<requests.length;i+=width){
+      const group=requests.slice(i,i+width)
+      result.push(...bridge.nativeBatch(group.map(r=>r.input),...args,champion,
+        group.map(r=>r.seed),group.map(r=>r.budget??40),0))
+    }
+    return result
+  }
   return { predict, search, searchBatch, batch: inputs => inputs.map(predict) }
 }
 

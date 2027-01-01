@@ -30,8 +30,10 @@ assert.throws(()=>prepare(m,bytes,{...r,checkpoint:''}))
 const predict=oracle?.make(m,bytes,r)
 const golden=oracle?[]:JSON.parse(readFileSync(new URL('gen2_golden.json',import.meta.url)))
 const max={},argmax=a=>a.indexOf(Math.max(...a))
+const examples=[]
 let s=createGame({seed:734}),total=0
 for(let turn=1;turn<=71;turn++){
+  if([1,5,8,12,23,48,70,71].includes(turn))examples.push(snapshot(s))
   if([1,9,23,48,70,71].includes(turn)){
     if(turn===9){
       const evaluate=searchAdapter(input=>bridge.gen2(input,...args),oracle?.rank??(()=>Float64Array.of(0,0)))
@@ -85,3 +87,44 @@ for(let turn=1;turn<=71;turn++){
 assert.deepEqual([...bridge.gen2(snapshot(s),...args).valueProbs],s.players.map(p=>s.winnerIds.includes(p.id)?1/s.winnerIds.length:0))
 if(oracle)console.log(JSON.stringify(golden))
 console.error({total,max})
+
+if(!oracle){
+  const params=Float64Array.from({length:154},(_,i)=>i>=55&&i<103?1:0)
+  const seeds=examples.map((_,i)=>987+i)
+  const budgets=[1,4,8,4,7,9,3,7]
+  const batch=(inputs,limits)=>bridge.nativeBatch(inputs,...args,params,seeds,limits,1)
+  const expected=examples.map((x,i)=>bridge.nativeSearch(x,...args,params,seeds[i],budgets[i],0))
+  for(const n of [1,4,8]){
+    const inputs=examples.slice(0,n)
+    const result=batch(inputs,budgets.slice(0,n))
+    assert.equal(result.widths[0],n)
+    assert.equal(result.phaseMs.length,6)
+    assert(result.phaseMs.every(v=>Number.isFinite(v)&&v>=0))
+    assert(result.widths.every(k=>k>=1&&k<=n))
+    if(n===8)assert(result.widths.some(k=>k<n))
+    assert.deepEqual([...result],expected.slice(0,n))
+    for(const policy of [0,1]){
+      const p=bridge.packBatch(inputs,policy)
+      assert.equal(p.nodeOffset[n]*129,p.x.length)
+      assert.equal(p.edgeOffset[n],p.src.length)
+      assert.equal(p.maskOffset[n],p.masks.length)
+      assert.equal(p.actionOffset.at(-1)*19,p.actionFeat.length)
+      assert.equal(p.targetOffset.at(-1),p.targets.length)
+      assert.equal(p.f.length,n*96)
+      if(!policy)assert.equal(p.actionFeat.length,0)
+      for(let i=0;i<n;i++){
+        const local=k=>assert(k>=p.nodeOffset[i]&&k<p.nodeOffset[i+1])
+        for(let e=p.edgeOffset[i];e<p.edgeOffset[i+1];e++){
+          local(p.src[e]);local(p.dst[e]);assert(p.rel[e]<39)
+        }
+        for(let j=p.placementOffset[i];j<p.placementOffset[i+1];j++){
+          local(p.placementNode[j]);assert.equal(p.placementOwner[j],i)
+          for(let t=p.targetOffset[p.actionOffset[j]];t<p.targetOffset[p.actionOffset[j+1]];t++)local(p.targets[t])
+        }
+      }
+    }
+  }
+  assert.throws(()=>batch([],[]))
+  assert.throws(()=>batch([...examples,examples[0]],budgets))
+  assert.throws(()=>batch(examples,[0,...budgets.slice(1)]))
+}

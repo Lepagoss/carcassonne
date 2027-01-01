@@ -7,6 +7,7 @@ cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$build" -j1
 node ../tests/engine.test.mjs
 node golden.mjs | "$build/rule_test"
+"$build/batch_test"
 if [[ -f "$build/bridge.node" ]]; then
   node bridge_test.mjs "$(realpath "$build/bridge.node")"
   node graph_test.mjs "$(realpath "$build/bridge.node")"

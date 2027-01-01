@@ -1,8 +1,33 @@
 #pragma once
 #include "mcts_core.hpp"
+#include <chrono>
 namespace base {
 using Pair = std::array<double, 2>;
+struct Query {
+  const Board *board;
+  const std::string *key;
+  Pair *answer;
+  std::vector<double> *policy;
+};
+struct RootRequest {
+  Snapshot input;
+  uint32_t seed;
+  unsigned budget;
+};
+struct PhaseTimes {
+  using Clock = std::chrono::steady_clock;
+  static double ms(Clock::time_point t) {
+    return std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+  }
+  double rules = 0, reply = 0, packing = 0, inference = 0;
+};
 struct RootAdapter {
+  PhaseTimes *times = nullptr;
+  virtual void evaluate(const std::vector<Query> &batch) {
+    for (auto &q : batch)
+      *q.answer = q.policy ? policy(*q.board, *q.key, *q.policy)
+                           : value(*q.board, *q.key);
+  }
   virtual ~RootAdapter() = default;
   // Policy is indexed by the full legal domain. Both values use absolute seats.
   virtual Pair policy(const Board &, const std::string &,
@@ -18,6 +43,8 @@ struct PuctResult {
   int selected = -1;
 };
 struct RootPuct {
+  static std::vector<PuctResult> batch(const std::vector<RootRequest> &,
+                                       RootAdapter &);
   static std::string key(const Board &);
   static std::string actionKey(const Action &);
   static PuctResult run(const Snapshot &, uint32_t seed, unsigned budget,
