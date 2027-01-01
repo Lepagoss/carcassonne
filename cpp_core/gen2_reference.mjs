@@ -1,4 +1,4 @@
-import {loadGen2,searchAdapter} from './gen2.mjs'
+import {loadGen2,championParameters} from './gen2.mjs'
 import {snapshot} from './graph_io.mjs'
 import {createRequire} from 'node:module'
 import {readFileSync as read} from 'node:fs'
@@ -20,6 +20,7 @@ assert.equal(states.length,12)
 const rows=gz('validation/native-two-root-exact.json.gz').rows
 const w=JSON.parse(read('weights.json')),p=w.state
 const W=read('experiments/residual-on-12000-search.mjs','utf8').match(/const W=\[([^\]]+)/)[1].split(',').map(Number)
+const champion=championParameters(w,W)
 function rank(actor,g){
  const [version,,phase,turnNumber,currentTileId,currentPlayerIndex,ps,cells]=JSON.parse(g.publicKey)
  const s={version,phase,turnNumber,currentTileId,currentPlayerIndex,players:ps.map(([id,score,meeplesLeft])=>({id,score,meeplesLeft})),board:Object.fromEntries(cells.map(([x,y,tileId,rotation,m])=>[x+','+y,{x,y,tileId,rotation,meeple:m?{playerId:m[0],type:m[1],segmentId:m[2]}:null}]))}
@@ -27,7 +28,7 @@ function rank(actor,g){
  const q=x.map((v,i)=>(v-w.mean[i])/w.scale[i])
  const dot=(a,b)=>a.reduce((z,v,i)=>z+v*b[i],0)
  const hidden=p['net.0.weight'].map((a,i)=>{const t=dot(a,q)+p['net.0.bias'][i];return t>=0?t/(1+Math.exp(-t)):t*Math.exp(t)/(1+Math.exp(t))})
- return Float64Array.of(h,dot(hidden,p['net.2.weight'][0])+p['net.2.bias'][0])
+ return [...x,h,dot(hidden,p['net.2.weight'][0])+p['net.2.bias'][0]]
 }
 const max={},key=m=>JSON.stringify([m.x,m.y,m.rotation,m.meeple?.type??null,m.meeple?.segmentId??null,null])
 let count=0
@@ -38,6 +39,12 @@ function compare(k,a,b,prob=false){
  assert(d<(prob?1e-6:2e-6)&&d<2e-6+1e-6*Math.abs(b[i]),[k,i,a[i],b[i]])
  }
 }
+if(process.argv.includes("--bench")){
+ const {benchmark}=await import("./native_bench.mjs")
+ await benchmark(model,champion,paths,states.filter(s=>rows.some(r=>r.seed===s.seed&&r.turn===s.turn)).map(s=>({...s,input:snapshot(s.publicState)})))
+ process.exit(0)
+}
+const verify=(await import("./native_trace.mjs")).reference(paths,rank,key)
 for(const {publicState:s,seed,turn} of states){
  const input=snapshot(s),out=model.predict(input),z=js.predictState(s),f=fieldFeatures(s),patch=patchFieldValue(z,f,res)
  for(const k of ['valueLogits','margin','oldLogits','placementLogits','placementProbs','valueProbs'])compare(k,out[k],z[k],k.endsWith('Probs'))
@@ -52,11 +59,16 @@ for(const {publicState:s,seed,turn} of states){
  assert.equal(key(z.move),key(z.moves[out.joint.indexOf(Math.max(...out.joint))].move))
  const ref=rows.find(x=>x.seed===seed&&x.turn===turn)
  const expected=baseline.find(x=>x.seed===seed&&x.turn===turn).baseline
- const adapter=searchAdapter(model.predict,rank)
- const result=bridge.rootSearch(input,seed,40,(role,k,g)=>{
- if(role==='policy')assert.deepEqual(g.keys,z.moves.map(a=>key(a.move)))
- return adapter(role,k,g)
- })
+ const result=model.search(input,champion,seed,40,true)
+ verify(s,seed,result)
+ if(ref&&process.argv.includes("--extended"))for(const n of [160,320])verify(s,seed,model.search(input,champion,seed,n,true))
+ let offset=0
+ for(const call of result.calls)if(call[0]==='r'){
+   const scores=rank(Number(call[1]),{publicKey:call.slice(2)})
+   compare('rank',result.ranks.slice(offset,offset+50),scores)
+   offset+=50
+ }
+ assert.equal(offset,result.ranks.length)
  assert.deepEqual([...result.visits],expected.actions.map(a=>a.visits))
  assert.equal(key(z.moves[result.selected[0]].move),expected.selected)
  assert.deepEqual([...result.indices].map(i=>key(z.moves[i].move)),expected.actions.map(a=>a.key))

@@ -22,6 +22,7 @@ class Board {
   friend struct GraphV31;
   friend class Afterstate;
   friend struct RootPuct;
+  friend struct NativeSearch;
   struct Cell {
     char id;
     int r, offset;

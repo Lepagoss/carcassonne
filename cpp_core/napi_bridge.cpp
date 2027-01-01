@@ -2,6 +2,7 @@
 #include "gen2.hpp"
 #include "graph_v31.hpp"
 #include "mcts_core.hpp"
+#include "native_search.hpp"
 #include "root_puct.hpp"
 #include <algorithm>
 #include <cmath>
@@ -190,8 +191,9 @@ public:
 
 napi_value mixedChoose(napi_env env, napi_callback_info info) {
   try {
-    size_t n = 4;
-    napi_value args[4], result;
+    constexpr size_t count = 4;
+    size_t n = count;
+    napi_value args[count], result;
     if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
         n != 4)
       throw std::invalid_argument("expected snapshot, seed, k, evaluator");
@@ -296,10 +298,31 @@ struct JsRoot final : base::RootAdapter {
     return call("rank", b, std::to_string(actor));
   }
 };
+napi_value packSearch(napi_env env, const base::PuctResult &result) {
+  napi_value out;
+  if (napi_create_object(env, &out) != napi_ok)
+    throw std::runtime_error("output");
+  buffer(env, out, "indices", result.indices);
+  buffer(env, out, "priors", result.priors);
+  buffer(env, out, "visits", result.visits);
+  buffer(env, out, "sums", result.sums);
+  buffer(env, out, "trace", result.trace);
+  buffer(env, out, "selected", std::vector<int32_t>{result.selected});
+  napi_value replies;
+  if (napi_create_array(env, &replies) != napi_ok)
+    throw std::runtime_error("replies");
+  for (unsigned i = 0; i < result.replies.size(); i++)
+    if (napi_set_element(env, replies, i,
+                         stringValue(env, result.replies[i])) != napi_ok)
+      throw std::runtime_error("reply");
+  if (napi_set_named_property(env, out, "replies", replies) != napi_ok)
+    throw std::runtime_error("reply list");
+  return out;
+}
 napi_value rootSearch(napi_env env, napi_callback_info info) {
   try {
     size_t n = 4;
-    napi_value args[4], out;
+    napi_value args[4];
     if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
         n != 4)
       throw std::invalid_argument("expected snapshot, seed, budget, adapter");
@@ -307,24 +330,7 @@ napi_value rootSearch(napi_env env, napi_callback_info info) {
     auto result =
         base::RootPuct::run(snapshot(env, args[0]), number(env, args[1]),
                             number(env, args[2]), adapter);
-    if (napi_create_object(env, &out) != napi_ok)
-      throw std::runtime_error("output");
-    buffer(env, out, "indices", result.indices);
-    buffer(env, out, "priors", result.priors);
-    buffer(env, out, "visits", result.visits);
-    buffer(env, out, "sums", result.sums);
-    buffer(env, out, "trace", result.trace);
-    buffer(env, out, "selected", std::vector<int32_t>{result.selected});
-    napi_value replies;
-    if (napi_create_array(env, &replies) != napi_ok)
-      throw std::runtime_error("replies");
-    for (unsigned i = 0; i < result.replies.size(); i++)
-      if (napi_set_element(env, replies, i,
-                           stringValue(env, result.replies[i])) != napi_ok)
-        throw std::runtime_error("reply");
-    if (napi_set_named_property(env, out, "replies", replies) != napi_ok)
-      throw std::runtime_error("reply list");
-    return out;
+    return packSearch(env, result);
   } catch (const std::exception &e) {
     bool pending = false;
     napi_is_exception_pending(env, &pending);
@@ -333,12 +339,13 @@ napi_value rootSearch(napi_env env, napi_callback_info info) {
     return nullptr;
   }
 }
-napi_value gen2(napi_env env, napi_callback_info info) {
+template <bool search> napi_value gen2(napi_env env, napi_callback_info info) {
   try {
-    size_t n = 4;
-    napi_value args[4], result;
+    constexpr size_t count = search ? 8 : 4;
+    size_t n = count;
+    napi_value args[count], result;
     if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
-        n != 4)
+        n != count)
       throw std::invalid_argument("gen2 arguments");
     auto input = snapshot(env, args[0]);
     auto read = [&](int i, napi_typedarray_type expected, size_t &len) {
@@ -356,6 +363,28 @@ napi_value gen2(napi_env env, napi_callback_info info) {
     auto patch = static_cast<double *>(read(3, napi_float64_array, c));
     if (a != 4)
       throw std::invalid_argument("dims");
+    if constexpr (search) {
+      size_t len;
+      auto champ = static_cast<double *>(read(4, napi_float64_array, len));
+      bool audit = number(env, args[7]) != 0;
+      base::NativeSearch adapter(dims, weights, b, patch, c, champ, len, audit);
+      auto result =
+          packSearch(env, base::RootPuct::run(input, number(env, args[5]),
+                                              number(env, args[6]), adapter));
+      if (audit) {
+        buffer(env, result, "ranks", adapter.ranks);
+        napi_value calls;
+        if (napi_create_array(env, &calls) != napi_ok)
+          throw std::runtime_error("calls");
+        for (unsigned i = 0; i < adapter.calls.size(); i++)
+          if (napi_set_element(env, calls, i,
+                               stringValue(env, adapter.calls[i])) != napi_ok)
+            throw std::runtime_error("call");
+        if (napi_set_named_property(env, result, "calls", calls) != napi_ok)
+          throw std::runtime_error("calls");
+      }
+      return result;
+    }
     auto out = base::forward(input, dims, weights, b, patch, c);
     if (napi_create_object(env, &result) != napi_ok)
       throw std::runtime_error("output");
@@ -377,7 +406,9 @@ napi_value init(napi_env env, napi_value exports) {
        napi_default_jsproperty, nullptr},
       {"chance", nullptr, chance, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
-      {"gen2", nullptr, gen2, nullptr, nullptr, nullptr,
+      {"nativeSearch", nullptr, gen2<true>, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"gen2", nullptr, gen2<false>, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"rootSearch", nullptr, rootSearch, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},

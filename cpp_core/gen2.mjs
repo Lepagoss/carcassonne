@@ -91,7 +91,11 @@ export function loadGen2(bridge, manifest, bin, residual) {
     assert.equal(createHash('sha256').update(raw).digest('hex'),patch.manifestHash)
   const args = prepare(JSON.parse(raw), readFileSync(bin), patch)
   const predict = input => bridge.gen2(input, ...args)
-  return { predict, batch: inputs => inputs.map(predict) }
+  const search = (input,champion,seed,budget=40,audit=false)=>bridge.nativeSearch(input,...args,champion,seed,budget,Number(audit))
+  // Independent roots only. Preserve request order and isolate per-root caches.
+  const searchBatch = (requests,champion) => requests.map(({input,seed,budget})=>
+    search(input,champion,seed,budget))
+  return { predict, search, searchBatch, batch: inputs => inputs.map(predict) }
 }
 
 // RootPuct serializes a legacy two-seat state with canonical p1/p2 identifiers.
@@ -114,4 +118,16 @@ export function searchAdapter(predict,rank) {
     assert.equal(role,'value')
     return out.patchedProbs
   }
+}
+
+export function championParameters(w,coefficients){
+  const p=w.state,rows=p['net.0.weight'],h=rows.length
+  assert(h>0&&rows.every(row=>row.length===48)&&coefficients.length===7)
+  assert(w.mean.length===48&&w.scale.length===48&&w.scale.every(x=>x>0))
+  assert(p['net.0.bias'].length===h&&p['net.2.weight'].length===1&&
+    p['net.2.weight'][0].length===h&&p['net.2.bias'].length===1)
+  const values=[...coefficients,...w.mean,...w.scale,...rows.flat(),...p['net.0.bias'],
+    ...p['net.2.weight'][0],...p['net.2.bias']]
+  assert(values.every(Number.isFinite))
+  return Float64Array.from(values)
 }

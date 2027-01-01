@@ -5,8 +5,8 @@ import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {createGame,applyMove,getValidPlacements,getValidMeepleSpots} from '../src/engine/index.js'
 import {snapshot} from './graph_io.mjs'
-import {layout,prepare,searchAdapter} from './gen2.mjs'
-import {rng} from '../experiments/value-mixed.mjs'
+import {layout,prepare,searchAdapter,championParameters} from './gen2.mjs'
+import {rng,features} from '../experiments/value-mixed.mjs'
 const bridge=createRequire(import.meta.url)(resolve(process.argv[2]))
 const oracle=process.argv[3]?await import(resolve(process.argv[3])):null
 const random=rng(391)
@@ -37,6 +37,30 @@ for(let turn=1;turn<=71;turn++){
       const evaluate=searchAdapter(input=>bridge.gen2(input,...args),oracle?.rank??(()=>Float64Array.of(0,0)))
       const result=bridge.rootSearch(snapshot(s),734,40,evaluate)
       assert.equal(result.visits.reduce((a,b)=>a+b),40)
+      if(!oracle){
+        const params=championParameters({mean:Array(48).fill(0),scale:Array(48).fill(1),state:{
+          'net.0.weight':[Array(48).fill(0)],'net.0.bias':[0],
+          'net.2.weight':[[0]],'net.2.bias':[0]}},Array(7).fill(0))
+        const run=debug=>bridge.nativeSearch(snapshot(s),...args,params,734,40,+debug)
+        // The zero network still ranks by confirmed score when all heuristic coefficients vanish.
+        const score=searchAdapter(input=>bridge.gen2(input,...args),(actor,g)=>Float64Array.of(g.state[2+2*actor],0))
+        const expected=bridge.rootSearch(snapshot(s),734,40,score)
+        assert.deepEqual(run(false),expected)
+        const {calls,ranks,...audited}=run(true)
+        assert.deepEqual(audited,expected)
+        let offset=0
+        for(const call of calls)if(call[0]==='r'){
+          const [version,,phase,turnNumber,currentTileId,currentPlayerIndex,ps,tiles]=JSON.parse(call.slice(2))
+          const players=ps.map(([id,score,meeplesLeft])=>({id,score,meeplesLeft}))
+          const board=Object.fromEntries(tiles.map(([x,y,tileId,rotation,m])=>[x+','+y,
+            {x,y,tileId,rotation,meeple:m?{playerId:m[0],type:m[1],segmentId:m[2]}:null}]))
+          const actor=Number(call[1])
+          const f=features({version,phase,turnNumber,currentTileId,currentPlayerIndex,players,board})[actor]
+          assert.deepEqual([...ranks.slice(offset,offset+50)],[...f,players[actor].score,0])
+          offset+=50
+        }
+        assert(offset>0&&offset===ranks.length)
+      }
       if(oracle)oracle.verify(m,bytes,r,s,734,result)
     }
     const out=bridge.gen2(snapshot(s),...args)
