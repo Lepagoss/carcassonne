@@ -1,0 +1,51 @@
+#pragma once
+#include <array>
+#include <bitset>
+#include <map>
+#include <string>
+#include <vector>
+namespace base {
+struct Action {
+  int x, y, r;
+  std::string segment;
+};
+struct Component {
+  int parent, open, shields;
+  char kind;
+  std::bitset<72> cells;
+  std::array<int, 2> votes{};
+};
+class Board {
+  friend struct RuleFixtures;
+  struct Cell {
+    char id;
+    int r, offset;
+  };
+  using Pos = std::pair<int, int>; // y,x for JS enumeration
+  std::map<Pos, Cell> cells;
+  std::vector<Component> nodes;
+  std::string deck;
+  char current = '-';
+  int player = 0;
+  std::array<int, 2> scores{}, stock{7, 7};
+  int root(int i) const;
+  bool fits(Pos p, char id, int r) const;
+  void connect(Pos p, char id, int r);
+  void place(char id, const Action &a);
+  void settle(bool final);
+  void draw();
+
+public:
+  explicit Board(unsigned seed);
+  // Explicit bottom-to-top draw order for fixtures.
+  explicit Board(std::string order);
+  std::vector<Action> legal() const;
+  void play(size_t index);
+  std::array<int, 24> remaining() const;
+  char tile() const { return current; }
+  auto points() const { return scores; }
+  auto meeples() const { return stock; }
+  int turn() const { return player; }
+  std::vector<int> winners() const;
+};
+} // namespace base

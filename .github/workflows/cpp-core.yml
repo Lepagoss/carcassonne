@@ -1,0 +1,24 @@
+name: C++ core parity
+on:
+  push:
+    branches: [feat/cpp-core]
+    paths: ['cpp_core/**', '.github/workflows/cpp-core.yml']
+  pull_request:
+    paths: ['cpp_core/**', '.github/workflows/cpp-core.yml']
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: cpp_core/test.sh 500
+        env:
+          REQUIRE_NAPI: '1'
+          UV_THREADPOOL_SIZE: '1'
