@@ -2,7 +2,6 @@
 #include "board_dsu.hpp"
 #include <cstdint>
 namespace base {
-// Raw engine observations only. No inferred v3.1 indices or normalization.
 struct PublicContext {
   std::array<int, 24> remaining;
   std::array<int, 2> points, meeples;
@@ -12,13 +11,31 @@ struct PublicContext {
 PublicContext observe(const Board &);
 int rotatePort(int port, int quarterTurns);
 int oppositePort(int port);
+struct PublicTile {
+  int x, y, rotation;
+  char id;
+  int seat = -1;
+  std::string segment = "-";
+};
+struct Snapshot {
+  PublicContext context;
+  std::vector<PublicTile> tiles;
+};
 struct GraphBuffers {
-  size_t width;
-  std::vector<float> features;
-  std::vector<int32_t> source, target, relation;
+  static constexpr int width = 180, relations = 47;
+  std::vector<double> features;
+  std::vector<int32_t> edges, masks, ports, actions, merges, contacts, pairs,
+      variants;
+  std::vector<double> fractions;
+  int multiports = 0;
+  int add(int flag);
+  void link(int a, int b, int forward, int reverse, int weight = 1);
 };
 struct GraphV31 {
-  virtual GraphBuffers encode(const Board &) const = 0;
-  virtual ~GraphV31() = default;
+  GraphBuffers encode(const Board &) const;
+  GraphBuffers encode(const Snapshot &) const;
+
+private:
+  GraphBuffers build(const Board &, const PublicContext &) const;
 };
 } // namespace base

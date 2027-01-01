@@ -14,7 +14,8 @@ const rows = BASE_TILES.map((t,i)=>{
       assert.ok(k>=0)
       return k
     })
-    return '{"'+s.id+'",'+Number(!!s.shield)+','+(s.edges?.length??0)+',{'+cities+'}}'
+    const labels=(s.edges??s.ports??[]).map(([d,h])=>2*"NESW".indexOf(d)+Number(h??0))
+    return '{"'+s.id+'",'+Number(!!s.shield)+','+(s.edges?.length??0)+',{'+cities+'},{'+labels+'}}'
   })
   return '{'+t.count+',{'+ports+'},{'+segments+'}}'
 })

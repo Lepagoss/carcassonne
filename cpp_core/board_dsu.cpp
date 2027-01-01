@@ -1,33 +1,12 @@
 #include "board_dsu.hpp"
+#include "geometry.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <set>
 #include <stdexcept>
 namespace base {
+using namespace geometry;
 namespace {
-struct Part {
-  std::string name;
-  int shields, open;
-  std::vector<int> cities;
-};
-struct Tile {
-  int count;
-  std::array<int, 12> ports;
-  std::vector<Part> parts;
-};
-const Tile tiles[] = {
-#include "tiles.inc"
-};
-static_assert(std::size(tiles) == 24);
-int port(char id, int r, int d, int half = -1) {
-  int side = (d + 4 - r) % 4;
-  return tiles[id - 'A'].ports[half < 0 ? side : 4 + 2 * side + half];
-}
-using Pos = std::pair<int, int>;
-Pos neighbor(Pos p, int d) {
-  constexpr int dy[] = {-1, 0, 1, 0}, dx[] = {0, 1, 0, -1};
-  return {p.first + dy[d], p.second + dx[d]};
-}
 void shuffleDeck(std::string &deck, const std::string &seed) {
   uint32_t state = 2166136261u;
   for (char c : seed)
@@ -146,6 +125,7 @@ void Board::place(char id, const Action &a) {
   cells[p] = {id, a.r, offset};
   for (auto &s : tiles[id - 'A'].parts) {
     if (s.name == a.segment) {
+      nodes[offset].seat = player;
       nodes[root(offset)].votes[player]++;
       stock[player]--;
     }

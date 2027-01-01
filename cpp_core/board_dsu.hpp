@@ -14,9 +14,11 @@ struct Component {
   char kind;
   std::bitset<72> cells;
   std::array<int, 2> votes{};
+  int seat = -1; // original segment, active only while its root has votes
 };
 class Board {
   friend struct RuleFixtures;
+  friend struct GraphV31;
   struct Cell {
     char id;
     int r, offset;

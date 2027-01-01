@@ -9,6 +9,7 @@ node ../tests/engine.test.mjs
 node golden.mjs | "$build/rule_test"
 if [[ -f "$build/bridge.node" ]]; then
   node bridge_test.mjs "$(realpath "$build/bridge.node")"
+  node graph_test.mjs "$(realpath "$build/bridge.node")"
 elif [[ ${REQUIRE_NAPI:-0} == 1 ]]; then
   echo "Node headers missing" >&2
   exit 1
