@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 namespace base {
+struct Snapshot;
 struct Action {
   int x, y, r;
   std::string segment;
@@ -19,6 +20,7 @@ struct Component {
 class Board {
   friend struct RuleFixtures;
   friend struct GraphV31;
+  friend class Afterstate;
   struct Cell {
     char id;
     int r, offset;
@@ -35,10 +37,12 @@ class Board {
   void connect(Pos p, char id, int r);
   void place(char id, const Action &a);
   void settle(bool final);
-  void draw();
+  void draw(std::string *skippedOut = nullptr);
+  void advance(size_t index);
 
 public:
   explicit Board(unsigned seed);
+  static Board fromPublic(const Snapshot &);
   // Explicit bottom-to-top draw order for fixtures.
   explicit Board(std::string order);
   std::vector<Action> legal() const;

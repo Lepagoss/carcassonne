@@ -1,5 +1,6 @@
 #include "board_dsu.hpp"
 #include "geometry.hpp"
+#include "random.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <set>
@@ -11,12 +12,7 @@ void shuffleDeck(std::string &deck, const std::string &seed) {
   uint32_t state = 2166136261u;
   for (char c : seed)
     state = (state ^ c) * 16777619u;
-  for (size_t n = deck.size(); n > 1; --n) {
-    state += 0x6d2b79f5u;
-    uint32_t x = (state ^ (state >> 15)) * (state | 1u);
-    x ^= x + (x ^ (x >> 7)) * (x | 61u);
-    std::swap(deck[n - 1], deck[(uint64_t(x ^ (x >> 14)) * n) >> 32]);
-  }
+  Random(state).shuffle(deck);
 }
 std::string ordered(unsigned seed) {
   std::string result;
@@ -176,7 +172,7 @@ void Board::settle(bool final) {
     }
   }
 }
-void Board::draw() {
+void Board::draw(std::string *skippedOut) {
   auto original = deck;
   std::string skipped;
   while (!deck.empty()) {
@@ -196,15 +192,21 @@ void Board::draw() {
       return;
     }
     skipped += current;
+    if (skippedOut)
+      skippedOut->push_back(current);
   }
   deck = original;
   current = '-';
   settle(true);
 }
-void Board::play(size_t index) {
+void Board::advance(size_t index) {
   auto moves = legal();
   place(current, moves.at(index));
   player ^= 1;
+  current = '-';
+}
+void Board::play(size_t index) {
+  advance(index);
   draw();
 }
 std::array<int, 24> Board::remaining() const {

@@ -64,7 +64,7 @@ int copies(int types, const PublicContext &ctx) {
   return n;
 }
 } // namespace
-GraphBuffers GraphV31::encode(const Snapshot &s) const {
+Board Board::fromPublic(const Snapshot &s) {
   const auto &ctx = s.context;
   auto valid = [](char id) { return id >= 'A' && id <= 'X'; };
   if (s.tiles.empty() || s.tiles.size() > 72 || ctx.player < 0 ||
@@ -83,6 +83,7 @@ GraphBuffers GraphV31::encode(const Snapshot &s) const {
     if (n < 0 || n > tiles[t].count)
       throw std::invalid_argument("inventory");
     counts[t] = tiles[t].count - n;
+    b.deck.append(n, 'A' + t);
   }
   if (valid(ctx.current))
     --counts[ctx.current - 'A'];
@@ -110,7 +111,10 @@ GraphBuffers GraphV31::encode(const Snapshot &s) const {
   }
   if (std::any_of(counts.begin(), counts.end(), [](int v) { return v != 0; }))
     throw std::invalid_argument("inventory mismatch");
-  return build(b, ctx);
+  return b;
+}
+GraphBuffers GraphV31::encode(const Snapshot &s) const {
+  return encode(Board::fromPublic(s));
 }
 GraphBuffers GraphV31::encode(const Board &b) const {
   return build(b, observe(b));

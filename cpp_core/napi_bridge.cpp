@@ -1,5 +1,6 @@
 #include "board_dsu.hpp"
 #include "graph_v31.hpp"
+#include "mcts_core.hpp"
 #include <cmath>
 #include <cstring>
 #include <node_api.h>
@@ -7,6 +8,13 @@
 #include <type_traits>
 namespace {
 napi_value buffers(napi_env, const base::GraphBuffers &);
+uint32_t number(napi_env env, napi_value v) {
+  double x;
+  if (napi_get_value_double(env, v, &x) != napi_ok || !std::isfinite(x) ||
+      x < 0 || x > UINT32_MAX || std::floor(x) != x)
+    throw std::invalid_argument("expected uint32");
+  return uint32_t(x);
+}
 template <bool withGraph>
 napi_value replay(napi_env env, napi_callback_info info) {
   try {
@@ -15,14 +23,7 @@ napi_value replay(napi_env env, napi_callback_info info) {
     if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
         n != 2)
       throw std::invalid_argument("expected seed, indices");
-    auto number = [&](napi_value v) {
-      double x;
-      if (napi_get_value_double(env, v, &x) != napi_ok || !std::isfinite(x) ||
-          x < 0 || x > UINT32_MAX || std::floor(x) != x)
-        throw std::invalid_argument("expected uint32");
-      return uint32_t(x);
-    };
-    base::Board b(number(args[0]));
+    base::Board b(number(env, args[0]));
     uint32_t length;
     if (napi_get_array_length(env, args[1], &length) != napi_ok || length > 71)
       throw std::invalid_argument("invalid history");
@@ -30,7 +31,7 @@ napi_value replay(napi_env env, napi_callback_info info) {
       napi_value v;
       if (napi_get_element(env, args[1], i, &v) != napi_ok)
         throw std::invalid_argument("missing action");
-      b.play(number(v));
+      b.play(number(env, v));
     }
     if constexpr (withGraph)
       return buffers(env, base::GraphV31{}.encode(b));
@@ -82,39 +83,138 @@ napi_value buffers(napi_env env, const base::GraphBuffers &g) {
   buffer(env, result, "diagnostics", std::vector<int32_t>{g.multiports});
   return result;
 }
+base::Snapshot snapshot(napi_env env, napi_value input) {
+  size_t len = 0;
+  char text[8192];
+  if (napi_get_value_string_utf8(env, input, text, sizeof text, &len) !=
+          napi_ok ||
+      len >= sizeof(text) - 1)
+    throw std::invalid_argument("snapshot");
+  std::istringstream in(std::string(text, len));
+  base::Snapshot s{};
+  auto &c = s.context;
+  in >> c.current >> c.player;
+  for (int i = 0; i < 2; ++i) {
+    in >> c.points[i] >> c.meeples[i];
+    if (c.points[i] < 0 || c.points[i] > 10000 || c.meeples[i] < 0 ||
+        c.meeples[i] > 7)
+      throw std::invalid_argument("player");
+  }
+  for (int &count : c.remaining)
+    in >> count;
+  int size;
+  if (!(in >> size) || size < 1 || size > 72)
+    throw std::invalid_argument("size");
+  s.tiles.resize(size);
+  for (auto &t : s.tiles)
+    if (!(in >> t.x >> t.y >> t.id >> t.rotation >> t.seat >> t.segment))
+      throw std::invalid_argument("cell");
+  std::string extra;
+  if (in >> extra)
+    throw std::invalid_argument("unexpected data");
+  return s;
+}
+std::vector<int32_t> context(const base::PublicContext &c) {
+  std::vector<int32_t> out{c.current == '-' ? -1 : c.current - 'A',
+                           c.player,
+                           c.points[0],
+                           c.meeples[0],
+                           c.points[1],
+                           c.meeples[1]};
+  out.insert(out.end(), c.remaining.begin(), c.remaining.end());
+  return out;
+}
+
+napi_value chance(napi_env env, napi_callback_info info) {
+  try {
+    size_t n = 3;
+    napi_value args[3];
+    if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
+        n != 3)
+      throw std::invalid_argument("expected snapshot, action, seed");
+    auto root = base::Board::fromPublic(snapshot(env, args[0]));
+    base::Afterstate state(root, number(env, args[1]));
+    base::Random rng(number(env, args[2]));
+    auto mass = state.mass();
+    auto draw = state.draw(rng);
+    auto out = buffers(env, base::GraphV31{}.encode(draw.next));
+    buffer(env, out, "beforeDraw", context(state.context()));
+    buffer(env, out, "afterDraw", context(base::observe(draw.next)));
+    buffer(env, out, "playable",
+           std::vector<int32_t>(mass.playable.begin(), mass.playable.end()));
+    std::vector<int32_t> returned;
+    for (char id : draw.returned)
+      returned.push_back(id - 'A');
+    buffer(env, out, "returned", returned);
+    return out;
+  } catch (const std::exception &e) {
+    napi_throw_error(env, nullptr, e.what());
+    return nullptr;
+  }
+}
+
+class JsEvaluator final : public base::Evaluator {
+  napi_env env;
+  napi_value callback;
+
+public:
+  JsEvaluator(napi_env env, napi_value fn) : env(env), callback(fn) {}
+  base::Evaluation evaluate(const base::EvaluationRequest &request) override {
+    // Release all handles associated with a leaf before asking for the next
+    // one.
+    struct Scope {
+      napi_env env;
+      napi_handle_scope scope;
+      explicit Scope(napi_env e) : env(e) {
+        if (napi_open_handle_scope(env, &scope) != napi_ok)
+          throw std::runtime_error("scope");
+      }
+      ~Scope() { napi_close_handle_scope(env, scope); }
+    } scope(env);
+    napi_value recv, result;
+    auto leaf = buffers(env, request.graph);
+    buffer(env, leaf, "state", context(request.state));
+    buffer(env, leaf, "request",
+           std::vector<int32_t>{int(request.actionIndex), request.actor});
+    double score;
+    if (napi_get_undefined(env, &recv) != napi_ok ||
+        napi_call_function(env, recv, callback, 1, &leaf, &result) != napi_ok ||
+        napi_get_value_double(env, result, &score) != napi_ok)
+      throw std::invalid_argument("expected numeric evaluator");
+    return {score, {}};
+  }
+};
+
+napi_value mixedChoose(napi_env env, napi_callback_info info) {
+  try {
+    size_t n = 4;
+    napi_value args[4], result;
+    if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
+        n != 4)
+      throw std::invalid_argument("expected snapshot, seed, k, evaluator");
+    auto root = base::Board::fromPublic(snapshot(env, args[0]));
+    base::Random rng(number(env, args[1]));
+    JsEvaluator eval(env, args[3]);
+    auto index = base::mixed::choose(root, rng, number(env, args[2]), eval);
+    if (napi_create_uint32(env, index, &result) != napi_ok)
+      throw std::runtime_error("index");
+    return result;
+  } catch (const std::exception &e) {
+    bool pending = false;
+    napi_is_exception_pending(env, &pending);
+    if (!pending)
+      napi_throw_error(env, nullptr, e.what());
+    return nullptr;
+  }
+}
 napi_value graph(napi_env env, napi_callback_info info) {
   try {
-    size_t n = 1, len = 0;
+    size_t n = 1;
     napi_value input;
-    char text[8192];
     if (napi_get_cb_info(env, info, &n, &input, nullptr, nullptr) != napi_ok ||
-        n != 1 ||
-        napi_get_value_string_utf8(env, input, text, sizeof text, &len) !=
-            napi_ok ||
-        len >= sizeof(text) - 1)
-      throw std::invalid_argument("snapshot");
-    std::istringstream in(std::string(text, len));
-    base::Snapshot s{};
-    auto &c = s.context;
-    in >> c.current >> c.player;
-    for (int i = 0; i < 2; ++i) {
-      in >> c.points[i] >> c.meeples[i];
-      if (c.points[i] < 0 || c.points[i] > 10000 || c.meeples[i] < 0 ||
-          c.meeples[i] > 7)
-        throw std::invalid_argument("player");
-    }
-    for (int &count : c.remaining)
-      in >> count;
-    int size;
-    if (!(in >> size) || size < 1 || size > 72)
-      throw std::invalid_argument("size");
-    s.tiles.resize(size);
-    for (auto &t : s.tiles)
-      if (!(in >> t.x >> t.y >> t.id >> t.rotation >> t.seat >> t.segment))
-        throw std::invalid_argument("cell");
-    std::string extra;
-    if (in >> extra)
-      throw std::invalid_argument("unexpected data");
+        n != 1)
+      throw std::invalid_argument("expected snapshot");
+    auto s = snapshot(env, input);
     auto g = base::GraphV31{}.encode(s);
     return buffers(env, g);
   } catch (const std::exception &e) {
@@ -123,18 +223,19 @@ napi_value graph(napi_env env, napi_callback_info info) {
   }
 }
 napi_value init(napi_env env, napi_value exports) {
-  napi_value fn;
-  if (napi_create_function(env, "replay", NAPI_AUTO_LENGTH, replay<false>,
-                           nullptr, &fn) != napi_ok ||
-      napi_set_named_property(env, exports, "replay", fn) != napi_ok)
-    return nullptr;
-  if (napi_create_function(env, "graph", NAPI_AUTO_LENGTH, graph, nullptr,
-                           &fn) != napi_ok ||
-      napi_set_named_property(env, exports, "graph", fn) != napi_ok)
-    return nullptr;
-  if (napi_create_function(env, "replayGraph", NAPI_AUTO_LENGTH, replay<true>,
-                           nullptr, &fn) != napi_ok ||
-      napi_set_named_property(env, exports, "replayGraph", fn) != napi_ok)
+  const napi_property_descriptor methods[] = {
+      {"replay", nullptr, replay<false>, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"replayGraph", nullptr, replay<true>, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"graph", nullptr, graph, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"chance", nullptr, chance, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"mixedChoose", nullptr, mixedChoose, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr}};
+  if (napi_define_properties(env, exports, std::size(methods), methods) !=
+      napi_ok)
     return nullptr;
   return exports;
 }
