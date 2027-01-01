@@ -1,4 +1,5 @@
 #include "board_dsu.hpp"
+#include "gen2.hpp"
 #include "graph_v31.hpp"
 #include "mcts_core.hpp"
 #include "root_puct.hpp"
@@ -332,6 +333,40 @@ napi_value rootSearch(napi_env env, napi_callback_info info) {
     return nullptr;
   }
 }
+napi_value gen2(napi_env env, napi_callback_info info) {
+  try {
+    size_t n = 4;
+    napi_value args[4], result;
+    if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
+        n != 4)
+      throw std::invalid_argument("gen2 arguments");
+    auto input = snapshot(env, args[0]);
+    auto read = [&](int i, napi_typedarray_type expected, size_t &len) {
+      napi_typedarray_type type;
+      void *data;
+      if (napi_get_typedarray_info(env, args[i], &type, &len, &data, nullptr,
+                                   nullptr) != napi_ok ||
+          type != expected || (!data && len))
+        throw std::invalid_argument("tensor input");
+      return data;
+    };
+    size_t a, b, c;
+    auto dims = static_cast<uint32_t *>(read(1, napi_uint32_array, a));
+    auto weights = static_cast<float *>(read(2, napi_float32_array, b));
+    auto patch = static_cast<double *>(read(3, napi_float64_array, c));
+    if (a != 4)
+      throw std::invalid_argument("dims");
+    auto out = base::forward(input, dims, weights, b, patch, c);
+    if (napi_create_object(env, &result) != napi_ok)
+      throw std::runtime_error("output");
+    for (auto &[key, v] : out)
+      buffer(env, result, key.c_str(), v);
+    return result;
+  } catch (const std::exception &e) {
+    napi_throw_error(env, nullptr, e.what());
+    return nullptr;
+  }
+}
 napi_value init(napi_env env, napi_value exports) {
   const napi_property_descriptor methods[] = {
       {"replay", nullptr, replay<false>, nullptr, nullptr, nullptr,
@@ -341,6 +376,8 @@ napi_value init(napi_env env, napi_value exports) {
       {"graph", nullptr, graph, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"chance", nullptr, chance, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"gen2", nullptr, gen2, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"rootSearch", nullptr, rootSearch, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
