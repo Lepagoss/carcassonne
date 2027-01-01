@@ -21,6 +21,7 @@ class Board {
   friend struct RuleFixtures;
   friend struct GraphV31;
   friend class Afterstate;
+  friend struct RootPuct;
   struct Cell {
     char id;
     int r, offset;

@@ -1,6 +1,8 @@
 #include "board_dsu.hpp"
 #include "graph_v31.hpp"
 #include "mcts_core.hpp"
+#include "root_puct.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <node_api.h>
@@ -222,6 +224,114 @@ napi_value graph(napi_env env, napi_callback_info info) {
     return nullptr;
   }
 }
+napi_value stringValue(napi_env env, const std::string &str) {
+  napi_value v;
+  if (napi_create_string_utf8(env, str.data(), str.size(), &v) != napi_ok)
+    throw std::runtime_error("string");
+  return v;
+}
+struct JsRoot final : base::RootAdapter {
+  napi_env env;
+  napi_value fn;
+  JsRoot(napi_env e, napi_value f) : env(e), fn(f) {}
+  base::Pair call(const char *role, const base::Board &b,
+                  const std::string &key,
+                  std::vector<double> *policy = nullptr) {
+    struct Scope {
+      napi_env env;
+      napi_handle_scope scope;
+      explicit Scope(napi_env e) : env(e) {
+        if (napi_open_handle_scope(env, &scope) != napi_ok)
+          throw std::runtime_error("scope");
+      }
+      ~Scope() { napi_close_handle_scope(env, scope); }
+    } scope(env);
+    napi_value receiver, result;
+    auto g = buffers(env, base::GraphV31{}.encode(b));
+    buffer(env, g, "state", context(base::observe(b)));
+    if (policy) {
+      napi_value list;
+      if (napi_create_array(env, &list) != napi_ok)
+        throw std::runtime_error("domain");
+      unsigned i = 0;
+      for (auto &a : b.legal())
+        if (napi_set_element(env, list, i++,
+                             stringValue(env, base::RootPuct::actionKey(a))) !=
+            napi_ok)
+          throw std::runtime_error("action");
+      if (napi_set_named_property(env, g, "keys", list) != napi_ok)
+        throw std::runtime_error("keys");
+    }
+    if (std::strcmp(role, "rank") == 0 &&
+        napi_set_named_property(env, g, "publicKey",
+                                stringValue(env, base::RootPuct::key(b))) !=
+            napi_ok)
+      throw std::runtime_error("rank key");
+    napi_value args[] = {stringValue(env, role), stringValue(env, key), g};
+    if (napi_get_undefined(env, &receiver) != napi_ok ||
+        napi_call_function(env, receiver, fn, 3, args, &result) != napi_ok)
+      throw std::runtime_error("adapter");
+    napi_typedarray_type type;
+    size_t len;
+    void *data;
+    if (napi_get_typedarray_info(env, result, &type, &len, &data, nullptr,
+                                 nullptr) != napi_ok ||
+        type != napi_float64_array ||
+        len != 2 + (policy ? policy->size() : 0) || !data)
+      throw std::invalid_argument("expected Float64Array response");
+    auto values = static_cast<double *>(data);
+    if (policy)
+      std::copy(values + 2, values + len, policy->begin());
+    return {values[0], values[1]};
+  }
+  base::Pair policy(const base::Board &b, const std::string &k,
+                    std::vector<double> &p) override {
+    return call("policy", b, k, &p);
+  }
+  base::Pair value(const base::Board &b, const std::string &k) override {
+    return call("value", b, k);
+  }
+  base::Pair rank(const base::Board &b, int actor) override {
+    return call("rank", b, std::to_string(actor));
+  }
+};
+napi_value rootSearch(napi_env env, napi_callback_info info) {
+  try {
+    size_t n = 4;
+    napi_value args[4], out;
+    if (napi_get_cb_info(env, info, &n, args, nullptr, nullptr) != napi_ok ||
+        n != 4)
+      throw std::invalid_argument("expected snapshot, seed, budget, adapter");
+    JsRoot adapter(env, args[3]);
+    auto result =
+        base::RootPuct::run(snapshot(env, args[0]), number(env, args[1]),
+                            number(env, args[2]), adapter);
+    if (napi_create_object(env, &out) != napi_ok)
+      throw std::runtime_error("output");
+    buffer(env, out, "indices", result.indices);
+    buffer(env, out, "priors", result.priors);
+    buffer(env, out, "visits", result.visits);
+    buffer(env, out, "sums", result.sums);
+    buffer(env, out, "trace", result.trace);
+    buffer(env, out, "selected", std::vector<int32_t>{result.selected});
+    napi_value replies;
+    if (napi_create_array(env, &replies) != napi_ok)
+      throw std::runtime_error("replies");
+    for (unsigned i = 0; i < result.replies.size(); i++)
+      if (napi_set_element(env, replies, i,
+                           stringValue(env, result.replies[i])) != napi_ok)
+        throw std::runtime_error("reply");
+    if (napi_set_named_property(env, out, "replies", replies) != napi_ok)
+      throw std::runtime_error("reply list");
+    return out;
+  } catch (const std::exception &e) {
+    bool pending = false;
+    napi_is_exception_pending(env, &pending);
+    if (!pending)
+      napi_throw_error(env, nullptr, e.what());
+    return nullptr;
+  }
+}
 napi_value init(napi_env env, napi_value exports) {
   const napi_property_descriptor methods[] = {
       {"replay", nullptr, replay<false>, nullptr, nullptr, nullptr,
@@ -231,6 +341,8 @@ napi_value init(napi_env env, napi_value exports) {
       {"graph", nullptr, graph, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"chance", nullptr, chance, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"rootSearch", nullptr, rootSearch, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"mixedChoose", nullptr, mixedChoose, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr}};

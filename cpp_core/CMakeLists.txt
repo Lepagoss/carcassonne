@@ -9,7 +9,10 @@ endif()
 add_custom_command(OUTPUT tiles.inc
   COMMAND ${NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tiles.mjs ${CMAKE_CURRENT_BINARY_DIR}/tiles.inc
   DEPENDS tiles.mjs ../data/tiles-base.js VERBATIM)
-add_library(core STATIC board_dsu.cpp graph_v31.cpp mcts_core.cpp tiles.inc)
+add_library(core STATIC board_dsu.cpp graph_v31.cpp mcts_core.cpp root_puct.cpp tiles.inc)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+target_link_libraries(core PUBLIC OpenSSL::Crypto)
+target_compile_options(core PRIVATE -ffp-contract=off)
 set_target_properties(core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(core PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 foreach(name parity_test rule_test)
