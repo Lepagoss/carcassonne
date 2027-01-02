@@ -206,30 +206,10 @@ def dry_run(kifu,teacher,distill):
                       "teacher_games":len(teacher.groups),"shapes":[list(x.shape) for x in batch]}))
 
 
-def train(args,kifu,teacher):
-    import torch
+def build_model():
     from torch import nn
     from torch.nn import functional as F
-    from torch.utils.data import DataLoader, Dataset
-
-    class Combined(Dataset):
-        def __init__(self,train_split):
-            self.kgroups=[i for i in range(len(kifu.games))
-                          if bool(split_game(i,"kifu"))==train_split]
-            self.tpos=[p for name,offsets in teacher.groups.items()
-                       if bool(split_game(name,"n320"))==train_split for p in offsets]
-            check(self.kgroups and self.tpos,"both sources must have training and validation games")
-            self.offsets=np.cumsum([0]+[int(kifu.games[g]["n"]) for g in self.kgroups])
-
-        def __len__(self):
-            return 4*(int(self.offsets[-1])+len(self.tpos))
-
-        def __getitem__(self,i):
-            pos,r=divmod(i,4)
-            if pos>=self.offsets[-1]:
-                return (*teacher.get(self.tpos[pos-self.offsets[-1]],r,args.distill),1)
-            k=int(np.searchsorted(self.offsets,pos,side="right")-1)
-            return (*kifu.get(self.kgroups[k],pos-self.offsets[k],r),0)
+    import torch
 
     class Net(nn.Module):
         def __init__(self):
@@ -258,6 +238,33 @@ def train(args,kifu,teacher):
                     self.owner(pieces).reshape(-1,72,8,4),self.complete(pieces),
                     self.lock(torch.cat([pool,action],dim=-1)))
 
+    return Net()
+
+
+def train(args,kifu,teacher):
+    import torch
+    from torch.nn import functional as F
+    from torch.utils.data import DataLoader, Dataset
+
+    class Combined(Dataset):
+        def __init__(self,train_split):
+            self.kgroups=[i for i in range(len(kifu.games))
+                          if bool(split_game(i,"kifu"))==train_split]
+            self.tpos=[p for name,offsets in teacher.groups.items()
+                       if bool(split_game(name,"n320"))==train_split for p in offsets]
+            check(self.kgroups and self.tpos,"both sources must have training and validation games")
+            self.offsets=np.cumsum([0]+[int(kifu.games[g]["n"]) for g in self.kgroups])
+
+        def __len__(self):
+            return 4*(int(self.offsets[-1])+len(self.tpos))
+
+        def __getitem__(self,i):
+            pos,r=divmod(i,4)
+            if pos>=self.offsets[-1]:
+                return (*teacher.get(self.tpos[pos-self.offsets[-1]],r,args.distill),1)
+            k=int(np.searchsorted(self.offsets,pos,side="right")-1)
+            return (*kifu.get(self.kgroups[k],pos-self.offsets[k],r),0)
+
     def masked(loss,mask):
         return (loss*mask).sum()/mask.sum().clamp(min=1)
 
@@ -282,7 +289,7 @@ def train(args,kifu,teacher):
     torch.manual_seed(args.seed)
     torch.set_num_threads(2)
     device=torch.device(args.device)
-    model=Net().to(device)
+    model=build_model().to(device)
     optimizer=torch.optim.AdamW(model.parameters(),lr=args.lr)
     identity={"schema":"tilearena-combined-value-v1","kifu":file_hash(kifu.manifest_path),
               "teacher":file_hash(teacher.path),"distill":args.distill,"aux":args.aux,

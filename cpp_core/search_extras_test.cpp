@@ -40,7 +40,7 @@ double reference(const base::Board &board, size_t index, int seat) {
 }
 } // namespace
 int main() {
-  for (const std::string deck : {"B", "UD", "VVA", "BUE"}) {
+  for (const std::string deck : {"B", "UD", "VE", "AB"}) {
     base::Board board(deck);
     auto actual = base::Endgame::solve(board);
     auto legal = board.legal();
@@ -55,13 +55,15 @@ int main() {
     }
     require(actual.action == winner && std::abs(actual.value - best) < 1e-12);
   }
-  bool rejected = false;
-  try {
-    base::Endgame::solve(base::Board(1));
-  } catch (const std::invalid_argument &) {
-    rejected = true;
+  for (const base::Board &board : {base::Board("VVA"), base::Board(1)}) {
+    bool rejected = false;
+    try {
+      base::Endgame::solve(board);
+    } catch (const std::invalid_argument &) {
+      rejected = true;
+    }
+    require(rejected);
   }
-  require(rejected);
 
   for (unsigned budget : {1, 2, 7, 40, 160, 320})
     for (unsigned width : {1, 3, 8, 24}) {

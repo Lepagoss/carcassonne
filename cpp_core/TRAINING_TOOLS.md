@@ -26,7 +26,7 @@ KIFU records use north-positive y and tile-specific reference orientations. The 
 
 ## Search interfaces
 
-`Endgame::solve` requires a decision state and accepts up to four tiles in the public bag in addition to the current tile. It evaluates exact expected win credit, splitting a draw equally. Search alternates the decision seat, branches by playable tile multiplicity, and includes the end rule when all remaining tiles are blocked. Integers scaled by powers of 12 keep all branch comparisons exact. Legal action order breaks ties. The exhaustive solver has no timing cutoff.
+`Endgame::solve` requires a decision state and accepts at most one tile in the public bag in addition to the current tile. It evaluates exact expected win credit, splitting a draw equally. Search alternates the decision seat, branches by playable tile multiplicity, and includes the end rule when all remaining tiles are blocked. Integer arithmetic keeps branch comparisons exact. Legal action order breaks ties. The exhaustive solver has no timing cutoff.
 
 `gumbelHalving` accepts finite root logits and a callback for bounded root-perspective action estimates. It samples seeded Gumbel noise once per action, selects candidates by perturbed logits, allocates simulations across successive halving rounds, and ranks by perturbed logits plus scaled mean action value. Candidate width is reduced when needed to afford all rounds. The returned visits count every callback and the total matches the budget. `PlayoutCap` samples an independent budget between configurable small and large caps. These interfaces are opt-in. The existing Gen2 root search is still the default. Tests exercise exact branch enumeration on short bags and seeded allocation for N40, N160 and N320.
 
@@ -79,8 +79,8 @@ py -3 cpp_core/train_combined.py --kifu .\kifu-v1-final --teacher .\teacher-n320
 Each block clones one starting state and exchanges seats. It records
 per-game margins and per-mode latency to JSONL. The default `--prefix 0`
 runs full games. A positive prefix generates a seeded opening and measures
-only the continuation. `--exact 4` enables the exact solver at its full
-supported threshold, and lower thresholds provide shorter benchmarks.
+only the continuation. The default `--exact 1` uses the solver at its maximum
+supported threshold. `--exact 0` uses the solver only on the last placement.
 A timeout or failure excludes the unfinished block, including its first
 game, from the output. `--start` reproduces an individual block.
 
@@ -94,3 +94,38 @@ node cpp_core/search_arena.mjs --bridge /path/to/bridge.node \
 The coefficients file is a JSON array with the seven coefficients for the
 same Champion reply model used in both arms. Performance results from
 continuations apply to the selected openings and threshold.
+
+## Windows preparation and training
+
+From an existing checkout, fetch `feat/cpu-training-tools`, switch to
+that branch and run `./scripts/run_pc_pipeline.ps1`. The branch contains
+the public KIFU reference manifest. Training outputs stay under
+`%LOCALAPPDATA%/TileArena/cpu-training-tools` by default. This command uses
+Git, Node.js, CMake with a C++17 compiler, Python 3.11+ with NumPy and
+CUDA-enabled PyTorch, and the installed NVIDIA driver with `nvidia-smi`.
+The importer-only CMake target has no OpenSSL dependency.
+
+The script discovers matching `*n320*.jsonl[.gz]` or
+`*teacher*.jsonl[.gz]` under the checkout, its working directory and
+`TILEARENA_LOCAL_DATA` if set. Use `-DataRoot` for another local folder
+or `-Teacher` to select exact export shards. Each shard can contain
+canonical rows or JSONL game objects with `schema: "tilearena-n320-game-v1"`,
+`game` and `positions` containing the row fields. Sources in other formats
+need an export to this contract. The orchestrator validates budgets and
+targets, deduplicates by game and ply, and rejects conflicting records.
+It inspects any local `epoch008-step00004976*.pt` for numeric metrics
+available through PyTorch's weights-only loader.
+
+The script uses an existing verified mmap directory or the packed Library
+archive when found. Otherwise it downloads the public KIFU release and
+checks the source and converted dataset against SHA-256. A present but
+damaged dataset causes a clear error with its path. Run with
+`-PrepareOnly` to perform the input dry run without CUDA.
+
+The training command selects the RTX 3060, checks for existing CUDA
+processes, and polls its temperature every two seconds. At 72 °C, or if
+the sensor fails, it stops training. Rerunning resumes the last complete
+epoch after checking the data identities. A stricter limit can be set with
+`-MaxGpuC`. The final CPU smoke test loads epoch 8 and ranks legal moves in
+three seeded positions using the new checkpoint. The smoke fixtures use
+fixed draws and check plumbing, legality and finite scores.

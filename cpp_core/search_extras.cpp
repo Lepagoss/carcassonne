@@ -11,7 +11,7 @@ namespace base {
 namespace {
 // 12 is divisible by every possible playable count. The scale below
 // preserves exact comparisons through draws and terminal blocked bags.
-constexpr int scale[] = {1, 12, 144, 1728, 20736};
+constexpr int scale[] = {1, 12};
 unsigned remaining(const Board &board) {
   const auto counts = board.remaining();
   return std::accumulate(counts.begin(), counts.end(), 0u);
@@ -53,7 +53,7 @@ struct Solver {
 Endgame Endgame::solve(const Board &board) {
   auto n = remaining(board);
   auto legal = board.legal();
-  if (n > 4 || legal.empty())
+  if (n > Endgame::maxBagTiles || legal.empty())
     throw std::invalid_argument("endgame domain");
   Solver solver;
   int best = -scale[n] - 1;

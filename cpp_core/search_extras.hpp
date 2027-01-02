@@ -4,6 +4,7 @@
 
 namespace base {
 struct Endgame {
+  static constexpr unsigned maxBagTiles = 1;
   // Credit for the current player (win=1, draw=0.5). Ties keep legal order.
   double value;
   size_t action;
