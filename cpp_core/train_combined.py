@@ -70,6 +70,16 @@ def encode(cells,context,action,rotation):
     return x,tile,board_context,chosen
 
 
+def policy_target(actions,counts,r):
+    # Marginals over board coordinates, orientation and local follower slot.
+    y=np.zeros(299,np.float32)
+    for (x0,y0,turn,seg),n in zip(actions,counts,strict=True):
+        x,z=rotate(x0,y0,r)
+        check(-71<=x<=71 and -71<=z<=71 and 0<=turn<4 and 0<=seg<=8,"policy action")
+        y[[71+x,214+z,286+(turn+r)%4,290+seg]]+=n
+    return y/sum(counts) if counts else y
+
+
 class Kifu:
     def __init__(self, path):
         self.manifest_path=path/"manifest.json"
@@ -107,7 +117,7 @@ class Kifu:
             observed=features[offset:offset+width]
             owner=observed["owners"]
             ownership[i,:width]=owner if actor==0 else ((owner&1)<<1)|((owner&2)>>1)
-            complete[i,:width]=np.where(observed["completion"]<2,observed["completion"],-1)
+            complete[i,:width]=np.where(observed["completion"]<2,observed["completion"].astype(np.int64),-1)
             offset+=width
         check(offset==len(features),"KIFU feature prefix")
         context={"current":int(row["tile"]),"seat":actor,"stock":row["stock"],
@@ -117,7 +127,7 @@ class Kifu:
         return (*encode(cells,context,action,r),float(row["credit"]),
                 (int(scores[actor])-int(scores[1-actor]))/100,
                 ownership,complete,-1 if lock in (254,255) else lock/71,
-                -1 if lock==254 else float(lock==255))
+                -1 if lock==254 else float(lock==255),policy_target([action],[1],r))
 
 
 class Teacher:
@@ -173,10 +183,24 @@ class Teacher:
         complete=ownership.copy()
         # Missing auxiliary labels remain masked. No imitation of N320
         # features for which the source contains no target.
-        return (*encode(cells,context,None,r),value,lead,ownership,complete,-1,-1)
+        actions=row.get("actions",[])
+        chosen=None
+        lock=254
+        if actions:
+            check(len(actions)==len(counts) and 0<=row["chosen"]<len(actions)
+                  and counts[row["chosen"]]>0,"chosen search action")
+            chosen=actions[row["chosen"]]
+            lock=row["lock"]
+            check(lock in (254,255) or 0<=lock<=71,"search lock")
+            check((chosen[3]==0)==(lock==254),"search follower")
+        return (*encode(cells,context,chosen,r),value,lead,ownership,complete,
+                lock/71 if lock<254 else -1,-1 if lock==254 else float(lock==255),
+                policy_target(actions,counts if actions else [],r))
 
 
 def split_game(group,source):
+    if source=="n320" and str(group).startswith("kifu:"):
+        return split_game(int(group[5:]),"kifu")
     return int.from_bytes(hashlib.sha256(f"{source}:{group}".encode()).digest()[:4],"little")%10
 
 
@@ -221,6 +245,7 @@ def build_model():
                 nn.TransformerEncoderLayer(96,4,192,dropout=0,batch_first=True),
                 2,enable_nested_tensor=False,
             )
+            self.policy=nn.Linear(96,299)
             self.value=nn.Linear(96,1)
             self.score=nn.Linear(96,1)
             self.owner=nn.Linear(96,32)
@@ -236,9 +261,36 @@ def build_model():
             pieces=tokens[:,1:]
             return (self.value(pool).flatten(),self.score(pool).flatten(),
                     self.owner(pieces).reshape(-1,72,8,4),self.complete(pieces),
-                    self.lock(torch.cat([pool,action],dim=-1)))
+                    self.lock(torch.cat([pool,action],dim=-1)),self.policy(pool))
 
     return Net()
+
+
+# Training target standard deviations after scaling final lead by 100 and
+# returned plies by 71. Include the Bernoulli variance of the frozen flag.
+LOCK_WEIGHT=(333.61899064632127/10000 /
+             (162.7958527692409/71**2+.40468361*(1-.40468361)))**.5
+
+
+def guarded_backward(model,value,policy,aux):
+    """Project conflicting task gradients in the shared transformer only."""
+    import torch
+    shared=[p for name,p in model.named_parameters()
+            if name.split(".")[0] in ("tile","entry","context","layers")]
+    def grad(task):
+        return torch.cat([x.flatten() for x in torch.autograd.grad(
+            task,shared,retain_graph=True)])
+    v,p=grad(value),grad(policy)
+    dot=v@p
+    def remove(x,y):
+        return x-y*((x@y).clamp(max=0)/(y@y).clamp(min=1e-12))
+    main=remove(v,p)+remove(p,v)
+    (value+policy+aux).backward()
+    extra=torch.cat([x.grad.flatten() for x in shared])-v-p
+    merged=main+remove(extra,main)
+    for param,chunk in zip(shared,merged.split([x.numel() for x in shared])):
+        param.grad.copy_(chunk.view_as(param))
+    return (dot<0).float()
 
 
 def train(args,kifu,teacher):
@@ -269,9 +321,9 @@ def train(args,kifu,teacher):
         return (loss*mask).sum()/mask.sum().clamp(min=1)
 
     def loss(model,row,device):
-        x,tile,context,action,target,lead,owner,complete,lock,frozen,source=[
+        x,tile,context,action,target,lead,owner,complete,lock,frozen,pi,source=[
             p.to(device) for p in row]
-        v,s,o,c,l=model(x,tile,context,action)
+        v,s,o,c,l,logits=model(x,tile,context,action)
         value_losses=F.binary_cross_entropy_with_logits(v,target.float(),reduction="none")
         present=(source==0).any().float()+ (source==1).any().float()
         value=(masked(value_losses,source==0)+masked(value_losses,source==1))/present
@@ -283,15 +335,19 @@ def train(args,kifu,teacher):
         lock_loss=masked(F.smooth_l1_loss(l[:,0],lock.float(),reduction="none"),lock>=0)
         lock_loss+=masked(F.binary_cross_entropy_with_logits(l[:,1],frozen.clamp(min=0).float(),
                                                             reduction="none"),frozen>=0)
-        total=value+args.aux*score+args.aux*(ownership+completion+lock_loss)/3
-        return total,value
+        terms=[-(y*F.log_softmax(h,dim=1)).sum(1) for y,h in zip(
+            pi.split([143,143,4,9],1),logits.split([143,143,4,9],1))]
+        active=pi.sum(1)>0
+        policy=masked(sum(terms)/4,active)
+        aux=args.aux*(score+ownership/3+completion/3+LOCK_WEIGHT*lock_loss)
+        return value,policy,aux,active.sum()
 
     torch.manual_seed(args.seed)
     torch.set_num_threads(2)
     device=torch.device(args.device)
     model=build_model().to(device)
     optimizer=torch.optim.AdamW(model.parameters(),lr=args.lr)
-    identity={"schema":"tilearena-combined-value-v1","kifu":file_hash(kifu.manifest_path),
+    identity={"schema":"tilearena-combined-policy-v2","kifu":file_hash(kifu.manifest_path),
               "teacher":file_hash(teacher.path),"distill":args.distill,"aux":args.aux,
               "seed":args.seed,"batch":args.batch,"lr":args.lr}
     first=1
@@ -310,21 +366,26 @@ def train(args,kifu,teacher):
             model.train(training)
             loader=DataLoader(Combined(training),batch_size=args.batch,shuffle=training,
                               generator=torch.Generator().manual_seed(args.seed+epoch))
-            sums=np.zeros(2,dtype=np.float64)
+            sums=torch.zeros(5,device=device,dtype=torch.float64)
             examples=0
             with torch.set_grad_enabled(training):
                 for batch in loader:
-                    total,value=loss(model,batch,device)
+                    value,policy,aux,count=loss(model,batch,device)
+                    total=value+policy+aux
+                    conflict=value.new_zeros(())
                     if training:
                         optimizer.zero_grad(set_to_none=True)
-                        total.backward()
+                        conflict=guarded_backward(model,value,policy,aux)
                         optimizer.step()
                     n=len(batch[0])
-                    sums+=n*np.array([total.detach().item(),value.detach().item()])
+                    sums+=torch.stack([total*n,value*n,policy*count,count,conflict]).detach()
                     examples+=n
+            sums=sums.cpu().numpy()
             check(np.isfinite(sums).all(),"nonfinite loss")
             metrics["train" if training else "validation"]={
-                "loss":float(sums[0]/examples),"valueCE":float(sums[1]/examples),"samples":examples}
+                "loss":float(sums[0]/examples),"valueCE":float(sums[1]/examples),"samples":examples,
+                "policyCE":float(sums[2]/max(1,sums[3])),"policySamples":int(sums[3]),
+                "conflictingBatches":int(sums[4]) if training else None}
         partial=output.with_suffix(f".{os.getpid()}.partial")
         torch.save({"identity":identity,"epoch":epoch,"model":model.state_dict(),
                     "optimizer":optimizer.state_dict(),"metrics":metrics},partial)

@@ -273,7 +273,7 @@ def main():
         dry_run(Kifu(kifu), Teacher(teacher), .25)
         if args.prepare_only:
             return
-        output = work / "combined-value"
+        output = work / "combined-policy-v2"
         latest = output / "epoch-008.pt"
         if not latest.is_file():
             uuid = select_gpu()

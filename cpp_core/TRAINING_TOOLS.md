@@ -37,7 +37,7 @@ arrays. Both use the same public snapshot and legal order as nativeSearch.
 
 ## Combined value training
 
-`train_combined.py` starts a new public-state value model. It uses all four
+`train_combined.py` starts a new public-state policy and value model. It uses all four
 rotations, game-level validation splits, KIFU final outcome credit and an
 N320 teacher target. By default the teacher contribution on N320 examples
 is 25% of the visit-weighted action Q. The auxiliary heads use final
@@ -70,7 +70,7 @@ git fetch origin feat/cpu-training-tools
 git switch --create cpu-training-tools --track origin/feat/cpu-training-tools
 tar -xzf .\kifu-v1-final.tar.gz
 py -3 cpp_core/train_combined.py --kifu .\kifu-v1-final --teacher .\teacher-n320.jsonl --dry-run
-py -3 cpp_core/train_combined.py --kifu .\kifu-v1-final --teacher .\teacher-n320.jsonl --out .\combined-value --device cuda --epochs 8
+py -3 cpp_core/train_combined.py --kifu .\kifu-v1-final --teacher .\teacher-n320.jsonl --out .\combined-policy-v2 --device cuda --epochs 8
 ```
 
 ## Paired CPU search arena
@@ -129,3 +129,67 @@ epoch after checking the data identities. A stricter limit can be set with
 `-MaxGpuC`. The final CPU smoke test loads epoch 8 and ranks legal moves in
 three seeded positions using the new checkpoint. The smoke fixtures use
 fixed draws and check plumbing, legality and finite scores.
+
+## Reanalysis run and limitations
+
+Run from the checkout with a full Release build and the verified KIFU directory.
+Keep the generated GPL-3.0 data outside the checkout. The committed manifest
+identifies the gzip file and the uncompressed batches.
+
+```sh
+python cpp_core/audit_kifu.py ../kifu > ../audit.json
+python -c 'import json; a=json.load(open("../audit.json")); a["ranked"]=[r for r in a["ranked"][1024:] if r[3]==0]; json.dump(a,open("../cities.json","w"))'
+python cpp_core/generate_n320.py ../kifu ../audit.json /tmp/core/reanalyse ../batches 1024 3
+python cpp_core/generate_n320.py ../kifu ../cities.json /tmp/core/reanalyse ../city 1024 3
+python cpp_core/pack_reanalyse.py ../reanalyse-n320.jsonl.gz ../batches ../city
+```
+
+Ranking uses placed followers from both seats in the final component, with
+component segment count divided by (1 + absolute current lead / 10). Take
+one root per game. The top 1024 were fields, so select another 1024 cities.
+This retrospective proxy favors large fields and cannot prove a forced swing.
+Hole fraction counts frontier cell observations still empty at game end.
+Lock statistics exclude absent followers and separate right-censored placements.
+
+Each worker reconstructs a public prefix. Gumbel sequential halving allocates
+320 visits across up to 32 candidates. Each visit samples a new bag and two
+uniform replies. Q averages sigmoid(projected final margin / 10) from the
+root seat. Ignore zero-visit placeholders. This is a shallow heuristic
+teacher, without a MuZero network or learned dynamics. A separate shuffled
+continuation samples 12 legal moves per turn with replacement and picks the
+best projected score, switching to exact play at bag size 1 or 0.
+The chosen root action, actual final margin and its follower lock belong
+to that continuation. No claim of strength against the existing champion.
+
+```powershell
+$manifest = Get-Content -Raw ./cpp_core/reanalyse-n320.jsonl.manifest.json | ConvertFrom-Json
+./scripts/run_pc_pipeline.ps1 -ReanalyseShard ../reanalyse-n320.jsonl.gz -ShardSha256 $manifest.sha256
+```
+
+This selects explicit input. Pass other exports with -Teacher. The trainer
+reads plain JSONL after pipeline decompression. Groups kifu:N inherit game
+N's split. Policy CE averages four marginal CEs (x,y,rotation,segment)
+using visits or the KIFU action. Legacy records without actions are masked.
+The shard preserves joint visits. Value and policy have weight 1.0.
+Shared gradients use symmetric PCGrad for these two losses and project
+conflicting auxiliary gradients off their sum. Reported conflicts precede
+projection. The lock multiplier uses normalized final-lead standard deviation
+divided by the square root of the summed duration and freeze variances.
+
+cpu-pilot.json compares three auxiliary scales with seed 734, batch 48,
+two epochs, the first eight plies of the first eight games and the first
+32 examples of each batch family (four rotations). At epoch two 0.05 gave
+the lowest validation policy CE and 0.15 the lowest value CE. Retain 0.10
+as a compromise. This small pilot cannot establish an optimum or guarantee
+monotonic validation on a full run. Use fresh v2 checkpoints.
+
+## Expansion fixtures
+
+Board::river(seed, modern) uses the JS tile registry data for a 12-tile
+opening and the official discard rule. The oracle compares every legal
+action, score and follower supply over six seeds per edition. enableBarns()
+adds barn0 through barn3 clockwise from NW, instead of a follower. Majority
+pays 3 per completed city on placement, 1 on later connection and each barn
+scores 4 per completed city at final scoring. The barn fixtures are hand
+calculated. Expansion boards are for rules testing, outside the base-only
+graph and training format.

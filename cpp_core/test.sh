@@ -6,6 +6,7 @@ games=${1:-500}
 cmake -S . -B "$build" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$build" -j1
 node ../tests/engine.test.mjs
+node river_oracle.mjs | "$build/expansion_test"
 node golden.mjs | "$build/rule_test"
 "$build/batch_test"
 "$build/search_extras_test"

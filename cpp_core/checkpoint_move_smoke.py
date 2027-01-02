@@ -46,7 +46,7 @@ def main():
     torch.set_num_threads(2)
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     identity = checkpoint["identity"]
-    if (identity["schema"] != "tilearena-combined-value-v1" or checkpoint["epoch"] != 8
+    if (identity["schema"] != "tilearena-combined-policy-v2" or checkpoint["epoch"] != 8
             or identity["kifu"] != file_hash(args.kifu_manifest)
             or identity["teacher"] != file_hash(args.teacher)):
         raise ValueError("Checkpoint does not match the final epoch and current datasets")

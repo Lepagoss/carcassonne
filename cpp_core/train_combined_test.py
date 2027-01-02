@@ -33,6 +33,7 @@ def main():
         moves["lock"]=254
         features=np.zeros(9,dtype=FEATURES)
         features["completion"]=1
+        features["completion"][0]=2
         files={}
         for filename,rows in [("games.bin",games),("moves.bin",moves),("features.bin",features)]:
             p=d/filename
@@ -48,6 +49,8 @@ def main():
         n320.write_text("".join(json.dumps(teacher_row(key))+"\n"
                                 for key in [train_id,valid_id]))
         teacher=Teacher(n320)
+        assert Kifu(d).get(0,0,0)[7][0,0]==-1
+        assert split_game("kifu:42","n320")==split_game(42,"kifu")
         pos=teacher.groups[train_id][0]
         assert teacher.get(pos,0,.25)[4]==.53125
         bad=teacher_row("wrong")

@@ -13,8 +13,10 @@ struct Action {
 struct Component {
   int parent, open, shields;
   char kind;
-  std::bitset<72> cells;
+  std::bitset<83> cells;
   std::array<int, 2> votes{};
+  bool has_barn = false;
+  unsigned barnOwners = 0;
   unsigned settledOwners = 0;
   int seat = -1; // original segment, active only while its root has votes
 };
@@ -25,6 +27,7 @@ class Board {
   friend struct RootPuct;
   friend struct NativeSearch;
   friend struct KifuReplay;
+  friend struct Reanalyse;
   struct Cell {
     char id;
     int r, offset;
@@ -32,7 +35,13 @@ class Board {
   using Pos = std::pair<int, int>; // y,x for JS enumeration
   std::map<Pos, Cell> cells;
   std::vector<Component> nodes;
-  std::string deck;
+  std::string deck, riverDeck;
+  bool modern = false, official = false, barns = false;
+  unsigned usedBarns = 0;
+  Pos tip{0, 0};
+  int flow = 2, lastBend = 0;
+  int riverExit(char id, int r) const;
+  int cornerField(Pos p, int corner) const;
   char current = '-';
   int player = 0;
   std::array<int, 2> scores{}, stock{7, 7};
@@ -41,12 +50,14 @@ class Board {
   bool fits(Pos p, char id, int r) const;
   void connect(Pos p, char id, int r);
   void place(char id, const Action &a);
-  void settle(bool final);
+  void settle(bool final, int placedBarn = -1);
   void draw(std::string *skippedOut = nullptr);
   void advance(size_t index);
 
 public:
   explicit Board(unsigned seed);
+  static Board river(unsigned seed, bool modern);
+  void enableBarns() { barns = true; }
   static Board fromPublic(const Snapshot &);
   // Explicit bottom-to-top draw order for fixtures.
   explicit Board(std::string order);
