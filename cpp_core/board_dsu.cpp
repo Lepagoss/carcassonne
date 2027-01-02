@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 namespace base {
 using namespace geometry;
 namespace {
@@ -163,8 +164,11 @@ void Board::settle(bool final) {
       points = 3 * cities[i].size();
     int best = std::max(c.votes[0], c.votes[1]);
     for (int k = 0; k < 2; ++k) {
-      if (best && c.votes[k] == best)
+      if (best && c.votes[k] == best) {
         scores[k] += points;
+        categoryPoints[k][std::string_view("crmf").find(c.kind)] += points;
+        c.settledOwners |= 1u << k;
+      }
       if (!final) {
         stock[k] += c.votes[k];
         c.votes[k] = 0;

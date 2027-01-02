@@ -15,6 +15,7 @@ struct Component {
   char kind;
   std::bitset<72> cells;
   std::array<int, 2> votes{};
+  unsigned settledOwners = 0;
   int seat = -1; // original segment, active only while its root has votes
 };
 class Board {
@@ -23,6 +24,7 @@ class Board {
   friend class Afterstate;
   friend struct RootPuct;
   friend struct NativeSearch;
+  friend struct KifuReplay;
   struct Cell {
     char id;
     int r, offset;
@@ -34,6 +36,7 @@ class Board {
   char current = '-';
   int player = 0;
   std::array<int, 2> scores{}, stock{7, 7};
+  std::array<std::array<int, 4>, 2> categoryPoints{};
   int root(int i) const;
   bool fits(Pos p, char id, int r) const;
   void connect(Pos p, char id, int r);

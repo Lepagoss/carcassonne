@@ -2,6 +2,7 @@
 #include "geometry.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <openssl/sha.h>
 #include <stdexcept>
@@ -339,5 +340,54 @@ RootPuct::batch(const std::vector<RootRequest> &requests,
     out.selected = out.indices[winner];
   }
   return results;
+}
+HalvingResult RootPuct::gumbel(const Snapshot &snapshot, uint32_t seed,
+                               unsigned budget, size_t candidates,
+                               RootAdapter &adapter) {
+  const Board board = Board::fromPublic(snapshot);
+  const auto domain = board.legal();
+  std::vector<double> priors(domain.size());
+  Pair value{};
+  const auto rootKey = key(board);
+  adapter.evaluate({{&board, &rootKey, &value, &priors}});
+  validate(value);
+  if (priors.size() != domain.size())
+    throw std::invalid_argument("policy width");
+  std::vector<double> logits;
+  for (double p : priors) {
+    if (!std::isfinite(p) || p < 0 || p > 1)
+      throw std::invalid_argument("prior");
+    logits.push_back(std::log(std::max(p, std::numeric_limits<double>::min())));
+  }
+  std::map<std::string, int> replies;
+  std::map<std::string, Pair> leaves;
+  return gumbelHalving(
+      logits, budget, candidates, seed, [&](size_t action, unsigned visit) {
+        Random chance(hashSeed("gumbel-chance-v1," + to_string(seed) + "," +
+                               to_string(action) + "," + to_string(visit)));
+        auto next = Afterstate(board, action).draw(chance).next;
+        if (next.tile() != '-') {
+          auto publicKey = key(next);
+          auto [it, fresh] = replies.try_emplace(publicKey);
+          if (fresh)
+            it->second = reply(next, publicKey, adapter);
+          next.play(it->second);
+        }
+        auto leafKey = key(next);
+        auto [it, fresh] = leaves.try_emplace(leafKey);
+        auto &q = it->second;
+        if (fresh) {
+          if (next.tile() == '-') {
+            auto winners = next.winners();
+            for (int w : winners)
+              q[w] = 1. / winners.size();
+          } else {
+            std::sort(next.deck.begin(), next.deck.end());
+            adapter.evaluate({{&next, &leafKey, &q, nullptr}});
+            validate(q);
+          }
+        }
+        return q[board.turn()];
+      });
 }
 } // namespace base

@@ -93,6 +93,18 @@ if(!oracle){
   const seeds=examples.map((_,i)=>987+i)
   const budgets=[1,4,8,4,7,9,3,7]
   const batch=(inputs,limits)=>bridge.nativeBatch(inputs,...args,params,seeds,limits,1)
+  const end = bridge.endgame(examples.at(-1))
+  assert(end.selected[0] < bridge.graph(examples.at(-1)).actions.length/3)
+  assert([0,.5,1].includes(end.value[0]))
+  assert.throws(()=>bridge.endgame(examples[0]))
+  for(const n of [40,160,320]){
+    const search=()=>bridge.nativeGumbel(examples[2],...args,params,987,n,16)
+    const result=search()
+    assert.equal(result.visits.reduce((a,b)=>a+b),n)
+    assert.equal(result.visits.length,bridge.graph(examples[2]).actions.length/3)
+    assert(result.visits[result.selected[0]]>0)
+    assert.deepEqual(result,search())
+  }
   const expected=examples.map((x,i)=>bridge.nativeSearch(x,...args,params,seeds[i],budgets[i],0))
   for(const n of [1,4,8]){
     const inputs=examples.slice(0,n)
