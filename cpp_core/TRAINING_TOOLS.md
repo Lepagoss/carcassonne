@@ -34,3 +34,63 @@ For Node.js, `model.searchGumbel(input, champion, seed, budget, candidates)`
 runs the opt-in schedule with the native evaluator and reply model.
 `bridge.endgame(input)` returns one selected index and exact value as typed
 arrays. Both use the same public snapshot and legal order as nativeSearch.
+
+## Combined value training
+
+`train_combined.py` starts a new public-state value model. It uses all four
+rotations, game-level validation splits, KIFU final outcome credit and an
+N320 teacher target. By default the teacher contribution on N320 examples
+is 25% of the visit-weighted action Q. The auxiliary heads use final
+score lead, KIFU ownership and completion, and follower duration plus
+a flag for followers that remain through game end. The auxiliary weight
+defaults to 0.10. Unknown labels are masked. The script's own checkpoints
+contain optimizer state and can be resumed with `--resume`. Existing
+Gen3 checkpoints have a separate architecture and checkpoint format.
+
+Supply the N320 export as JSONL, one position per line. Each record must
+have `schema: "tilearena-n320-v1"`, a stable string `game` ID, and the fields
+below. Rows from the same game are always assigned to the same split.
+Both data sources need at least one game in each split. The trainer
+checks the configured budget from the visit counts.
+
+| Field | Contract |
+|---|---|
+| `cells` | `[x,y,tile,rotation,seat,segment]` arrays. North-negative coordinates, zero-based A–X and clockwise quarter turns, seat −1/0/1, segment 0 for absent or one-based native part index |
+| `state` | `seat`, `current` tile index, `stock` in seat order, 24 public `bag` counts, and pre-move actor `lead` |
+| `outcome`, `finalLead` | Outcome and final point lead for the seat to move |
+| `visits`, `q` | Parallel arrays with 320 total visits. Q is mean win credit for the seat to move in [0,1] |
+
+The dry run requires Python 3.11+ and NumPy. Training also requires a
+working PyTorch install for the selected device. Choose a new output
+directory for each run. These commands illustrate PowerShell usage with
+Python accessible as `py`.
+
+```powershell
+git fetch origin feat/cpu-training-tools
+git switch --create cpu-training-tools --track origin/feat/cpu-training-tools
+tar -xzf .\kifu-v1-final.tar.gz
+py -3 cpp_core/train_combined.py --kifu .\kifu-v1-final --teacher .\teacher-n320.jsonl --dry-run
+py -3 cpp_core/train_combined.py --kifu .\kifu-v1-final --teacher .\teacher-n320.jsonl --out .\combined-value --device cuda --epochs 8
+```
+
+## Paired CPU search arena
+
+`search_arena.mjs` uses identical Gen2 and reply weights for both arms.
+Each block clones one starting state and exchanges seats. It records
+per-game margins and per-mode latency to JSONL. The default `--prefix 0`
+runs full games. A positive prefix generates a seeded opening and measures
+only the continuation. `--exact 4` enables the exact solver at its full
+supported threshold, and lower thresholds provide shorter benchmarks.
+A timeout or failure excludes the unfinished block, including its first
+game, from the output. `--start` reproduces an individual block.
+
+```sh
+node cpp_core/search_arena.mjs --bridge /path/to/bridge.node \
+  --manifest /path/to/frontier-export.json --weights /path/to/frontier-export.bin \
+  --residual /path/to/field-residual.json --champion /path/to/weights.json \
+  --coefficients /path/to/coefficients.json --blocks 16 --prefix 65 --exact 1
+```
+
+The coefficients file is a JSON array with the seven coefficients for the
+same Champion reply model used in both arms. Performance results from
+continuations apply to the selected openings and threshold.

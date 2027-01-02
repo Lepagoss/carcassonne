@@ -22,3 +22,8 @@ jobs:
         env:
           REQUIRE_NAPI: '1'
           UV_THREADPOOL_SIZE: '1'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5
+      - run: python cpp_core/train_combined_test.py
