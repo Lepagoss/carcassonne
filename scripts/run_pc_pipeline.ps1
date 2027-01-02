@@ -14,7 +14,7 @@ if ($WorkDir) { $arguments += @('--work-dir', $WorkDir) }
 foreach ($root in $DataRoot) { if ($root) { $arguments += @('--data-root', $root) } }
 foreach ($file in $Teacher) { if ($file) { $arguments += @('--teacher', $file) } }
 if ($PrepareOnly) { $arguments += '--prepare-only' }
-$python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue
+$python = Get-Command python -CommandType Application -TotalCount 1 -ErrorAction SilentlyContinue
 if ($python -and $python.Source -notlike '*WindowsApps*') {
     & $python.Source @arguments
 } elseif (Get-Command py -ErrorAction SilentlyContinue) {
