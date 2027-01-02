@@ -1,9 +1,10 @@
+import {CLASSIC_RIVER,MODERN_RIVER} from '../data/tiles-river.js'
 import {BASE_TILES} from '../data/tiles-base.js'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 assert.equal(BASE_TILES.reduce((n,t)=>n+t.count,0),72)
-const rows = BASE_TILES.map((t,i)=>{
-  assert.equal(t.id,String.fromCharCode(65+i))
+const rows = [...BASE_TILES,...CLASSIC_RIVER,...MODERN_RIVER].map((t,i)=>{
+  if(i<24) assert.equal(t.id,String.fromCharCode(65+i))
   const parts=[...t.cities,...t.roads,...(t.monastery?[{id:'monastery'}]:[]),...t.fields]
   const ports=Array(12).fill(-1)
   const segments=parts.map((s,j)=>{
@@ -17,6 +18,7 @@ const rows = BASE_TILES.map((t,i)=>{
     const labels=(s.edges??s.ports??[]).map(([d,h])=>2*"NESW".indexOf(d)+Number(h??0))
     return '{"'+s.id+'",'+Number(!!s.shield)+','+(s.edges?.length??0)+',{'+cities+'},{'+labels+'}}'
   })
-  return '{'+t.count+',{'+ports+'},{'+segments+'}}'
+  const water=Array.from('NESW',d=>Number(t.edges[d]==='W'))
+  return '{'+t.count+',{'+ports+'},{'+segments+'},{'+water+'}}'
 })
 writeFileSync(process.argv[2],rows.join(',\n'))

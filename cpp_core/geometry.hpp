@@ -10,11 +10,12 @@ struct Tile {
   int count;
   std::array<int, 12> ports;
   std::vector<Part> parts;
+  std::array<int, 4> water;
 };
 inline const Tile tiles[] = {
 #include "tiles.inc"
 };
-static_assert(std::size(tiles) == 24);
+static_assert(std::size(tiles) == 48);
 inline int port(char id, int r, int d, int half = -1) {
   int side = (d + 4 - r) % 4;
   return tiles[id - 'A'].ports[half < 0 ? side : 4 + 2 * side + half];

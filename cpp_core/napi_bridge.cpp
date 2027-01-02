@@ -389,7 +389,27 @@ napi_value packed(napi_env env, napi_callback_info info) {
     return nullptr;
   }
 }
-template <bool search, bool batch = false>
+napi_value endgame(napi_env env, napi_callback_info info) {
+  try {
+    size_t n = 1;
+    napi_value input, result;
+    if (napi_get_cb_info(env, info, &n, &input, nullptr, nullptr) != napi_ok ||
+        n != 1)
+      throw std::invalid_argument("expected snapshot");
+    auto solved =
+        base::Endgame::solve(base::Board::fromPublic(snapshot(env, input)));
+    if (napi_create_object(env, &result) != napi_ok)
+      throw std::runtime_error("output");
+    buffer(env, result, "selected",
+           std::vector<int32_t>{int32_t(solved.action)});
+    buffer(env, result, "value", std::vector<double>{solved.value});
+    return result;
+  } catch (const std::exception &e) {
+    napi_throw_error(env, nullptr, e.what());
+    return nullptr;
+  }
+}
+template <bool search, bool batch = false, bool gumbel = false>
 napi_value gen2(napi_env env, napi_callback_info info) {
   try {
     constexpr size_t count = search ? 8 : 4;
@@ -435,9 +455,25 @@ napi_value gen2(napi_env env, napi_callback_info info) {
     if constexpr (search) {
       size_t len;
       auto champ = static_cast<double *>(read(4, napi_float64_array, len));
-      bool audit = number(env, args[7]) != 0;
+      auto option = number(env, args[7]);
+      bool audit = option != 0 && !gumbel;
       base::NativeSearch adapter(dims, weights, b, patch, c, champ, len,
                                  audit && !batch);
+      if constexpr (gumbel) {
+        auto budget = number(env, args[6]);
+        if (!budget || budget > 320)
+          throw std::invalid_argument("budget");
+        auto selected = base::RootPuct::gumbel(input, number(env, args[5]),
+                                               budget, option, adapter);
+        if (napi_create_object(env, &result) != napi_ok)
+          throw std::runtime_error("output");
+        buffer(env, result, "selected",
+               std::vector<int32_t>{int32_t(selected.action)});
+        buffer(env, result, "visits",
+               std::vector<int32_t>(selected.visits.begin(),
+                                    selected.visits.end()));
+        return result;
+      }
       if constexpr (batch) {
         base::PhaseTimes times;
         if (audit)
@@ -508,6 +544,10 @@ napi_value init(napi_env env, napi_value exports) {
        napi_default_jsproperty, nullptr},
       {"nativeBatch", nullptr, gen2<true, true>, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
+      {"endgame", nullptr, endgame, nullptr, nullptr, nullptr,
+       napi_default_jsproperty, nullptr},
+      {"nativeGumbel", nullptr, gen2<true, false, true>, nullptr, nullptr,
+       nullptr, napi_default_jsproperty, nullptr},
       {"nativeSearch", nullptr, gen2<true>, nullptr, nullptr, nullptr,
        napi_default_jsproperty, nullptr},
       {"gen2", nullptr, gen2<false>, nullptr, nullptr, nullptr,

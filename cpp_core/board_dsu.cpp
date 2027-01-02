@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 namespace base {
 using namespace geometry;
 namespace {
@@ -30,6 +31,52 @@ Board::Board(std::string order) : deck(order) {
   place('D', {0, 0, 0, "-"});
   draw();
 }
+Board Board::river(unsigned seed, bool modern) {
+  Board b("A");
+  b.cells.clear();
+  b.nodes.clear();
+  b.modern = modern;
+  b.official = true;
+  b.deck = ordered(seed);
+  char source = 'Y' + (modern ? 12 : 0);
+  b.place(source, {0, 0, 0, "-"});
+  for (int j = 1; j <= 10; j++)
+    b.riverDeck += char(source + j);
+  shuffleDeck(b.riverDeck, "river:" + std::to_string(seed));
+  b.riverDeck.insert(b.riverDeck.begin(), char(source + 11));
+  b.draw();
+  return b;
+}
+int Board::riverExit(char id, int r) const {
+  auto &w = tiles[id - 'A'].water;
+  for (int d = 0; d < 4; d++)
+    if (d != (flow ^ 2) && w[(d + 4 - r) % 4])
+      return d;
+  return -1;
+}
+// Corner indices NW, NE, SE, SW. Both ports at each corner must be field.
+int Board::cornerField(Pos p, int corner) const {
+  int field = -1;
+  Pos center = {p.first + (corner >= 2),
+                p.second + (corner == 1 || corner == 2)};
+  for (int c = 0; c < 4; c++) {
+    auto it = cells.find(
+        {center.first - (c >= 2), center.second - (c == 1 || c == 2)});
+    if (it == cells.end())
+      return -1;
+    auto b = it->second;
+    for (int h = 0; h < 2; h++) {
+      int local = port(b.id, b.r, (c + 4 - h) % 4, h);
+      if (local < 0)
+        return -1;
+      int component = root(b.offset + local);
+      if (field >= 0 && field != component)
+        return -1;
+      field = component;
+    }
+  }
+  return field;
+}
 int Board::root(int i) const {
   while (nodes[i].parent != i)
     i = nodes[i].parent;
@@ -37,9 +84,22 @@ int Board::root(int i) const {
 }
 bool Board::fits(Pos p, char id, int r) const {
   auto edge = [](char t, int rot, int d) {
+    if (tiles[t - 'A'].water[(d + 4 - rot) % 4])
+      return 'w';
     int i = port(t, rot, d);
     return i < 0 ? 'f' : tiles[t - 'A'].parts[i].name.front();
   };
+  if (id >= 'Y') {
+    if (p != neighbor(tip, flow))
+      return false;
+    int out = riverExit(id, r);
+    if (out >= 0) {
+      int bend = (out + 4 - flow) % 4;
+      if ((bend && bend == lastBend) || (modern && out == 0) ||
+          cells.count(neighbor(p, out)))
+        return false;
+    }
+  }
   for (int d = 0; d < 4; ++d) {
     auto it = cells.find(neighbor(p, d));
     if (it == cells.end())
@@ -78,6 +138,8 @@ void Board::connect(Pos p, char id, int r) {
       src.parent = a;
       dst.open += src.open;
       dst.cells |= src.cells;
+      dst.has_barn |= src.has_barn;
+      dst.barnOwners |= src.barnOwners;
       dst.shields += src.shields;
       for (int k = 0; k < 2; ++k)
         dst.votes[k] += src.votes[k];
@@ -101,15 +163,27 @@ std::vector<Action> Board::legal() const {
       if (!fits(p, current, r))
         continue;
       out.push_back({p.second, p.first, r, "-"});
-      if (!stock[player])
+      if (!stock[player] && !barns)
         continue;
       probe.nodes = nodes;
       probe.connect(p, current, r);
       int i = nodes.size();
       for (auto &s : tiles[current - 'A'].parts) {
-        auto votes = probe.nodes[probe.root(i++)].votes;
+        auto &component = probe.nodes[probe.root(i++)];
+        if (!stock[player] || component.has_barn)
+          continue;
+        auto votes = component.votes;
         if (!votes[0] && !votes[1])
           out.push_back({p.second, p.first, r, s.name});
+      }
+      if (barns && !(usedBarns & (1u << player))) {
+        probe.cells.emplace(p, Cell{current, r, int(nodes.size())});
+        for (int c = 0; c < 4; c++) {
+          int field = probe.cornerField(p, c);
+          if (field >= 0 && !probe.nodes[field].has_barn)
+            out.push_back({p.second, p.first, r, "barn" + std::to_string(c)});
+        }
+        probe.cells.erase(p);
       }
     }
   return out;
@@ -127,9 +201,18 @@ void Board::place(char id, const Action &a) {
     }
     ++offset;
   }
-  settle(false);
+  int field = -1;
+  if (barns && a.segment.rfind("barn", 0) == 0) {
+    field = cornerField(p, a.segment.at(4) - '0');
+    if (field < 0 || nodes[field].has_barn)
+      throw std::logic_error("illegal barn");
+    nodes[field].has_barn = true;
+    nodes[field].barnOwners = 1u << player;
+    usedBarns |= 1u << player;
+  }
+  settle(false, field);
 }
-void Board::settle(bool final) {
+void Board::settle(bool final, int placedBarn) {
   std::map<int, std::set<int>> cities;
   for (auto &[pos, b] : cells) {
     int i = b.offset;
@@ -141,7 +224,7 @@ void Board::settle(bool final) {
             missing -= cells.count({pos.first + y, pos.second + x});
         nodes[i].open = missing;
       }
-      if (final)
+      if (final || barns)
         for (int local : part.cities) {
           int city = root(b.offset + local);
           if (!nodes[city].open)
@@ -152,7 +235,7 @@ void Board::settle(bool final) {
   }
   for (int i = 0; i < int(nodes.size()); ++i) {
     auto &c = nodes[i];
-    if (c.parent != i || (!final && (c.open || c.kind == 'f')))
+    if (c.parent != i || (!final && !c.has_barn && (c.open || c.kind == 'f')))
       continue;
     int points = c.cells.count() + c.shields;
     if (c.kind == 'c' && !c.open)
@@ -160,11 +243,18 @@ void Board::settle(bool final) {
     if (c.kind == 'm')
       points = 9 - c.open;
     if (c.kind == 'f')
-      points = 3 * cities[i].size();
+      points = (c.has_barn && i != placedBarn ? 1 : 3) * cities[i].size();
     int best = std::max(c.votes[0], c.votes[1]);
     for (int k = 0; k < 2; ++k) {
-      if (best && c.votes[k] == best)
+      if (final && (c.barnOwners & (1u << k))) {
+        scores[k] += 4 * cities[i].size();
+        categoryPoints[k][3] += 4 * cities[i].size();
+      }
+      if (best && c.votes[k] == best) {
         scores[k] += points;
+        categoryPoints[k][std::string_view("crmf").find(c.kind)] += points;
+        c.settledOwners |= 1u << k;
+      }
       if (!final) {
         stock[k] += c.votes[k];
         c.votes[k] = 0;
@@ -173,13 +263,20 @@ void Board::settle(bool final) {
   }
 }
 void Board::draw(std::string *skippedOut) {
+  if (!riverDeck.empty()) {
+    current = riverDeck.back();
+    riverDeck.pop_back();
+    if (legal().empty())
+      throw std::runtime_error("RIVER_BLOCKED");
+    return;
+  }
   auto original = deck;
   std::string skipped;
   while (!deck.empty()) {
     current = deck.back();
     deck.pop_back();
     if (!legal().empty()) {
-      if (!skipped.empty()) {
+      if (!official && !skipped.empty()) {
         deck += skipped;
         std::string seed;
         for (char c : original) {
@@ -195,13 +292,25 @@ void Board::draw(std::string *skippedOut) {
     if (skippedOut)
       skippedOut->push_back(current);
   }
-  deck = original;
+  if (!official)
+    deck = original;
   current = '-';
   settle(true);
 }
 void Board::advance(size_t index) {
   auto moves = legal();
-  place(current, moves.at(index));
+  auto &a = moves.at(index);
+  if (current >= 'Y') {
+    int out = riverExit(current, a.r);
+    if (out >= 0) {
+      int bend = (out + 4 - flow) % 4;
+      if (modern || bend)
+        lastBend = bend;
+      flow = out;
+      tip = {a.y, a.x};
+    }
+  }
+  place(current, a);
   player ^= 1;
   current = '-';
 }

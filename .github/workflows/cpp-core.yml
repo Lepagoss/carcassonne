@@ -22,3 +22,29 @@ jobs:
         env:
           REQUIRE_NAPI: '1'
           UV_THREADPOOL_SIZE: '1'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5
+      - run: python cpp_core/train_combined_test.py
+      - run: python cpp_core/pc_pipeline_test.py
+  pc-prepare:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5
+      - name: Prepare Windows data and verify the full KIFU import
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/tilearena-input" | Out-Null
+          python cpp_core/pc_pipeline_test.py "$env:RUNNER_TEMP/tilearena-input/teacher-n320.jsonl"
+          ./scripts/run_pc_pipeline.ps1 -PrepareOnly -WorkDir "$env:RUNNER_TEMP/tilearena-pipeline" -Teacher "$env:RUNNER_TEMP/tilearena-input/teacher-n320.jsonl"

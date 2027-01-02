@@ -120,6 +120,8 @@ GraphBuffers GraphV31::encode(const Board &b) const {
   return build(b, observe(b));
 }
 GraphBuffers GraphV31::build(const Board &b, const PublicContext &ctx) const {
+  if (b.official || b.barns)
+    throw std::invalid_argument("graph-v31 requires a base game");
   int remaining =
       std::accumulate(ctx.remaining.begin(), ctx.remaining.end(), 0);
   int current = ctx.current == '-' ? -1 : ctx.current - 'A';

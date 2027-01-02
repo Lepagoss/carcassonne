@@ -1,0 +1,29 @@
+{
+  "schema": "tilearena-kifu-v1",
+  "source_sha256": "3585770ca854fc7c4adc6bace2b6a815f4ea8b979168bf7b535addcc9ac302d9",
+  "byte_order": "little",
+  "games": 10066,
+  "moves": 714259,
+  "ties": 209,
+  "discarded": 425,
+  "segments": 2445216,
+  "holes": 12471093,
+  "files": {
+    "games.bin": {
+      "size": 322112,
+      "sha256": "9e57eaac4e91836e68e8f70f7914855ccd5d6eb11bb8b74363207f35bd81cb5f"
+    },
+    "moves.bin": {
+      "size": 44998317,
+      "sha256": "79883edbe6c624b12288d148a4acc1c530c1b9767a2ae0b0c13afe0b8776d488"
+    },
+    "features.bin": {
+      "size": 14671296,
+      "sha256": "dea443eeaa1455b77b3c5f942b4e4c32ef08d2cc02b9c02a9caca243813d156e"
+    },
+    "holes.bin": {
+      "size": 24942186,
+      "sha256": "7fb34f01755e087f7afa22f166cc98094db72d947db22d82cdf2dc819dd2b8d5"
+    }
+  }
+}

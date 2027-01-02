@@ -1,5 +1,6 @@
 #pragma once
 #include "mcts_core.hpp"
+#include "search_extras.hpp"
 #include <chrono>
 namespace base {
 using Pair = std::array<double, 2>;
@@ -47,6 +48,9 @@ struct RootPuct {
                                        RootAdapter &);
   static std::string key(const Board &);
   static std::string actionKey(const Action &);
+  // Experimental root schedule over the same public chance and reply model.
+  static HalvingResult gumbel(const Snapshot &, uint32_t seed, unsigned budget,
+                              size_t candidates, RootAdapter &);
   static PuctResult run(const Snapshot &, uint32_t seed, unsigned budget,
                         RootAdapter &);
 };

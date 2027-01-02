@@ -92,6 +92,8 @@ export function loadGen2(bridge, manifest, bin, residual) {
   const args = prepare(JSON.parse(raw), readFileSync(bin), patch)
   const predict = input => bridge.gen2(input, ...args)
   const search = (input,champion,seed,budget=40,audit=false)=>bridge.nativeSearch(input,...args,champion,seed,budget,Number(audit))
+  const searchGumbel = (input, champion, seed, budget=40, candidates=16) =>
+    bridge.nativeGumbel(input,...args,champion,seed,budget,candidates)
   // Independent roots only. Preserve request order and isolate per-root caches.
   const searchBatch = (requests,champion,width=8) => {
     assert([1,4,8].includes(width))
@@ -103,7 +105,7 @@ export function loadGen2(bridge, manifest, bin, residual) {
     }
     return result
   }
-  return { predict, search, searchBatch, batch: inputs => inputs.map(predict) }
+  return { predict, search, searchGumbel, searchBatch, batch: inputs => inputs.map(predict) }
 }
 
 // RootPuct serializes a legacy two-seat state with canonical p1/p2 identifiers.
